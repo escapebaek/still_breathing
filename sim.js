@@ -1,0 +1,47 @@
+// node sim.js : 규칙 검증 + 자동 전투 밸런스 확인
+require('./engine.js'); const E = globalThis.Engine, assert = require('assert');
+{ const u=(id,s)=>({id,side:'hero',hp:1,spd:s,wait:1000/s,buffs:[]}); const p=E.preview({units:[u('a',50),u('b',100)]},9);
+  assert.equal(p.filter(x=>x=='b').length,6); console.log('속도 50 vs 100:',p.join(' ')); }
+{ const g=E.newGame(); g.gold=1000; let got=0; for(let i=0;i<10;i++) got+=E.pull(g,'war',()=>0.5).type==='skill'; assert.equal(got,1); assert.equal(g.gold,160); g.gold=99; assert.equal(E.pull(g,"war"),null); }
+{ const g=E.newGame(); E.startBattle(g,0); g.battle.cur='war'; assert.equal(E.act(g,{k:'A'}),null); g.battle.cur='war'; assert(E.act(g,{k:'atk'})); }
+{ // 방어막: 아군에게 부여, 흡수, 시전자 차례에 소멸, 기본 행동은 마나 소모 없음
+  const g=E.newGame();E.startBattle(g,0);const b=g.battle,w=E.byId(b,'war'),m=E.byId(b,'mag'),mp=w.mp=0;
+  b.units.forEach(u=>u.row='front');b.cur='war';assert(E.act(g,{k:'def',target:'mag'}));assert.equal(E.shieldOf(m),24);assert.equal(E.shieldOf(w),0);assert(w.mp>=mp);
+  const f=E.byId(b,'e0');f.intent={k:'hit',mult:1,target:'mag'};b.cur='e0';E.act(g,null,()=>0.5);assert.equal(m.hp,m.max);assert(E.shieldOf(m)<24);
+  {const s=E.shieldLeft(m);assert.equal(s,E.SHIELD_TURNS-1);m.shields=[{n:9,t:2}];b.cur='cle';E.act(g,{k:'atk',target:'e1'});assert.equal(E.shieldLeft(m),1);b.cur='cle';E.act(g,{k:'atk',target:'e1'});assert.equal(E.shieldOf(m),0);}b.units.forEach(u=>u.wait=9);w.wait=0;E.next(g);
+  const e2=E.byId(b,'e2'),h=e2.hp;E.act(g,{k:'atk',target:'e2'});assert(e2.hp<h);console.log('방어막·대상 지정 통과'); }
+{ // 전열이 살아 있으면 후열을 못 때린다 (양쪽 모두), 전체 공격은 예외
+  const g=E.newGame();E.startBattle(g,0);const b=g.battle,U=id=>E.byId(b,id);g.heroes.mag.sk.A=1;
+  b.cur='war';E.act(g,{k:'atk',target:'e2'});assert.equal(U('e2').hp,U('e2').max);
+  b.cur='mag';E.act(g,{k:'A'});assert(U('e2').hp<U('e2').max);
+  U('e0').hp=U('e1').hp=0;let h=U('e2').hp;b.cur='war';E.act(g,{k:'atk',target:'e2'});assert(U('e2').hp<h);
+  for(let i=0;i<50;i++){U('war').hp=U('rog').hp=80;b.cur='e2';E.act(g,null);assert(['war','rog'].includes(U('e2').intent.target))}
+  assert.equal(U('mag').hp,U('mag').max);U('rog').hp=0;U('war').hp=1;U('war').shields=[];b.cur='e2';E.act(g,null);
+  assert(['mag','cle'].includes(U('e2').intent.target));console.log('전열·후열 통과'); }
+{ // 적 성향
+  const run=(st,id,prep)=>{const g=E.newGame();E.startBattle(g,st);const b=g.battle,U=x=>E.byId(b,x);b.units.forEach(u=>{u.hp=u.max=9999});prep?.(U);const seen=[];
+    for(let i=0;i<40;i++){b.cur=id;E.act(g,null);U(id).turns%=6;seen.push(U(id).intent)}return seen};
+  assert(run(1,'e0').every(i=>['mag','cle'].includes(i.target)));                                   // 박쥐: 후열
+  assert(run(3,'e0',U=>U('rog').hp=9000).every(i=>i.target==='rog'));                              // 고블린: 최저 체력
+  const s=run(4,'e0');assert(s.some(i=>i.k==='guard')&&s.some(i=>i.k==='hit')&&s.filter(i=>i.k==='guard').every(i=>i.target!=='e0'));
+  assert(run(1,'e0',U=>U('war').taunt=true).every(i=>i.target==='war'));                            // 도발 우선
+  const g=E.newGame();E.startBattle(g,4);const b=g.battle;E.byId(b,'e0').intent={k:'guard',target:'e1'};E.byId(b,'e1').hp=1;E.byId(b,'e1').row='front';
+  b.cur='war';E.act(g,{k:'atk',target:'e1'});assert.notEqual(E.byId(b,'e0').intent.target,'e1');console.log('적 성향 통과'); }
+{ // 운영자 캐릭터: 검사, 편성, 전투, 삭제
+  const ok={id:'cabc123',name:'궁수<b>',hp:9999,mp:50,atk:28,def:6,spd:95,w:'rog',A:'stab',B:'heal',An:'저격',img:'sprite:goblin'};
+  const h=E.cleanHero(ok);assert.equal(h.name,'궁수b');assert.equal(h.hp,250);
+  for(const bad of [{id:'war'},{img:'javascript:x'},{img:'data:image/png;base64,"onerror='},{A:'constructor'},{A:'heal'},{name:''}])assert.equal(E.cleanHero({...ok,...bad}),null);
+  const g=E.newGame();E.HEROES.cabc123=h;E.sync(g);E.place(g,'cabc123',2);assert.deepEqual(g.party,['war','rog','cabc123','cle']);E.place(g,'cabc123',0);assert.deepEqual(g.party,['cabc123','rog','war','cle']);
+  g.inv.rog1=1;E.equip(g,'cabc123','rog1');assert.equal(E.wearer(g,'rog1'),'cabc123');g.heroes.cabc123.sk={A:1,B:1};
+  fight(g,1);assert.equal(E.byId(g.battle,'war').row,'back');delete E.HEROES.cabc123;E.sync(g);assert.deepEqual(g.party,['mag','rog','war','cle']);assert.equal(g.battle,null);assert.equal(E.wearer(g,'rog1'),undefined);
+  console.log('운영자 캐릭터 통과'); }
+{ // 방어만 해도 전투는 반드시 끝난다
+  const g=E.newGame();E.startBattle(g,2);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,{k:'def',target:g.battle.units.find(x=>x.side==='foe').intent?.target})}assert(g.battle.over);console.log('방어만 반복:',c,'행동 뒤 종료'); }
+function fight(g,n){E.startBattle(g,n);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,u.side==='hero'?E.auto(g):null)}assert(g.battle.over);return g.battle}
+function gear(g){const ids=Object.keys(E.HEROES);let i=Math.floor(Math.random()*4);while(g.gold>=100)E.pull(g,ids[i++%4]);
+ for(const h of ids)g.heroes[h].eq={};
+ for(const it of Object.keys(g.inv).sort((a,b)=>E.ITEMS[b].rare-E.ITEMS[a].rare)){const I=E.ITEMS[it];const h=I.who||['war','mag','cle','rog'].find(h=>!g.heroes[h].eq[I.slot]);if(h&&!g.heroes[h].eq[I.slot])E.equip(g,h,it)}}
+const N=700,S=E.STAGES.map(()=>({w:0,t:0,a:0,f:0})),tot=[];
+for(let r=0;r<N;r++){const g=E.newGame();let k=0;while(g.cleared<6&&k<80){gear(g);const s=g.cleared,b=fight(g,s);S[s].t++;S[s].w+=b.over.win;S[s].a+=b.acts;k++}tot.push(k)}
+S.forEach((s,i)=>console.log(i+1,E.STAGES[i].name,'승률',(100*s.w/s.t).toFixed(0)+'%','평균 행동',(s.a/s.t).toFixed(0)));
+tot.sort((a,b)=>a-b);console.log('전체 클리어까지 전투 수: 중앙값',tot[N>>1],'최대',tot[N-1]);
