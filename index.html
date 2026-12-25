@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>Still Breathing</title>
-<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that cost mana, a front and back row formation, and three separate gacha pages for characters, skills and gear paid with in-game gold. Sunset ruins scene, pixel sprites, dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
+<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, forewarned turn events, a front and back row formation, and three separate gacha pages for characters, skills and gear paid with in-game gold. Sunset ruins scene, pixel sprites, dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -30,6 +30,11 @@ img{image-rendering:pixelated;display:block}
 .nm,.int{display:inline-block;background:#170810d9;padding:1px 5px;white-space:nowrap}
 .sh{display:inline-block;background:var(--aqua);color:#10231f;padding:1px 5px;white-space:nowrap}
 .trait{font-size:14px;margin-top:4px;color:var(--dim);line-height:1.35}.trait b{color:var(--gold)}
+.md{display:inline-block;padding:1px 5px;white-space:nowrap;background:#2f6fa8;color:#fff}.md.pant{background:#d98a2b;color:#2a1206}.md.panic{background:#c22f3a}.md.choke{background:#170810;color:#ff8f7a;outline:1px solid #c22f3a}
+.bar.mp.pant i{background:#f0a040}.bar.mp.panic i,.bar.mp.choke i{background:#ff5a5a}.big.mp.pant i{background:#b06a1c}.big.mp.panic i{background:#a3222d}.trio .down b{color:#ff8f7a}
+.omen{display:flex;gap:10px;align-items:center;background:#200d15;padding:8px 10px;font-size:14px;line-height:1.4}.omen b{color:var(--gold)}.omen.near{background:#5a1a22}.line .evt{background:#200d15;outline:2px solid var(--gold);outline-offset:-2px}.line .evt .ic{width:27px}
+.scene::after{content:"";position:absolute;inset:0;background:#0b0408;opacity:0;transition:opacity .6s;pointer-events:none}.scene.dark::after{opacity:.62}.scene.dark .unit{z-index:3!important}
+.strike{position:absolute;inset:38% 0 auto;text-align:center;font-size:34px;padding:10px;background:#0b0408d9;color:var(--gold);z-index:5;animation:in .25s}
 .rw{background:var(--up);padding:1px 5px}
 .rg{display:inline-block;background:#d8332f;color:#fff;padding:1px 5px;white-space:nowrap}
 .int{color:var(--gold);margin-bottom:3px}.int.me{color:#ffa08a}
@@ -63,7 +68,7 @@ img{image-rendering:pixelated;display:block}
 .show{display:grid;place-items:center;background-size:cover;background-position:bottom;min-height:210px;image-rendering:pixelated}.show img{height:140px}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--gold);color:#2a1206;padding:10px 16px;z-index:9;width:max-content;max-width:92vw}
 .end{text-align:center;padding:14px}.end div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
-@media(max-width:640px){.scene{aspect-ratio:1/1}.unit{width:24%}.unit>img{width:66%}.unit.hero>img{width:88%}.unit.foe.back:not(.boss){margin-left:-9px}.line small{display:none}.sheet{grid-template-columns:60px minmax(0,1fr);gap:8px}.trio{grid-column:1/-1}.trio>div{display:grid;grid-template-columns:27px 1fr auto;align-items:center;gap:0 4px}.trio .bar{grid-column:1/-1}.unit.boss{width:38%}.acts,.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.line span{width:32px;height:32px}.line img{width:26px}nav{width:100%}nav button{flex:1}.stat div{font-size:16px;padding:5px 2px}}
+@media(max-width:640px){.scene{aspect-ratio:1/1}.unit{width:24%}.unit>img{width:66%}.unit.hero>img{width:88%}.unit.foe.back:not(.boss){margin-left:-9px}.line small{display:none}.sheet{grid-template-columns:60px minmax(0,1fr);gap:8px}.trio{grid-column:1/-1}.trio b{font-size:17px!important}.trio>div{display:grid;grid-template-columns:27px 1fr auto;align-items:center;gap:0 4px}.trio .bar{grid-column:1/-1}.unit.boss{width:38%}.acts,.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.line span{width:32px;height:32px}.line img{width:26px}nav{width:100%}nav button{flex:1}.stat div{font-size:16px;padding:5px 2px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}.pop{animation:up .9s steps(1,end) forwards!important}.unit.cur>img{animation:none;outline:2px solid var(--gold)}}
 .unit.cu>img{width:61%}
 label{display:block;font-size:14px;color:var(--dim);margin-top:8px}input:not([type=checkbox]):not([type=range]),select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--line);border:2px solid var(--up);min-height:44px;padding:6px 10px}input[type=range]{width:100%;accent-color:var(--aqua);height:32px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--aqua);vertical-align:middle}

@@ -1,5 +1,6 @@
 // node sim.js : 규칙 검증 + 자동 전투 밸런스 확인
 require('./engine.js'); const E = globalThis.Engine, assert = require('assert');
+const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어들지 않는 시험용 전투
 { const u=(id,s)=>({id,side:'hero',hp:1,spd:s,wait:1000/s,buffs:[]}); const p=E.preview({units:[u('a',50),u('b',100)]},9);
   assert.equal(p.filter(x=>x=='b').length,6); console.log('속도 50 vs 100:',p.join(' ')); }
 { // 가챠 3종: 비용, 확정, 중복 강화, 환급, 예전 저장 이어받기
@@ -13,14 +14,14 @@ require('./engine.js'); const E = globalThis.Engine, assert = require('assert');
   const old=E.newGame();delete old.own;delete old.pity;delete old.heroes.ber;old.heroes.arc.sk.A=1;E.sync(old);assert(old.own.arc&&!old.own.ber&&old.heroes.ber);
   console.log('가챠 3종 통과'); }
 { const g=E.newGame(); E.startBattle(g,0); g.battle.cur='war'; assert.equal(E.act(g,{k:'A'}),null); g.battle.cur='war'; assert(E.act(g,{k:'atk'})); }
-{ // 방어막: 아군에게 부여, 흡수, 시전자 차례에 소멸, 기본 행동은 마나 소모 없음
-  const g=E.newGame();E.startBattle(g,0);const b=g.battle,w=E.byId(b,'war'),m=E.byId(b,'mag'),mp=w.mp=0;
-  b.units.forEach(u=>u.row='front');b.cur='war';assert(E.act(g,{k:'def',target:'mag'}));assert.equal(E.shieldOf(m),24);assert.equal(E.shieldOf(w),0);assert(w.mp>=mp);
+{ // 방어막: 아군에게 부여, 흡수, 시전자 차례에 소멸, 기본 행동은 숨을 회복
+  const g=E.newGame();E.startBattle(g,0);const b=calmDay(g),w=E.byId(b,'war'),m=E.byId(b,'mag'),mp=w.mp=26;
+  b.units.forEach(u=>u.row='front');b.cur='war';assert(E.act(g,{k:'def',target:'mag'}));assert.equal(E.shieldOf(m),24);assert.equal(E.shieldOf(w),0);assert(w.mp>mp);
   const f=E.byId(b,'e0');f.intent={k:'hit',mult:1,target:'mag'};b.cur='e0';E.act(g,null,()=>0.5);assert.equal(m.hp,m.max);assert(E.shieldOf(m)<24);
   {const s=E.shieldLeft(m);assert.equal(s,E.SHIELD_TURNS-1);m.shields=[{n:9,t:2}];b.cur='cle';E.act(g,{k:'atk',target:'e1'});assert.equal(E.shieldLeft(m),1);b.cur='cle';E.act(g,{k:'atk',target:'e1'});assert.equal(E.shieldOf(m),0);}b.units.forEach(u=>u.wait=9);w.wait=0;E.next(g);
   const e2=E.byId(b,'e2'),h=e2.hp;E.act(g,{k:'atk',target:'e2'});assert(e2.hp<h);console.log('방어막·대상 지정 통과'); }
 { // 전열이 살아 있으면 후열을 못 때린다 (양쪽 모두), 전체 공격은 예외
-  const g=E.newGame();E.startBattle(g,0);const b=g.battle,U=id=>E.byId(b,id);g.heroes.mag.sk.A=1;
+  const g=E.newGame();E.startBattle(g,0);const b=calmDay(g),U=id=>E.byId(b,id);g.heroes.mag.sk.A=1;
   b.cur='war';E.act(g,{k:'atk',target:'e2'});assert.equal(U('e2').hp,U('e2').max);
   b.cur='mag';E.act(g,{k:'A'});assert(U('e2').hp<U('e2').max);
   U('e0').hp=U('e1').hp=0;let h=U('e2').hp;b.cur='war';E.act(g,{k:'atk',target:'e2'});assert(U('e2').hp<h);
@@ -28,13 +29,13 @@ require('./engine.js'); const E = globalThis.Engine, assert = require('assert');
   assert.equal(U('mag').hp,U('mag').max);U('rog').hp=0;U('war').hp=1;U('war').shields=[];b.cur='e2';E.act(g,null);
   assert(['mag','cle'].includes(U('e2').intent.target));console.log('전열·후열 통과'); }
 { // 적 성향
-  const run=(st,id,prep)=>{const g=E.newGame();E.startBattle(g,st);const b=g.battle,U=x=>E.byId(b,x);b.units.forEach(u=>{u.hp=u.max=9999});prep?.(U);const seen=[];
+  const run=(st,id,prep)=>{const g=E.newGame();E.startBattle(g,st);const b=calmDay(g),U=x=>E.byId(b,x);b.units.forEach(u=>{u.hp=u.max=9999});prep?.(U);const seen=[];
     for(let i=0;i<40;i++){b.cur=id;E.act(g,null);U(id).turns%=6;seen.push(U(id).intent)}return seen};
   assert(run(1,'e0').every(i=>['mag','cle'].includes(i.target)));                                   // 박쥐: 후열
   assert(run(3,'e0',U=>U('rog').hp=9000).every(i=>i.target==='rog'));                              // 고블린: 최저 체력
   const s=run(4,'e0');assert(s.some(i=>i.k==='guard')&&s.some(i=>i.k==='hit')&&s.filter(i=>i.k==='guard').every(i=>i.target!=='e0'));
   assert(run(1,'e0',U=>U('war').taunt=true).every(i=>i.target==='war'));                            // 도발 우선
-  const g=E.newGame();E.startBattle(g,4);const b=g.battle;E.byId(b,'e0').intent={k:'guard',target:'e1'};E.byId(b,'e1').hp=1;E.byId(b,'e1').row='front';
+  const g=E.newGame();E.startBattle(g,4);const b=calmDay(g);E.byId(b,'e0').intent={k:'guard',target:'e1'};E.byId(b,'e1').hp=1;E.byId(b,'e1').row='front';
   b.cur='war';E.act(g,{k:'atk',target:'e1'});assert.notEqual(E.byId(b,'e0').intent.target,'e1');console.log('적 성향 통과'); }
 { // 운영자 캐릭터: 검사, 편성, 전투, 삭제
   const ok={id:'cabc123',name:'궁수<b>',hp:9999,mp:50,atk:28,def:6,spd:95,w:'rog',A:'stab',B:'heal',An:'저격',img:'sprite:goblin'};
@@ -44,6 +45,18 @@ require('./engine.js'); const E = globalThis.Engine, assert = require('assert');
   g.inv.rog1=1;E.equip(g,'cabc123','rog1');assert.equal(E.wearer(g,'rog1'),'cabc123');g.heroes.cabc123.sk={A:1,B:1};
   fight(g,1);assert.equal(E.byId(g.battle,'war').row,'back');delete E.HEROES.cabc123;E.sync(g);assert.deepEqual(g.party,['mag','rog','war','cle']);assert.equal(g.battle,null);assert.equal(E.wearer(g,'rog1'),undefined);
   console.log('운영자 캐릭터 통과'); }
+{ // 숨과 이벤트
+  const mk=(st=0)=>{const g=E.newGame();E.startBattle(g,st);const b=calmDay(g);return{g,b,u:id=>E.byId(b,id)}};
+  let {g,b,u}=mk();const w=u('war');assert.equal(w.mp,w.maxmp);
+  for(const [r,s,v] of [[1,'calm',60],[.5,'pant',69],[.2,'panic',78],[0,'choke',60]]){w.mp=w.maxmp*r;assert.equal(E.breathOf(w),s);assert.equal(Math.round(E.spd(w)),v)}
+  b.event.at=99;b.cur='war';E.act(g,{k:'atk',target:'e0'});assert.equal(w.mp,16);assert.equal(u('e0').hp,u('e0').max);          // 질식: 행동 못 하고 회복
+  w.mp=8;b.cur='war';E.act(g,{k:'atk',target:'e0'},()=>.99);assert(u('e1').hp<u('e1').max);                                    // 공황: 무작위 대상
+  const fire=(k,prep,st)=>{const x=mk(st);prep?.(x.u);x.b.event={k,at:1};x.b.cur='rog';const r=E.act(x.g,{k:'def',target:'rog'});assert.equal(r.event,k);assert.equal(x.b.event.at,11);return x};
+  let x=fire('whisper');assert.equal(x.u('rog').mp,40);assert.equal(x.u('war').mp,28);
+  x=fire('face',u=>u('war').mp=20);assert.equal(x.u('war').mp,26);x=fire('face',u=>u('war').hp=0);assert.equal(x.u('mag').mp,45);
+  x=fire('rock',u=>u('e2').hp=5);assert.equal(x.u('e2').hp,0);x=fire('rock',u=>{for(const i of ['e0','e1','e2'])u(i).hp=1;u('e0').hp=u('e1').hp=0});assert(x.b.over.win);
+  x=fire('candle');assert.equal(x.b.dark,10);for(let i=0;i<10;i++){x.b.event.at=99;x.b.cur='rog';E.act(x.g,{k:'def'})}assert.equal(x.b.dark,0);
+  console.log('숨과 이벤트 통과'); }
 { // 방어만 해도 전투는 반드시 끝난다
   const g=E.newGame();E.startBattle(g,2);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,{k:'def',target:g.battle.units.find(x=>x.side==='foe').intent?.target})}assert(g.battle.over);console.log('방어만 반복:',c,'행동 뒤 종료'); }
 function fight(g,n){E.startBattle(g,n);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,u.side==='hero'?E.auto(g):null)}assert(g.battle.over);return g.battle}
