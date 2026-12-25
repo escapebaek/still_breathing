@@ -1,10 +1,10 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app'), KEY = 'merc-proto-1';
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '마나', atk: '공격', def: '방어', spd: '속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' };
-let g, view = 'map', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], last = null, timer = 0, resetAsk = false;
+let g, view = 'map', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'hero', last = null, timer = 0, resetAsk = false;
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
-const state = () => ({ g, view, sel, autoOn, fast, ...Admin.state() });
+const state = () => ({ g, view, sel, autoOn, fast, page, ...Admin.state() });
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {} };
 const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 ? a : b);
 const stTxt = o => Object.entries(o).map(([k, v]) => `${LBL[k]} +${v}`).join(', ');
@@ -18,8 +18,8 @@ function render() {
   app.innerHTML = view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : map();
   if (view === 'admin') Admin.mounted();
 }
-const map = () => `<h2>어디로 갈까요?</h2><p><small>전투마다 체력은 모두 회복됩니다. 골드는 가챠에서 스킬과 장비를 얻는 데 씁니다.</small></p>
-<div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${100 + 40 * i + (i >= g.cleared ? 100 : 0)}골드</small></button>`).join('')}</div>
+const map = () => `<h2>어디로 갈까요?</h2><p><small>전투마다 체력은 모두 회복됩니다. 골드는 가챠에서 동료, 스킬, 장비를 얻는 데 씁니다.</small></p>
+<div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드</small></button>`).join('')}</div>
 <p style="margin-top:16px"><small>진행 상황은 이 브라우저에만 저장됩니다.</small></p><button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
 
 function battle() {
@@ -62,7 +62,7 @@ function picker(b, u) {
   const q = picking === 'atk' ? '누구를 공격할까요?' : picking === 'def' ? '누구에게 방어막을 줄까요?' : `${k.name}: 대상을 고르세요`;
   const info = t => {
     if (side === 'foe' && !canPick(b, t)) return '전열을 먼저 쓰러뜨려야 해요';
-    if (side === 'foe') return `체력 ${t.hp}, ${E.shieldOf(t) ? `방어막 ${E.shieldOf(t)}` : `방어 ${t.def}`}<br>예상 피해 ${Math.round(E.damage(u, t, k?.mult, k?.pierce))}`;
+    if (side === 'foe') return `체력 ${t.hp}, ${E.shieldOf(t) ? `방어막 ${E.shieldOf(t)}` : `방어 ${t.def}`}<br>예상 피해 ${Math.round(E.damage(u, t, k ? k.mult * E.skillPower(g, u.id, picking) : 1, k?.pierce))}`;
     if (picking !== 'def') return `체력 ${t.hp}/${t.max}`;
     const d = E.threat(b, t, u); return `체력 ${t.hp}/${t.max}<br>${d ? `곧 받을 피해 ${d}` : '예고된 피해 없음'}`;
   };
@@ -74,27 +74,54 @@ function command(b) {
   if (L && !picking) return `<div class="top"><h3>${L.name} 능력치</h3><button data-unlook>닫기</button></div>${sheet(b, L)}${log}`;
   if (!u || u.side === 'foe') return `<div class="top"><h3>${u ? josa(u.name, '이', '가') + ' 움직입니다' : '다음 행동을 기다리는 중'}</h3></div>${sheet(b, u || E.byId(b, last) || b.units[0])}${log}`;
   if (picking) return picker(b, u) + log;
-    const sk = s => { const k = E.skillOf(u.id, s), open = g.heroes[u.id].sk[s]; return `<button data-act="${s}" ${!open || u.mp < k.cost || autoOn ? 'disabled' : ''}><b>${k.name} <em>마나 ${k.cost}</em></b><small>${open ? k.desc : `봉인됨. ${cond(u.id, s)} 또는 가챠`}</small></button>`; };
+    const sk = s => { const k = E.skillOf(u.id, s), open = g.heroes[u.id].sk[s]; return `<button data-act="${s}" ${!open || u.mp < k.cost || autoOn ? 'disabled' : ''}><b>${k.name}${g.heroes[u.id].sk[s] > 1 ? ' Lv.' + g.heroes[u.id].sk[s] : ''} <em>마나 ${k.cost}</em></b><small>${open ? k.desc : `봉인됨. ${cond(u.id, s)} 또는 스킬 가챠`}</small></button>`; };
   return `<div class="top"><h3>${u.name}의 차례</h3><small>캐릭터나 적을 누르면 능력치를 볼 수 있어요</small></div>${sheet(b, u)}
   <div class="acts"><button data-act="atk" ${autoOn ? 'disabled' : ''}><b>공격</b><small>적 하나를 골라 공격<br>마나 소모 없음, 4 회복</small></button><button data-act="def" ${autoOn ? 'disabled' : ''}><b>방어</b><small>자신이나 아군에게 방어막 ${E.shieldPower(u)} (${E.SHIELD_TURNS}턴)<br>마나 소모 없음, 12 회복</small></button>${sk('A')}${sk('B')}</div>${log}`;
 }
 const cond = (h, s) => { const c = E.skillOf(h, s).cond, p = E.progress(g, h, s); return c.key === 'stage' ? `스테이지 ${c.n} 클리어` : `${E.COND[c.key]} ${p}/${c.n}`; };
-const tabs = () => `<div class="tabs">${roster().map(h => `<button data-sel="${h}" aria-pressed="${sel === h}">${pic(h)}${E.HEROES[h].name}</button>`).join('')}</div>`;
+const tabs = () => `<div class="tabs">${roster().filter(h => g.own[h]).map(h => `<button data-sel="${h}" aria-pressed="${sel === h}">${pic(h)}${E.HEROES[h].name}</button>`).join('')}</div>`;
 function team() {
   const s = E.stats(g, sel), base = E.HEROES[sel], H = g.heroes[sel];
   const items = Object.keys(g.inv).filter(i => !E.ITEMS[i].who || E.ITEMS[i].who === base.w);
-  return `${tabs()}${g.battle && !g.battle.over ? '<p><small>전투 중에 바꾼 편성과 장비는 다음 전투부터 적용됩니다.</small></p>' : ''}<div class="two"><section class="box"><h2>${base.name} <small>${g.party.includes(sel) ? (g.party.indexOf(sel) > 1 ? '후열 출전' : '전열 출전') : '대기 중'}</small></h2><h3>출전 위치</h3><div class="slots">${g.party.map((h, i) => `<button data-slot="${i}" aria-pressed="${h === sel}"><small>${i > 1 ? '후열' : '전열'} ${i % 2 + 1}</small>${E.HEROES[h].name}</button>`).join('')}</div><p><small>자리를 누르면 ${josa(base.name, '이', '가')} 그 자리에 섭니다.</small></p><div class="stat">${Object.keys(LBL).map(k => `<div>${ico(k)}<small>${LBL[k]}</small>${s[k]}${s[k] > base[k] ? `<small class="r2">+${s[k] - base[k]}</small>` : ''}</div>`).join('')}</div>
-  ${['A', 'B'].map(x => { const k = E.skillOf(sel, x), p = E.progress(g, sel, x); return `<div class="sk"><h3>${k.name} <small>마나 ${k.cost}</small></h3><p>${k.desc}</p>${H.sk[x] ? '<small class="r2">해금됨</small>' : `<small>봉인됨. ${cond(sel, x)}, 또는 가챠에서 획득</small><div class="bar"><i style="width:${100 * p / k.cond.n}%"></i></div>`}</div>`; }).join('')}</section>
-  <section class="box"><h2>장비</h2>${Object.entries(E.SLOTS).map(([sl, nm]) => { const L = items.filter(i => E.ITEMS[i].slot === sl).sort((a, b) => E.ITEMS[b].rare - E.ITEMS[a].rare); return `<h3 style="margin-top:12px">${nm}</h3>${L.map(i => { const w = E.wearer(g, i); return `<button class="item" data-eq="${i}" aria-pressed="${w === sel}"><span>${E.ITEMS[i].name} +${g.inv[i] - 1}<br><small style="color:inherit">${RN[E.ITEMS[i].rare]}, ${stTxt(E.itemStats(i, g.inv[i]))}</small></span><small style="color:inherit">${w === sel ? '장착 중' : w ? E.HEROES[w].name + ' 장착' : '장착'}</small></button>`; }).join('') || '<small>아직 없습니다. 가챠에서 얻을 수 있어요.</small>'}`; }).join('')}</section></div>`;
+  return `${tabs()}${g.battle && !g.battle.over ? '<p><small>전투 중에 바꾼 편성과 장비는 다음 전투부터 적용됩니다.</small></p>' : ''}<div class="two"><section class="box"><h2>${base.name} <span class="gold">${stars(g.own[sel])}</span> <small>${g.party.includes(sel) ? (g.party.indexOf(sel) > 1 ? '후열 출전' : '전열 출전') : '대기 중'}</small></h2><h3>출전 위치</h3><div class="slots">${g.party.map((h, i) => `<button data-slot="${i}" aria-pressed="${h === sel}"><small>${i > 1 ? '후열' : '전열'} ${i % 2 + 1}</small>${E.HEROES[h].name}</button>`).join('')}</div><p><small>자리를 누르면 ${josa(base.name, '이', '가')} 그 자리에 섭니다.</small></p><div class="stat">${Object.keys(LBL).map(k => `<div>${ico(k)}<small>${LBL[k]}</small>${s[k]}${s[k] > base[k] ? `<small class="r2">+${s[k] - base[k]}</small>` : ''}</div>`).join('')}</div>
+  ${['A', 'B'].map(x => { const k = E.skillOf(sel, x), p = E.progress(g, sel, x); return `<div class="sk"><h3>${k.name} <small>마나 ${k.cost}</small></h3><p>${k.desc}</p>${H.sk[x] ? `<small class="r2">레벨 ${H.sk[x]}</small>` : `<small>봉인됨. ${cond(sel, x)}, 또는 스킬 가챠에서 획득</small><div class="bar"><i style="width:${100 * p / k.cond.n}%"></i></div>`}</div>`; }).join('')}</section>
+  <section class="box"><h2>장비</h2>${Object.entries(E.SLOTS).map(([sl, nm]) => { const L = items.filter(i => E.ITEMS[i].slot === sl).sort((a, b) => E.ITEMS[b].rare - E.ITEMS[a].rare); return `<h3 style="margin-top:12px">${nm}</h3>${L.map(i => { const w = E.wearer(g, i); return `<button class="item" data-eq="${i}" aria-pressed="${w === sel}"><span>${E.ITEMS[i].name} +${g.inv[i] - 1}<br><small style="color:inherit">${RN[E.ITEMS[i].rare]}, ${stTxt(E.itemStats(i, g.inv[i]))}</small></span><small style="color:inherit">${w === sel ? '장착 중' : w ? E.HEROES[w].name + ' 장착' : '장착'}</small></button>`; }).join('') || '<small>아직 없습니다. 장비 가챠에서 얻을 수 있어요.</small>'}`; }).join('')}</section></div>`;
 }
+const PAGES = { hero: '캐릭터', skill: '스킬', gear: '장비' };
+const stars = n => '★'.repeat(n) + '☆'.repeat(E.MAXLV - n);
+const pullBtns = off => { const c = E.GACHA[page].cost; return `<div class="pulls">${[1, 5].map(n => `<button class="go" data-pull="${n}" ${off || g.gold < c * n ? 'disabled' : ''}>${n}회 뽑기<br><small>${c * n}골드</small></button>`).join('')}</div>`; };
+const odds = r => `<div class="odds">${[3, 2, 1].map(k => `<span class="r${k}">${RN[k]} ${r[k]}%</span>`).join('')}</div>`;
+const card = (x, i) => {
+  const face = x.type === 'gear' ? ico({ w: 'atk', a: 'def', t: 'spd' }[E.ITEMS[x.id].slot]) : pic(x.type === 'hero' ? x.id : x.hero);
+  const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? '새 동료!' : `중복, 별 ${x.lv}개로 승급`) : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `레벨 ${x.lv}로 강화`) : x.isNew ? `새 ${E.SLOTS[E.ITEMS[x.id].slot]}` : `+${x.lv - 1} 강화`;
+  return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}<b class="r${x.rare}">${x.name}</b><br><small>${note}</small></div>`;
+};
+const resBox = () => `<div class="res" aria-live="polite">${results.map(card).join('')}</div>`;
 function gacha() {
-  const H = g.heroes[sel], sealed = !H.sk.A || !H.sk.B, r = E.RATE, n = E.HEROES[sel].name;
-  return `${tabs()}<div class="two"><div class="show" style="background-image:url(${Art.scene(0)})">${pic(sel, n)}</div><section class="box"><h2>${n} 가챠</h2><p>${n} 전용 무기, 공용 갑옷과 장신구${sealed ? ', 봉인된 스킬' : ''}이 나옵니다.</p>
-  <p><small>${sealed ? `스킬 ${r.skill}%, ` : ''}전설 ${r[3] + (sealed ? 0 : r.skill)}%, 희귀 ${r[2]}%, 일반 ${r[1]}%. 같은 장비가 나오면 강화됩니다(최대 +4, 이후 40골드 환급).</small></p>
-  ${sealed ? `<p class="gold">스킬 확정까지 ${E.PITY - H.pity}회</p>` : '<p class="r2">스킬을 모두 해금해 전설 확률이 올랐습니다.</p>'}
-  <div class="top" style="justify-content:start"><button class="go" data-pull="1" ${g.gold < 100 ? 'disabled' : ''}>1회 (100골드)</button><button class="go" data-pull="5" ${g.gold < 500 ? 'disabled' : ''}>5회 (500골드)</button></div><small>게임에서 번 골드만 사용합니다.</small></section></div>
-  <div class="res" aria-live="polite">${results.map((x, i) => x.type === 'skill' ? `<div style="animation-delay:${i * .09}s"><b class="r3">${x.name}</b><br><small>스킬 해금!</small></div>` : `<div style="animation-delay:${i * .09}s"><b class="r${x.rare}">${E.ITEMS[x.id].name}</b><br><small>${RN[x.rare]} ${E.SLOTS[E.ITEMS[x.id].slot]}, ${x.refund ? '40골드 환급' : x.lv > 1 ? `+${x.lv - 1} 강화` : '새 장비'}</small></div>`).join('')}</div>
-  ${results.some(x => x.type === 'item') ? '<p><button data-go="team">장비 장착하러 가기</button></p>' : ''}`;
+  const G = E.GACHA[page];
+  return `<div class="gtabs" role="group" aria-label="가챠 종류">${Object.entries(PAGES).map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === page}">${n} 가챠</button>`).join('')}</div>
+  ${{ hero: heroPage, skill: skillPage, gear: gearPage }[page](G)}
+  <p><small>게임에서 번 골드만 사용합니다.</small></p>`;
+}
+function heroPage(G) {
+  const all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), left = all.filter(h => !g.own[h]).length;
+  return `<div class="banner" style="background-image:url(${Art.scene(2)})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
+  <section class="box"><h2>새 동료 찾기</h2><p>같은 캐릭터가 또 나오면 별이 올라 체력, 공격, 방어가 5%씩 강해집니다.</p>${odds(G.rate)}
+  ${left ? `<p class="gold">새 동료 확정까지 ${G.pity - g.pity.hero}회</p>` : '<p class="gold">모든 동료를 모았습니다.</p>'}${pullBtns()}</section>${resBox()}
+  <div class="dex">${all.map(h => { const H = E.HEROES[h], o = g.own[h]; return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small class="r${H.rare}">${RN[H.rare]}</small><small>${o ? stars(o) : '미보유'}</small></div>`; }).join('')}</div>`;
+}
+function skillPage(G) {
+  const H = g.heroes[sel], sealed = ['A', 'B'].some(s => !H.sk[s]), full = !E.skillPool(g, sel).length;
+  return `<p><small>누구의 스킬을 뽑을지 고르세요.</small></p>${tabs()}<section class="box"><h2>${E.HEROES[sel].name}의 스킬</h2>
+  <div class="two">${['A', 'B'].map(s => { const k = E.skillOf(sel, s), lv = H.sk[s]; return `<div class="skc ${lv ? '' : 'no'}"><h3>${k.name} <small>마나 ${k.cost}</small></h3><p>${k.desc}</p><small class="${lv ? 'r2' : ''}">${lv ? `레벨 ${lv}${lv > 1 ? `, 효과 +${(lv - 1) * 10}%` : ''}${lv >= E.MAXLV ? ' (최대)' : ''}` : `봉인됨. ${cond(sel, s)}로도 해금`}</small></div>`; }).join('')}</div>
+  <p>봉인된 스킬이 나오면 해금되고, 이미 배운 스킬이 나오면 레벨이 올라 효과가 10%씩 강해집니다.</p>
+  <p class="gold">${full ? '두 스킬 모두 최대 레벨입니다.' : sealed ? (H.sk.A || H.sk.B ? `봉인된 스킬 확률 ${G.rate}%, 확정까지 ${Math.max(1, G.pity - H.pity)}회` : '첫 뽑기는 반드시 스킬이 해금됩니다.') : '모두 해금했습니다. 이제 강화만 나옵니다.'}</p>${pullBtns(full)}</section>${resBox()}`;
+}
+function gearPage(G) {
+  const by = Object.keys(E.ITEMS), who = { war: '검', rog: '단검', mag: '지팡이', cle: '철퇴와 홀' };
+  return `<section class="box"><h2>장비 상자</h2><p>모든 무기, 갑옷, 장신구가 나옵니다. 같은 장비는 최대 +4까지 강화되고, 그 뒤에는 ${G.refund}골드를 돌려받습니다.</p>${odds(G.rate)}
+  <p class="gold">전설 확정까지 ${G.pity - g.pity.gear}회</p>${pullBtns()}</section>${resBox()}
+  <div class="dex gear">${by.map(i => { const I = E.ITEMS[i], o = g.inv[i]; return `<div class="${o ? '' : 'no'}">${ico({ w: 'atk', a: 'def', t: 'spd' }[I.slot])}<b class="r${I.rare}">${I.name}</b><small>${I.who ? who[I.who] : E.SLOTS[I.slot]}, ${stTxt(E.itemStats(i, o || 1))}</small><small>${o ? `보유 +${o - 1}` : '미보유'}</small></div>`; }).join('')}</div>`;
 }
 
 // ---- 전투 진행 ----
@@ -139,16 +166,18 @@ document.addEventListener('click', ev => {
   else if ('cancel' in d) { picking = null; render(); }
   else if (d.act) { if (!mine) return; const k = d.act; look = null; if (sideOf(b, k)) { picking = k; render(); } else run({ k }); }
   else if (d.slot) { E.place(g, sel, +d.slot); render(); }
+  else if (d.page) { page = d.page; results = []; render(); }
   else if (d.sel) { sel = d.sel; results = []; render(); }
   else if (d.eq) { E.equip(g, sel, d.eq); render(); }
-  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = E.pull(g, sel); if (r) results.push(r); } render(); }
+  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = page === 'hero' ? E.pullHero(g) : page === 'skill' ? E.pullSkill(g, sel) : E.pullGear(g); if (r) results.push(r); } render(); }
   else if ('reset' in d) { if (resetAsk) { g = E.newGame(); resetAsk = false; } else resetAsk = true; render(); }
   save();
 });
 // 캐릭터 목록이나 권한이 바뀌었을 때. 운영자 입력 중에는 폼을 다시 그리지 않는다
-function changed(why) {
+function changed(why, id) {
   if (!g) return;
-  if (why === 'roster') { const had = !!g.battle; E.sync(g); if (!E.HEROES[sel]) sel = 'war'; save(); if (view === 'admin') return; if (had && !g.battle) return go('map'); if (!busy) render(); }
+  if (why === 'give') { if (g.own[id]) toast('이미 보유한 캐릭터입니다.'); else { g.own[id] = 1; save(); toast(`${josa(E.HEROES[id].name, '을', '를')} 받았습니다. 용병 화면에서 편성하세요.`); } return; }
+  if (why === 'roster') { const had = !!g.battle; E.sync(g); if (!g.own[sel] || !E.HEROES[sel]) sel = g.party[0]; save(); if (view === 'admin') return; if (had && !g.battle) return go('map'); if (!busy) render(); }
   else if (why === 'owner') { $('#adm').hidden = !Admin.owner; if (view === 'admin' && !Admin.owner) go('map'); }
   else if (view === 'admin') render();
 }
@@ -158,7 +187,8 @@ function start(s) {
   if (g?.v !== 1) g = E.newGame();
   E.sync(g);
   if (g.battle) E.setRows(g.battle);
-  if (s?.view) ({ view, sel, autoOn, fast } = s);
+  if (s?.view) ({ view, sel, autoOn, fast, page = 'hero' } = s);
+  if (!g.own[sel] || !E.HEROES[sel]) sel = g.party[0];
   render(); step();
 }
 const hot = window.claude?.hot;

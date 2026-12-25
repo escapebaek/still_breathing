@@ -1,10 +1,15 @@
 // 게임 규칙만 담은 파일. 화면(ui.js)과 분리되어 있어 밸런스 시뮬레이션에도 그대로 쓴다.
 (function (root) {
 const HEROES = {
-  war: { name: '전사', w: 'war', hp: 130, mp: 40, atk: 22, def: 20, spd: 60, A: 'taunt', B: 'spin' },
-  rog: { name: '도적', w: 'rog', hp: 85, mp: 40, atk: 24, def: 8, spd: 100, A: 'stab', B: 'gale' },
-  mag: { name: '마법사', w: 'mag', hp: 72, mp: 60, atk: 30, def: 5, spd: 70, A: 'fire', B: 'ice' },
-  cle: { name: '사제', w: 'cle', hp: 92, mp: 60, atk: 17, def: 11, spd: 80, A: 'heal', B: 'bless' },
+  war: { name: '전사', rare: 1, w: 'war', hp: 130, mp: 40, atk: 22, def: 20, spd: 60, A: 'taunt', B: 'spin' },
+  rog: { name: '도적', rare: 1, w: 'rog', hp: 85, mp: 40, atk: 24, def: 8, spd: 100, A: 'stab', B: 'gale' },
+  mag: { name: '마법사', rare: 1, w: 'mag', hp: 72, mp: 60, atk: 30, def: 5, spd: 70, A: 'fire', B: 'ice' },
+  cle: { name: '사제', rare: 1, w: 'cle', hp: 92, mp: 60, atk: 17, def: 11, spd: 80, A: 'heal', B: 'bless' },
+  // 아래부터는 캐릭터 가챠로 얻는다
+  arc: { name: '궁수', rare: 2, w: 'rog', hp: 80, mp: 45, atk: 26, def: 6, spd: 95, A: 'stab', B: 'ice', An: '저격', Bn: '발목 사격' },
+  lan: { name: '창병', rare: 2, w: 'war', hp: 115, mp: 40, atk: 24, def: 15, spd: 72, A: 'spin', B: 'taunt', An: '휩쓸기', Bn: '버티기' },
+  hex: { name: '주술사', rare: 3, w: 'mag', hp: 78, mp: 70, atk: 27, def: 6, spd: 82, A: 'fire', B: 'bless', An: '역병', Bn: '피의 의식' },
+  ber: { name: '광전사', rare: 3, w: 'war', hp: 120, mp: 45, atk: 34, def: 8, spd: 85, A: 'gale', B: 'spin', An: '광란', Bn: '학살' },
 };
 // cond: 해금 조건. key가 stage면 스테이지 클리어, 나머지는 캐릭터별 누적 횟수
 const SKILLS = {
@@ -26,7 +31,7 @@ function cleanHero(r) {
   if (typeof r.img !== 'string' || r.img.length > 30000 || !/^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !own(SKILLS, r.B) || r.A === r.B || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
-  const h = { name: text(r.name, 10), w: r.w, A: r.A, B: r.B, An: text(r.An, 12), Bn: text(r.Bn, 12), img: r.img };
+  const h = { name: text(r.name, 10), rare: [1, 2, 3].includes(+r.rare) ? +r.rare : 2, w: r.w, A: r.A, B: r.B, An: text(r.An, 12), Bn: text(r.Bn, 12), img: r.img };
   for (const k in LIMIT) h[k] = Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], +r[k] || 0)));
   return h;
 }
@@ -63,29 +68,37 @@ const STAGES = [
   { name: '골렘의 문', foes: ['golem'], back: [], pow: 1.6 },
   { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.15 },
   { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.27 },
-  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.2 },
+  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.15 },
 ];
-const PRICE = 100, PITY = 10, MAXLV = 5, SHIELD_TURNS = 10;
-const RATE = { skill: 12, 1: 50, 2: 28, 3: 10 };
+const MAXLV = 5, SHIELD_TURNS = 10;
+// 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%)
+const GACHA = {
+  hero: { cost: 200, rate: { 1: 60, 2: 30, 3: 10 }, pity: 10, refund: 80 },
+  skill: { cost: 150, rate: 60, pity: 3 },
+  gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
+};
 
 const rookie = () => ({ eq: {}, sk: { A: 0, B: 0 }, cnt: { atk: 0, def: 0, kill: 0, dmg: 0 }, pity: 0 });
 // 저장 데이터를 현재 캐릭터 목록에 맞춘다 (새 캐릭터 추가, 삭제된 캐릭터 정리)
 function sync(g) {
   for (const h in HEROES) g.heroes[h] ||= rookie();
   for (const h in g.heroes) if (!HEROES[h]) g.heroes[h].eq = {};
-  const p = (g.party || PARTY).filter((h, i, a) => HEROES[h] && a.indexOf(h) === i);
+  // 보유 캐릭터와 별 등급. 예전 저장에는 없으므로, 기본 4명과 이미 쓰던 캐릭터를 보유한 것으로 본다
+  if (!g.own) { g.own = {}; for (const h in g.heroes) { const H = g.heroes[h]; if (PARTY.includes(h) || g.party?.includes(h) || H.sk.A || H.sk.B || Object.keys(H.eq).length || H.cnt.atk || H.cnt.def) g.own[h] = 1; } }
+  g.pity ||= { hero: 0, gear: 0 };
+  const p = (g.party || PARTY).filter((h, i, a) => HEROES[h] && g.own[h] && a.indexOf(h) === i);
   g.party = (g.party || PARTY).map(h => p.includes(h) ? h : PARTY.find(x => !p.includes(x) && p.push(x)));
   if (g.battle?.units.some(u => u.side === 'hero' && !HEROES[u.id])) g.battle = null;
   return g;
 }
-function place(g, hero, slot) { const old = g.party.indexOf(hero); if (old >= 0) g.party[old] = g.party[slot]; g.party[slot] = hero; }
+function place(g, hero, slot) { if (!g.own[hero]) return; const old = g.party.indexOf(hero); if (old >= 0) g.party[old] = g.party[slot]; g.party[slot] = hero; }
 const newGame = () => sync({
-  v: 1, gold: 300, cleared: 0, inv: {}, battle: null,
+  v: 1, gold: 500, cleared: 0, inv: {}, battle: null,
   heroes: {}, party: null,
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, Math.round(v * (1 + 0.2 * (lv - 1)))]));
 function stats(g, id) {
-  const { hp, mp, atk, def, spd } = HEROES[id], s = { hp, mp, atk, def, spd };
+  const { hp, mp, atk, def, spd } = HEROES[id], m = 1 + 0.05 * ((g.own[id] || 1) - 1), up = v => Math.round(v * m), s = { hp: up(hp), mp, atk: up(atk), def: up(def), spd };
   for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] += v;
   return s;
 }
@@ -99,29 +112,50 @@ function equip(g, hero, item) {
 const progress = (g, hero, slot) => { const c = skillOf(hero, slot).cond; return Math.min(c.n, c.key === 'stage' ? g.cleared : g.heroes[hero].cnt[c.key]); };
 function checkUnlock(g) {
   const out = [];
-  for (const h in HEROES) for (const s of ['A', 'B'])
+  for (const h in HEROES) if (g.own[h]) for (const s of ['A', 'B'])
     if (!g.heroes[h].sk[s] && progress(g, h, s) >= skillOf(h, s).cond.n) { g.heroes[h].sk[s] = 1; out.push({ hero: h, name: skillOf(h, s).name }); }
   return out;
 }
-function pull(g, hero, rnd = Math.random) {
-  if (g.gold < PRICE) return null;
-  g.gold -= PRICE;
-  const H = g.heroes[hero], sealed = ['A', 'B'].filter(s => !H.sk[s]);
-  let r = rnd() * 100;
-  H.pity++;
-  if (sealed.length && (r < RATE.skill || H.pity >= PITY)) {
-    const s = sealed[Math.floor(rnd() * sealed.length)];
-    H.sk[s] = 1; H.pity = 0;
-    return { type: 'skill', name: skillOf(hero, s).name, rare: 3 };
-  }
-  if (!sealed.length) H.pity = 0;
-  r -= RATE.skill;
-  const rare = r < 0 ? 3 : r < RATE[1] ? 1 : r < RATE[1] + RATE[2] ? 2 : 3;
-  const pool = Object.keys(ITEMS).filter(i => ITEMS[i].rare === rare && (!ITEMS[i].who || ITEMS[i].who === HEROES[hero].w));
-  const id = pool[Math.floor(rnd() * pool.length)], had = g.inv[id] || 0;
-  if (had >= MAXLV) { g.gold += 40; return { type: 'item', id, rare, refund: 40, lv: had }; }
-  g.inv[id] = had + 1;
-  return { type: 'item', id, rare, lv: had + 1 };
+const skillPower = (g, h, s) => 1 + 0.1 * Math.max(0, g.heroes[h].sk[s] - 1);   // 스킬 레벨당 효과 +10%
+const any = (a, rnd) => a[Math.floor(rnd() * a.length)];
+function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머지 확률로 뽑는다
+  const rs = [1, 2, 3].filter(has); let r = rnd() * rs.reduce((n, k) => n + rate[k], 0);
+  return rs.find(k => (r -= rate[k]) < 0) || rs[rs.length - 1];
+}
+function pullHero(g, rnd = Math.random) {
+  const G = GACHA.hero, all = Object.keys(HEROES), fresh = all.filter(h => !g.own[h]);
+  if (g.gold < G.cost) return null;
+  g.gold -= G.cost;
+  let id;
+  if (fresh.length && ++g.pity.hero >= G.pity) id = any(fresh, rnd);
+  else { const r = rollRare(G.rate, k => all.some(h => HEROES[h].rare === k), rnd); id = any(all.filter(h => HEROES[h].rare === r), rnd); }
+  const out = { type: 'hero', id, name: HEROES[id].name, rare: HEROES[id].rare, isNew: !g.own[id] };
+  if (out.isNew) { g.own[id] = 1; g.pity.hero = 0; checkUnlock(g); }
+  else if (g.own[id] >= MAXLV) { g.gold += G.refund; out.refund = G.refund; }
+  else g.own[id]++;
+  out.lv = g.own[id];
+  return out;
+}
+const skillPool = (g, h) => ['A', 'B'].filter(s => g.heroes[h].sk[s] < MAXLV);
+function pullSkill(g, h, rnd = Math.random) {
+  const G = GACHA.skill, H = g.heroes[h], pool = skillPool(g, h);
+  if (g.gold < G.cost || !g.own[h] || !pool.length) return null;
+  g.gold -= G.cost; H.pity++;
+  const sealed = pool.filter(s => !H.sk[s]), open = pool.filter(s => H.sk[s]);
+  const s = any(sealed.length && (!open.length || H.pity >= G.pity || rnd() * 100 < G.rate) ? sealed : open, rnd);
+  if (!H.sk[s]) H.pity = 0;
+  H.sk[s]++;
+  return { type: 'skill', hero: h, slot: s, name: skillOf(h, s).name, rare: H.sk[s] === 1 ? 3 : 2, isNew: H.sk[s] === 1, lv: H.sk[s] };
+}
+function pullGear(g, rnd = Math.random) {
+  const G = GACHA.gear; if (g.gold < G.cost) return null;
+  g.gold -= G.cost;
+  const rare = ++g.pity.gear >= G.pity ? 3 : rollRare(G.rate, () => true, rnd);
+  if (rare === 3) g.pity.gear = 0;
+  const id = any(Object.keys(ITEMS).filter(i => ITEMS[i].rare === rare), rnd), had = g.inv[id] || 0, out = { type: 'gear', id, name: ITEMS[id].name, rare, isNew: !had };
+  if (had >= MAXLV) { g.gold += G.refund; out.refund = G.refund; } else g.inv[id] = had + 1;
+  out.lv = g.inv[id];
+  return out;
 }
 
 // ---- 전투 ----
@@ -141,7 +175,7 @@ const damage = (u, t, mult = 1, pierce) => u.atk * rage(u) * mod(u, 'atk') * mul
 const shieldPower = u => Math.round(10 + u.def * 0.7);
 const shieldLeft = u => Math.max(0, ...(u.shields || []).map(s => s.t));
 const shieldOf = u => (u.shields || []).reduce((n, s) => n + s.n, 0);
-const addShield = (u, t) => { const n = shieldPower(u); (t.shields ||= []).push({ n, t: SHIELD_TURNS, fresh: true }); return n; };
+const addShield = (u, t, m = 1) => { const n = Math.round(shieldPower(u) * m); (t.shields ||= []).push({ n, t: SHIELD_TURNS, fresh: true }); return n; };
 function absorb(t, n) {
   let left = n;
   for (const s of t.shields || []) { const m = Math.min(s.n, left); s.n -= m; left -= m; }
@@ -213,9 +247,9 @@ function act(g, cmd, rnd = Math.random) {
     else if (i.k === 'guard') { const t = byId(b, i.target), n = addShield(u, t); ev.push({ id: t.id, t: 'txt', s: `방어막 +${n}` }); msg = `${u.name} → ${t.name} 방어막 ${n}`; }
     else { const p = byId(b, i.target), t = p && p.hp > 0 ? p : byId(b, aim(b, u, rnd)); msg = `${u.name} → ${t.name} ${hit(t, i.mult)} 피해`; }
   } else {
-    let sk = null;
+    let sk = null, pw = 1;
     if (cmd.k === 'A' || cmd.k === 'B') {
-      sk = skillOf(u.id, cmd.k);
+      sk = skillOf(u.id, cmd.k); pw = skillPower(g, u.id, cmd.k);
       if (!g.heroes[u.id].sk[cmd.k] || u.mp < sk.cost) return null;
       u.mp -= sk.cost;
     }
@@ -224,13 +258,13 @@ function act(g, cmd, rnd = Math.random) {
     else if (cmd.k === 'atk') { C.atk++; msg = `${u.name} → ${foe.name} ${hit(foe, 1)} 피해`; gain(4); }
     else {
       const id = sk.id; msg = `${u.name}의 ${sk.name}!`;
-      if (sk.tgt === 'all') foes.forEach(f => hit(f, sk.mult));
-      if (sk.tgt === 'enemy') hit(foe, sk.mult, sk.pierce);
-      if (id === 'taunt') { u.taunt = true; addShield(u, u); foes.forEach(f => { if (f.intent && f.intent.k === 'hit') f.intent.target = u.id; }); ev.push({ id: u.id, t: 'txt', s: '도발' }); }
+      if (sk.tgt === 'all') foes.forEach(f => hit(f, sk.mult * pw));
+      if (sk.tgt === 'enemy') hit(foe, sk.mult * pw, sk.pierce);
+      if (id === 'taunt') { u.taunt = true; addShield(u, u, pw); foes.forEach(f => { if (f.intent && f.intent.k === 'hit') f.intent.target = u.id; }); ev.push({ id: u.id, t: 'txt', s: '도발' }); }
       if (id === 'gale') buff(u, 'spd', 1.5, 3);
       if (id === 'ice' && foe.hp > 0) { foe.wait += cycle(foe) * 0.7; ev.push({ id: foe.id, t: 'txt', s: '빙결' }); }
-      if (id === 'heal') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = Math.min(a.max - a.hp, Math.round(u.atk * mod(u, 'atk') * sk.mult)); a.hp += n; ev.push({ id: a.id, t: 'heal', n }); }
-      if (id === 'bless') alive(b, 'hero').forEach(a => { buff(a, 'atk', 1.3, 2); ev.push({ id: a.id, t: 'txt', s: '공격↑' }); });
+      if (id === 'heal') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = Math.min(a.max - a.hp, Math.round(u.atk * mod(u, 'atk') * sk.mult * pw)); a.hp += n; ev.push({ id: a.id, t: 'heal', n }); }
+      if (id === 'bless') alive(b, 'hero').forEach(a => { buff(a, 'atk', 1 + 0.3 * pw, 2); ev.push({ id: a.id, t: 'txt', s: '공격↑' }); });
     }
   }
   u.buffs = u.buffs.filter(x => { if (x.fresh) { x.fresh = false; return true; } return --x.t > 0; });
@@ -245,9 +279,10 @@ function act(g, cmd, rnd = Math.random) {
   b.log = b.log.slice(-4);
   return { ev, unlocked, actor: u.id };
 }
+const reward = (stage, first) => 160 + 60 * stage + (first ? 240 : 0);
 function finish(g) {
   const b = g.battle, win = !alive(b, 'foe').length, first = win && b.stage >= g.cleared;
-  const gold = win ? 100 + 40 * b.stage + (first ? 100 : 0) : 50;
+  const gold = win ? reward(b.stage, first) : 80;
   g.gold += gold; if (first) g.cleared = b.stage + 1;
   b.over = { win, gold, first };
   return checkUnlock(g);
@@ -273,5 +308,5 @@ function auto(g) {
   if (risk) return { k: 'def', target: risk.h.id };
   return { k: 'atk', target: weak.id };
 }
-root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, PRICE, PITY, MAXLV, RATE, newGame, itemStats, stats, wearer, equip, progress, pull, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, startBattle, next, preview, act, auto };
+root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
 })(typeof window === 'undefined' ? globalThis : window);
