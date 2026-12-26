@@ -62,6 +62,8 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   const ok={id:'cabc123',name:'궁수<b>',hp:9999,mp:50,atk:28,def:6,spd:95,w:'rog',A:'stab',B:'heal',An:'저격',img:'sprite:goblin'};
   const h=E.cleanHero(ok);assert.equal(h.name,'궁수b');assert.equal(h.hp,250);
   for(const bad of [{id:'war'},{img:'javascript:x'},{img:'data:image/png;base64,"onerror='},{A:'constructor'},{A:'heal'},{name:''}])assert.equal(E.cleanHero({...ok,...bad}),null);
+  { const P='data:image/png;base64,AAAA',m=E.cleanHero({...ok,sheet:P,rows:'11010',fxA:P,fxB:'data:image/png;base64,x);}'});assert(m.sheet===P&&m.rows==='11010'&&m.fxA===P&&!('fxB' in m));                             // 모션과 효과도 검사
+    for(const bad of [{rows:'01111'},{rows:undefined},{sheet:P+'A'.repeat(200000)}])assert(!('sheet' in E.cleanHero({...ok,sheet:P,rows:'11111',...bad}))); }
   const g=E.newGame();E.HEROES.cabc123=h;E.sync(g);E.place(g,'cabc123',2);assert(!g.party.includes('cabc123'));const c=E.recruit(g,'cabc123');E.place(g,c,2);assert.deepEqual(g.party,['war','rog',c,'cle']);E.place(g,c,0);assert.deepEqual(g.party,[c,'rog','war','cle']);
   g.inv.rog1=1;E.equip(g,c,'rog1');assert.equal(E.wearer(g,'rog1'),c);g.heroes[c].sk={A:1,B:1};
   fight(g,1);assert.equal(E.byId(g.battle,'war').row,'back');delete E.HEROES.cabc123;E.sync(g);assert.deepEqual(g.party,['mag','rog','war','cle']);assert.equal(g.battle,null);assert.equal(E.wearer(g,'rog1'),undefined);

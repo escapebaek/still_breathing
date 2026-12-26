@@ -5,12 +5,13 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['속도', 100] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', B: 'heal', An: '', Bn: '', img: '' });
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', B: 'heal', An: '', Bn: '', img: '', sheet: '', rows: '', fxA: '', fxB: '' });
 let d = blank();
 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
   for (const id in E.HEROES) if (!BASE.includes(id)) { delete E.HEROES[id]; delete Art.custom[id]; }
   for (const r of list) { const h = E.cleanHero(r); if (h) { E.HEROES[r.id] = h; Art.custom[r.id] = h.img; } }
+  Art.skin(E.HEROES);
 }
 const raw = () => Object.keys(E.HEROES).filter(id => !BASE.includes(id)).map(id => ({ ...E.HEROES[id], id }));
 function boot(changed, hot) {
@@ -24,7 +25,8 @@ let first = null;                // 첫 목록 받기. 저장을 불러오기 �
 const loaded = () => first ||= Cloud.chars.list().then(got, e => { first = null; msg = '캐릭터 목록을 받지 못했어요. 목록이 최신이 아닐 수 있습니다.'; status(); throw e; });
 function got(rows) {
   ready = true; apply(rows);
-  try { localStorage.setItem(CK, JSON.stringify(raw())); } catch {}
+  // 큰 그림까지 넣으면 게임 저장 공간을 밀어낼 수 있어 뺀다
+  try { localStorage.setItem(CK, JSON.stringify(raw().map(({ sheet, rows, fxA, fxB, ...h }) => h))); } catch {}
   onChange('roster'); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
 }
 const recheck = () => Cloud.isAdmin().then(v => { owner = v; onChange('owner'); }, () => {});
@@ -54,6 +56,7 @@ const html = () => `<div class="two"><section class="box"><h2>${d.id ? '캐릭�
 <h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${face(d.img)}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>16×16~64×64 권장. 오른쪽을 보는 그림, 투명 배경이면 가장 좋아요.</small></div></div>
 <div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
+<h3>모션과 스킬 효과 (없어도 됩니다)</h3><div id="amo">${moves()}</div>
 <h3>능력치</h3><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
@@ -63,6 +66,58 @@ ${['A', 'B'].map(s => `<h3>스킬 ${s}</h3><label for="a${s}">효과</label>${se
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
 <h2>추가한 캐릭터</h2><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><div id="clist">${list()}</div></section></div>`;
+
+// ---- 모션과 효과 ----
+// 캐릭터 시트 384x240(48칸 가로 8, 세로 5줄), 효과 512x64(64칸 8개). 같은 비율로 확대한 그림도 받아 줄인다
+let note = '';
+const moves = () => `<label for="ash">캐릭터 시트 한 장 (384×240)</label><input id="ash" type="file" data-mo="all" accept="image/png,image/gif,image/webp">
+<p id="amonote" class="gold" role="status">${note}</p><div class="mos">${Art.MOVES.map(([k, n, c], i) => `<div><b>${n}</b>${d.sheet && d.rows[i] === '1' ? `<span class="ani a-${k}" style="background-image:url(${d.sheet})"></span>` : '<small class="none">없음</small>'}<label for="am${i}"><small>${n} 한 줄만 (${c * 48}×48)</small></label><input id="am${i}" type="file" data-mo="${i}" accept="image/png,image/gif,image/webp"></div>`).join('')}
+${['A', 'B'].map(s => `<div><b>스킬 ${s} 효과</b>${d['fx' + s] ? `<i class="fxs" style="background-image:url(${d['fx' + s]})"></i>` : '<small class="none">없음</small>'}<label for="af${s}"><small>8칸 한 줄 (512×64)</small></label><input id="af${s}" type="file" data-mo="fx${s}" accept="image/png,image/gif,image/webp"></div>`).join('')}</div>
+${d.sheet || d.fxA || d.fxB ? '<button data-ad="nomo">모션과 효과 모두 빼기</button>' : ''}`;
+// 배경을 지우고 정확한 크기로 줄인다. 확대된 도트는 칸마다 가장 많은 색을 고른다
+function fit(im, W, H) {
+  const w = im.width, h = im.height, c = cv(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const D = x.getImageData(0, 0, w, h), p = D.data, k = [p[0], p[1], p[2]], solid = [0, w - 1, (h - 1) * w, h * w - 1].every(i => p[i * 4 + 3] > 250);
+  if (solid) {
+    const pink = k[0] > 180 && k[2] > 180 && k[1] < 110, near = (i, t) => Math.abs(p[i] - k[0]) + Math.abs(p[i + 1] - k[1]) + Math.abs(p[i + 2] - k[2]) < t;
+    if (pink) { for (let i = 0; i < p.length; i += 4) if (near(i, 150)) p[i + 3] = 0; }       // 분홍 배경은 안쪽까지 모두
+    else { const q = [], seen = new Uint8Array(w * h); for (let i = 0; i < w; i++) q.push(i, (h - 1) * w + i); for (let j = 0; j < h; j++) q.push(j * w, j * w + w - 1);
+      while (q.length) { const n = q.pop(); if (seen[n] || !near(n * 4, 40)) continue; seen[n] = 1; p[n * 4 + 3] = 0; const a = n % w; if (a) q.push(n - 1); if (a < w - 1) q.push(n + 1); if (n >= w) q.push(n - w); if (n < w * (h - 1)) q.push(n + w); } }
+  }
+  const o = cv(W, H), y = o.getContext('2d', { willReadFrequently: true }), O = y.createImageData(W, H), q = O.data, sx = w / W, sy = h / H;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const m = new Map(), x0 = Math.floor(i * sx), x1 = Math.max(x0 + 1, Math.floor((i + 1) * sx)), y0 = Math.floor(j * sy), y1 = Math.max(y0 + 1, Math.floor((j + 1) * sy)); let best = null;
+    for (let b = y0; b < y1; b++) for (let a = x0; a < x1; a++) { const n = (b * w + a) * 4, key = p[n + 3] < 40 ? -1 : (p[n] >> 4) << 8 | (p[n + 1] >> 4) << 4 | p[n + 2] >> 4, e = m.get(key) || [0, n]; e[0]++; m.set(key, e); if (!best || e[0] > best[0]) best = e; }
+    const n = best[1], t = (j * W + i) * 4; if (p[n + 3] >= 40) { q[t] = p[n]; q[t + 1] = p[n + 1]; q[t + 2] = p[n + 2]; q[t + 3] = p[n + 3]; }
+  }
+  y.putImageData(O, 0, 0); return o;
+}
+// 용량이 넘으면 색 수를 줄여 맞춘다
+function pack(c, max) {
+  const x = c.getContext('2d', { willReadFrequently: true });
+  for (const s of [1, 8, 16, 32, 64]) { if (s > 1) { const D = x.getImageData(0, 0, c.width, c.height), p = D.data; for (let i = 0; i < p.length; i++) p[i] = i % 4 === 3 ? (p[i] > 200 ? 255 : p[i] >> 5 << 5) : Math.min(255, Math.round(p[i] / s) * s); x.putImageData(D, 0, 0); } const u = c.toDataURL('image/png'); if (u.length <= max) return u; }
+  return '';
+}
+const filled = (c, a, b, s) => c.getContext('2d', { willReadFrequently: true }).getImageData(a * s, b * s, s, s).data.some((v, i) => i % 4 === 3 && v > 40);
+async function picture(f) { const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); } finally { URL.revokeObjectURL(u); } if (i.width > 8192 || i.height > 8192) throw new Error('big'); return i; }
+async function motion(k, f) {
+  if (!f) return;
+  const say = s => { note = s; if ($('#amo')) $('#amo').innerHTML = moves(); };
+  let im; try { im = await picture(f); } catch { return say('그림을 읽지 못했습니다. PNG 파일인지 확인해 주세요.'); }
+  const row = k === 'all' || k[0] === 'f' ? -1 : +k, sizes = k === 'all' ? [[384, 240]] : row < 0 ? [[512, 64]] : [[Art.MOVES[row][2] * 48, 48], [384, 48]];
+  const z = sizes.find(([W, H]) => Math.abs(im.width / im.height / (W / H) - 1) < .02 && im.width >= W);
+  if (!z) return say(`크기가 맞지 않습니다. 올린 그림은 ${im.width}×${im.height}입니다. ${sizes[0].join('×')}이거나 같은 비율로 더 크게 만든 그림이어야 합니다.`);
+  const c = fit(im, ...z), scaled = im.width !== z[0] ? ` ${im.width}×${im.height}에서 줄였으니 모양이 뭉개지지 않았는지 봐 주세요.` : '';
+  if (row < 0 && k !== 'all') { const u = pack(c, 80000); if (!u || ![...Array(8).keys()].some(i => filled(c, i, 0, 64))) return say('효과 그림이 비어 있거나 너무 복잡합니다.'); d[k] = u; return say(`효과를 넣었습니다.${scaled}`); }
+  const sh = cv(384, 240), x = sh.getContext('2d', { willReadFrequently: true });
+  if (row >= 0) { if (d.sheet) { const old = new Image(); old.src = d.sheet; await old.decode(); x.drawImage(old, 0, 0); } x.clearRect(0, row * 48, 384, 48); x.drawImage(c, 0, row * 48); } else x.drawImage(c, 0, 0);
+  const holes = [], rows = Art.MOVES.map(([, n, cnt], j) => { const on = Array.from({ length: cnt }, (_, i) => filled(sh, i, j, 48)); if (on.some(Boolean)) on.forEach((v, i) => v || holes.push(`${n} ${i + 1}번째`)); return on[0] ? '1' : '0'; }).join('');
+  if (rows[0] !== '1') return say(row > 0 ? '대기 줄을 먼저 올려 주세요.' : '대기 첫 칸이 비어 있습니다. 첫 줄이 대기 동작이어야 합니다.');
+  const u = pack(sh, 200000); if (!u) return say('그림이 너무 복잡합니다. 색 수를 줄여 주세요.');
+  d.sheet = u; d.rows = rows;
+  if (row <= 0) { const keep = [src, opt]; src = sh; opt = { cell: 48, x: 0, y: 0, bg: false, flip: false }; d.img = make(); [src, opt] = keep; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
+  say(`${row < 0 ? '시트를' : `${Art.MOVES[row][1]} 줄을`} 넣었습니다.${holes.length ? ` 빈 칸이 있습니다: ${holes.join(', ')}.` : ''}${scaled}`);
+}
 
 // ---- 그림 처리 ----
 const tool = () => src ? `<div class="pre"><label for="acell">시트에서 한 칸 고르기</label><select id="acell">${[0, 8, 16, 24, 32, 48, 64].map(n => `<option value="${n}" ${n === opt.cell ? 'selected' : ''}>${n ? `${n}×${n} 칸` : '그림 전체 사용'}</option>`).join('')}</select>
@@ -113,7 +168,7 @@ async function save() {
   const id = d.id || 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), h = E.cleanHero({ ...d, id });
   if (!h) return err('이름이나 그림을 다시 확인해 주세요.');
   const b = $('#asave'); b.disabled = true; err('저장하는 중...');
-  try { await db.set(id, h); const n = h.name; d = blank(); src = null; onChange('saved'); err(`${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
+  try { await db.set(id, h); const n = h.name; d = blank(); src = null; note = ''; onChange('saved'); err(`${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
@@ -122,6 +177,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const i = e.target.id;
+  if (e.target.dataset.mo) motion(e.target.dataset.mo, e.target.files[0]);
   if (i === 'afile') load(e.target.files[0]);
   if (i === 'acell') { opt.cell = +e.target.value; opt.x = opt.y = 0; refresh(); }
   if (i === 'abg') { opt.bg = e.target.checked; refresh(); }
@@ -132,10 +188,11 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-ad]'); if (!t) return; const a = t.dataset.ad, id = t.dataset.id;
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
   if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } }
+  if (a === 'nomo') { d.sheet = d.rows = d.fxA = d.fxB = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
   if (a === 'save') save();
-  if (a === 'new') { d = blank(); src = null; onChange('saved'); }
+  if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
   if (a === 'give') onChange('give', id);
-  if (a === 'edit') { d = { ...blank(), ...E.HEROES[id], id }; src = null; onChange('saved'); scrollTo(0, 0); }
+  if (a === 'edit') { d = { ...blank(), ...E.HEROES[id], id }; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
   if (a === 'del') {
     if (del !== id) { del = id; $('#clist').innerHTML = list(); return; }
     del = null; db.del(id).then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });

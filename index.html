@@ -68,7 +68,7 @@ img{image-rendering:pixelated;display:block}
 .toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--gold);color:#2a1206;padding:10px 16px;z-index:9;width:max-content;max-width:92vw}
 .end{text-align:center;padding:14px}.end div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
 @media(max-width:640px){.scene{aspect-ratio:1/1}.unit{width:24%}.unit>img{width:66%}.unit.hero>img{width:88%}.unit.foe.back:not(.boss){margin-left:-9px}.line small{display:none}.sheet{grid-template-columns:60px minmax(0,1fr);gap:8px}.trio{grid-column:1/-1}.trio b{font-size:17px!important}.trio>div{display:grid;grid-template-columns:27px 1fr auto;align-items:center;gap:0 4px}.trio .bar{grid-column:1/-1}.unit.boss{width:38%}.acts,.stages{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}.line span{width:32px;height:32px}.line img{width:26px}nav{width:100%}nav button{flex:1}.stat div{font-size:16px;padding:5px 2px}}
-@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}.pop{animation:up .9s steps(1,end) forwards!important}.unit.cur>img{animation:none;outline:2px solid var(--gold)}}
+@media(prefers-reduced-motion:reduce){.ani{animation:none!important}*{animation-duration:.01s!important;transition:none!important}.pop{animation:up .9s steps(1,end) forwards!important}.unit.cur>img{animation:none;outline:2px solid var(--gold)}}
 .unit.cu>img{width:61%}
 label{display:block;font-size:14px;color:var(--dim);margin-top:8px}input:not([type=checkbox]):not([type=range]),select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--line);border:2px solid var(--up);min-height:44px;padding:6px 10px}input[type=range]{width:100%;accent-color:var(--aqua);height:32px}input[type=checkbox]{width:20px;height:20px;accent-color:var(--aqua);vertical-align:middle}
 input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--aqua)}
@@ -136,7 +136,16 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:699px),(max-width:899px) and (min-height:521px){.cdesc{display:none}}
 @media(max-width:640px){.line4 img{height:52px}.line4 .st{display:none}body:not(.home) h1{display:none}#gold{margin-left:auto}.home h1{font-size:20px}header{gap:8px}header button{padding:8px 10px}#who{max-width:92px}#acct{margin-left:auto}#gold{white-space:nowrap}}
-.unit.hid>img{opacity:.35}/* 이벤트 연출. --t는 2배속이면 .5 */
+.unit.hid>img{opacity:.35}/* 전투 모션. 시트는 가로 8칸, 세로 5줄. --n은 칸 수, --d는 길이 */
+.ani{display:block;width:91.4%;aspect-ratio:1;margin:-14% 0 -7.6% 2.4%;background-size:800% 500%;background-position:0 0;image-rendering:pixelated;filter:drop-shadow(0 4px 0 #1708106b);--n:4;--d:.8s;--e:42.857%;animation:fr calc(var(--d)*var(--t,1)) steps(var(--n),jump-none) both}
+@keyframes fr{from{background-position-x:0}to{background-position-x:var(--e)}}
+.a-idle{animation-iteration-count:infinite;animation-duration:.8s}.a-attack{--n:6;--d:.6s;--e:71.428%;background-position-y:25%}.a-skill{--n:8;--d:.9s;--e:100%;background-position-y:50%}.a-hurt{--n:2;--d:.3s;--e:14.286%;background-position-y:75%}.a-down{--d:.6s;background-position-y:100%}.a-down.still{animation:none;background-position-x:42.857%}.ani.fall{animation:none;transform:rotate(90deg)}
+.unit.hurt>.ani{filter:brightness(3)}.unit.dead.mv-down:has(.ani){opacity:1}
+.fxs{position:absolute;width:122%;aspect-ratio:1;transform:translate(-50%,-50%);background-size:800% 100%;image-rendering:pixelated;pointer-events:none;z-index:4;--e:100%;animation:fr calc(.64s*var(--t,1)) steps(8,jump-none) both}
+.boss .fxs{width:80%}
+.hero.mv-attack>img,.hero.mv-skill>img{animation:lunge .4s steps(5)!important}.foe.mv-attack>img{animation:lungeL .4s steps(5)!important}@keyframes lunge{30%{transform:translateX(-5%)}55%{transform:translateX(18%)}}@keyframes lungeL{30%{transform:translateX(5%)}55%{transform:translateX(-14%)}}
+.mos{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}.mos>div{background:var(--line);padding:6px;text-align:center}.mos .ani{width:96px;margin:0 auto}.mos .ani.a-attack,.mos .ani.a-skill,.mos .ani.a-hurt,.mos .ani.a-down{animation-iteration-count:infinite;animation-duration:calc(var(--d)*1.4)}.mos .fxs{position:static;transform:none;display:block;width:96px;margin:0 auto;animation-iteration-count:infinite;animation-duration:.9s}.mos .none{height:96px;display:grid;place-items:center}.mos input{width:100%;font-size:12px}
+/* 이벤트 연출. --t는 2배속이면 .5 */
 .fx{position:fixed;z-index:8;pointer-events:none;overflow:hidden}.fx i,.fx u,.fx em{position:absolute;display:block;font-style:normal;text-decoration:none}
 .die{position:absolute;left:50%;top:44%;width:112px;height:112px;margin:-56px;animation:drop calc(.85s*var(--t)) steps(14) both}.die img{width:104px;height:104px}.die b{position:absolute;left:0;top:0;width:104px;line-height:96px;text-align:center;font-size:36px;color:#3b1b27}
 @keyframes drop{0%{transform:translate(-190px,-260px) rotate(-540deg)}45%{transform:translate(-70px,20px) rotate(-240deg)}62%{transform:translate(-34px,-46px) rotate(-130deg)}80%{transform:translate(-8px,8px) rotate(-30deg)}100%{transform:none}}

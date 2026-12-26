@@ -178,5 +178,14 @@ function prop(n) {
   if (n === 'moon') { R(K, 0, 0, 20, 20); R('#4a4249', 1, 1, 18, 18); R('#14213a', 3, 3, 14, 14); R('#cfdcee', 11, 6, 3, 4); R('#cfdcee', 5, 5, 1, 1); for (let k = 0; k < 20; k++) { R('#4d3a31', k, 4 + k * .25, 1, 4); R('#6a5244', k, 4 + k * .25, 1, 1); R('#4d3a31', k, 15 - k * .2, 1, 3); R('#6a5244', k, 15 - k * .2, 1, 1); } }   // 널빤지로 막은 창
   return cache['p' + n] = c.toDataURL();
 }
-return { sprite, scene, icon, prop, custom, builtin };
+// 운영자가 올린 모션과 효과. 그림이 크므로 화면을 그릴 때마다 넣지 않고 스타일에 한 번만 적는다
+const MOVES = [['idle', '대기', 4], ['attack', '공격', 6], ['skill', '스킬', 8], ['hurt', '맞음', 2], ['down', '쓰러짐', 4]];
+const skins = {}; let css = null;
+function skin(heroes) {
+  for (const k in skins) delete skins[k];
+  let t = '';
+  for (const id in heroes) { const h = heroes[id]; if (!h.sheet && !h.fxA && !h.fxB) continue; skins[id] = h; if (h.sheet) t += `.s-${id}{background-image:url(${h.sheet})}`; for (const k of ['A', 'B']) if (h['fx' + k]) t += `.f${k}-${id}{background-image:url(${h['fx' + k]})}`; }
+  css ||= document.head.appendChild(document.createElement('style')); if (css.textContent !== t) css.textContent = t;
+}
+return { MOVES, skins, skin, sprite, scene, icon, prop, custom, builtin };
 })();
