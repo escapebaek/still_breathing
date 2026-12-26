@@ -4,11 +4,11 @@ const HEROES = {
   war: { name: '전사', rare: 1, w: 'war', choke: 'fury', hp: 130, mp: 40, atk: 22, def: 20, spd: 60, A: 'taunt', B: 'spin' },
   rog: { name: '도적', rare: 1, w: 'rog', choke: 'hide', hp: 85, mp: 40, atk: 24, def: 8, spd: 100, A: 'stab', B: 'gale' },
   mag: { name: '마법사', rare: 1, w: 'mag', choke: 'burst', hp: 72, mp: 60, atk: 30, def: 5, spd: 70, A: 'fire', B: 'ice' },
-  cle: { name: '사제', rare: 1, w: 'cle', choke: 'pray', hp: 92, mp: 60, atk: 17, def: 11, spd: 80, A: 'heal', B: 'bless' },
+  cle: { name: '사제', rare: 1, w: 'cle', choke: 'pray', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 80, A: 'heal', B: 'bless' },
   // 아래부터는 캐릭터 가챠로 얻는다
   arc: { name: '궁수', rare: 2, w: 'rog', choke: 'hide', hp: 80, mp: 45, atk: 26, def: 6, spd: 95, A: 'stab', B: 'ice', An: '저격', Bn: '발목 사격' },
   lan: { name: '창병', rare: 2, w: 'war', choke: 'fury', hp: 115, mp: 40, atk: 24, def: 15, spd: 72, A: 'spin', B: 'taunt', An: '휩쓸기', Bn: '버티기' },
-  hex: { name: '주술사', rare: 3, w: 'mag', choke: 'burst', hp: 78, mp: 70, atk: 27, def: 6, spd: 82, A: 'fire', B: 'bless', An: '역병', Bn: '피의 의식' },
+  hex: { name: '주술사', rare: 3, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 82, A: 'fire', B: 'bless', An: '역병', Bn: '피의 의식' },
   ber: { name: '광전사', rare: 3, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 85, A: 'gale', B: 'spin', An: '광란', Bn: '학살' },
 };
 // cond: 해금 조건. key가 stage면 스테이지 클리어, 나머지는 캐릭터별 누적 횟수
@@ -50,9 +50,9 @@ const FOES = {
   slime: { name: '슬라임', hp: 62, atk: 15, def: 3, spd: 50, trait: 'wild' },
   bat: { name: '동굴박쥐', hp: 44, atk: 13, def: 0, spd: 110, trait: 'fly' },
   goblin: { name: '고블린', hp: 82, atk: 20, def: 8, spd: 75, trait: 'hunt' },
-  skel: { name: '해골병사', hp: 100, atk: 25, def: 18, spd: 65, trait: 'guard' },
+  skel: { name: '해골병사', hp: 100, atk: 25, def: 18, spd: 65, trait: 'guard', luck: -1 },
   golem: { name: '바위골렘', hp: 330, atk: 33, def: 30, spd: 50, boss: 1, trait: 'boss' },
-  dragon: { name: '붉은 용', hp: 620, atk: 40, def: 24, spd: 90, boss: 1, trait: 'boss' },
+  dragon: { name: '붉은 용', hp: 620, atk: 40, def: 24, spd: 90, boss: 1, trait: 'boss', luck: -2 },
 };
 const TRAITS = {
   wild: { name: '제멋대로', desc: '앞에 있는 용병을 무작위로 공격' },
@@ -66,9 +66,9 @@ const STAGES = [
   { name: '숲 어귀', foes: ['slime', 'slime', 'slime'], back: [2], pow: 1.1 },
   { name: '박쥐 굴', foes: ['bat', 'slime', 'bat'], back: [0, 2], pow: 1.45 },
   { name: '골렘의 문', foes: ['golem'], back: [], pow: 1.6 },
-  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.25 },
-  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.58 },
-  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.34 },
+  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.18 },
+  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.42 },
+  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.22 },
 ];
 const MAXLV = 5, SHIELD_TURNS = 10;
 // 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%)
@@ -183,7 +183,8 @@ function breathe(u, p, ev) { const n = Math.max(-u.mp, Math.min(u.maxmp - u.mp, 
 const breathOf = u => { if (u.side !== 'hero') return 'none'; const r = u.mp / u.maxmp; return r <= 0 ? 'choke' : r < 0.3 ? 'panic' : r < 0.6 ? 'pant' : 'calm'; };
 const mood = u => BREATH[breathOf(u)] || { spd: 1, shield: 1, hurt: 1, dmg: 1 };
 const cycle = u => 1000 / spd(u);          // 속도 100은 50의 절반만 기다린다 = 두 배 자주 행동
-const power = u => u.atk * mood(u).dmg * mod(u, 'atk') * rage(u);
+const bold = u => u.bold ? 1.2 : 1;        // 촛불이 꺼진 동안 적의 공격 +20%
+const power = u => u.atk * mood(u).dmg * mod(u, 'atk') * rage(u) * bold(u);
 const alive = (b, side) => b.units.filter(u => u.hp > 0 && (!side || u.side === side));
 // 단일 공격이 닿는 대상: 전열이 살아 있으면 전열만, 전멸하면 후열까지
 const reach = (b, side) => { const all = alive(b, side), front = all.filter(u => u.row !== 'back'); return front.length ? front : all; };
@@ -191,7 +192,7 @@ const setRows = b => b.units.forEach(u => { u.row ||= (u.side === 'hero' ? PARTY
 const byId = (b, id) => b.units.find(u => u.id === id);
 // 격노: 적은 7번째 행동부터 매번 공격력이 15%씩 오른다 (방어막만으로 버티는 무한 전투 방지)
 const rage = u => u.side === 'foe' ? 1 + 0.15 * Math.max(0, (u.turns || 0) - 6) : 1;
-const damage = (u, t, mult = 1, pierce) => u.atk * rage(u) * mood(u).dmg * mod(u, 'atk') * mult * (pierce ? 1 : 60 / (60 + t.def)) * mood(t).hurt;
+const damage = (u, t, mult = 1, pierce) => u.atk * rage(u) * bold(u) * mood(u).dmg * mod(u, 'atk') * mult * (pierce ? 1 : 60 / (60 + t.def)) * mood(t).hurt;
 // 방어막: 시전자의 방어력에 비례. 피해를 먼저 흡수하고, 누구든 행동할 때마다 1턴씩 줄어 SHIELD_TURNS턴 뒤 사라진다.
 const calming = u => Math.round(u.maxmp * 0.35);   // 방어하면서 고르는 숨
 const shieldPower = u => Math.round((10 + u.def * 0.7) * mood(u).shield);
@@ -224,35 +225,43 @@ function chooseIntent(b, u, rnd) {
   u.intent = u.boss && u.turns % 3 === 0 ? { k: 'all', mult: 0.85 } : w ? { k: 'guard', target: w.id } : { k: 'hit', mult: 1, target: aim(b, u, rnd) };
 }
 function pickIntent(b, u, rnd) { u.turns = (u.turns || 0) + 1; chooseIntent(b, u, rnd); }
-// ---- 턴 이벤트 ---- 언제 오는지만 예고되고, 내용은 그 턴에 무작위로 정해진다. 먼저 긍정/부정을 정하고 그 안에서 하나를 고른다
+// ---- 턴 이벤트 ---- 언제 오는지만 예고된다. 그 턴에 12면 주사위를 굴려 need 이상이면 긍정, 아니면 부정이고 그 안에서 하나를 고른다
 const EVENTS = {
-  air: { good: true, name: '맑은 공기', desc: '모든 용병의 숨 25% 회복' },
-  warm: { good: true, name: '따뜻한 기억', desc: '체력이 가장 낮은 용병의 체력 30% 회복' },
-  lucky: { good: true, name: '행운의 낙석', desc: '무작위 적에게 돌이 떨어진다' },
-  whisper: { name: '속삭임', desc: '방어막이 없는 용병은 숨 30% 감소' },
-  candle: { name: '꺼지는 촛불', desc: '10턴 동안 적의 예고가 보이지 않는다' },
-  face: { name: '익숙한 얼굴', desc: '모든 용병의 숨 15% 감소, 쓰러진 동료가 있으면 25%' },
-  rock: { name: '낙석', desc: '무작위 용병에게 돌이 떨어진다' },
+  air: { good: true, name: '맑은 공기', desc: '모든 용병의 숨 40% 회복' },
+  warm: { good: true, name: '신의 기적', desc: '쓰러진 동료가 체력 30%로 일어난다. 없으면 가장 다친 용병이 50% 회복' },
+  lucky: { good: true, name: '행운의 낙석', desc: '무작위 적에게 최대 체력 30% 피해 (보스는 12%)' },
+  whisper: { name: '악마의 속삭임', desc: '방어막이 없는 용병은 숨 45% 감소' },
+  candle: { name: '꺼지는 촛불', desc: '10턴 동안 적의 예고가 보이지 않고 적의 공격 +20%' },
+  face: { name: '절망 폭풍', desc: '모든 용병의 숨 25% 감소, 쓰러진 동료가 있으면 40%' },
+  rock: { name: '낙석', desc: '무작위 용병에게 최대 체력 35% 피해. 방어막으로 막을 수 있다' },
 };
-const EVERY = 10, FIRST = 6, LUCK = 50;
+const EVERY = 10, FIRST = 6, NEED = 9;
 const nextEvent = (b, after) => { b.event = { at: b.acts + after }; };
-// 긍정 이벤트 확률(%). HEROES나 FOES에 luck: 15처럼 적으면 살아 있는 동안 더해진다 (음수면 부정이 늘어난다)
-const goodRate = b => Math.max(5, Math.min(95, alive(b).reduce((n, u) => n + ((u.side === 'hero' ? HEROES[u.id] : FOES[u.kind]).luck || 0), LUCK)));
-const rollEvent = (b, rnd) => { const good = rnd() * 100 < goodRate(b); return any(Object.keys(EVENTS).filter(k => !!EVENTS[k].good === good && k !== b.lastEv), rnd); };
-const rockPower = b => 16 + 7 * b.stage;
+// 주사위 눈을 바꾸는 유닛. HEROES나 FOES에 luck: 1처럼 적으면 살아 있는 동안 적용된다 (음수면 부정이 늘어난다)
+const luckOf = u => (u.side === 'hero' ? HEROES[u.id] : FOES[u.kind])?.luck || 0;
+const luck = b => alive(b).reduce((n, u) => n + luckOf(u), 0);
+const need = b => Math.max(2, Math.min(12, NEED - luck(b)));
+function rollEvent(b, rnd) {
+  const die = 1 + Math.floor(rnd() * 12), good = die >= need(b);
+  return { die, need: need(b), k: any(Object.keys(EVENTS).filter(k => !!EVENTS[k].good === good && k !== b.lastEv), rnd) };
+}
 function fireEvent(b, ev, rnd) {
-  const k = EVENTS[b.event.k] ? b.event.k : rollEvent(b, rnd), hs = alive(b, 'hero'), n = rockPower(b);
-  const drop = t => { const block = absorb(t, n); t.hp -= Math.min(t.hp, n - block); ev.push({ id: t.id, t: 'dmg', n: n - block, block }); };
-  if (k === 'air') hs.forEach(u => breathe(u, 0.25, ev));
-  if (k === 'warm') { const t = hs.reduce((m, u) => u.hp / u.max < m.hp / m.max ? u : m), h = Math.min(t.max - t.hp, Math.round(t.max * 0.3)); t.hp += h; if (h) ev.push({ id: t.id, t: 'heal', n: h }); }
-  if (k === 'lucky') drop(any(alive(b, 'foe'), rnd));
-  if (k === 'whisper') hs.forEach(u => shieldOf(u) ? ev.push({ id: u.id, t: 'txt', s: '들리지 않는다' }) : breathe(u, -0.3, ev));
-  if (k === 'candle') b.dark = EVERY;
-  if (k === 'face') { const lost = b.units.some(u => u.side === 'hero' && u.hp <= 0); hs.forEach(u => breathe(u, lost ? -0.25 : -0.15, ev)); }
-  if (k === 'rock') drop(any(hs, rnd));
+  const E = EVENTS[b.event.k], r = E ? { k: b.event.k, die: E.good ? 12 : 1, need: need(b) } : rollEvent(b, rnd), k = r.k, hs = alive(b, 'hero');
+  const drop = (t, p, min) => { const n = Math.round(t.max * p), block = absorb(t, n), real = Math.min(n - block, t.hp - min); t.hp -= real; ev.push({ id: t.id, t: 'dmg', n: real, block }); };
+  if (k === 'air') hs.forEach(u => breathe(u, 0.4, ev));
+  if (k === 'warm') {
+    const lost = b.units.filter(u => u.side === 'hero' && u.hp <= 0), t = lost.length ? any(lost, rnd) : hs.reduce((m, u) => u.hp / u.max < m.hp / m.max ? u : m);
+    if (lost.length) { Object.assign(t, { hp: Math.round(t.max * 0.3), mp: Math.max(t.mp, Math.round(t.maxmp * 0.4)), buffs: [], shields: [], taunt: false, hidden: false }); t.wait = cycle(t); ev.push({ id: t.id, t: 'txt', s: '다시 일어선다' }); }
+    else { const h = Math.min(t.max - t.hp, Math.round(t.max * 0.5)); t.hp += h; ev.push({ id: t.id, t: 'heal', n: h }); }
+  }
+  if (k === 'lucky') { const t = any(alive(b, 'foe'), rnd); drop(t, t.boss ? 0.12 : 0.3, 0); }
+  if (k === 'whisper') hs.forEach(u => shieldOf(u) ? ev.push({ id: u.id, t: 'txt', s: '들리지 않는다' }) : breathe(u, -0.45, ev));
+  if (k === 'candle') { b.dark = EVERY; alive(b, 'foe').forEach(u => { u.bold = true; }); }
+  if (k === 'face') { const lost = b.units.some(u => u.side === 'hero' && u.hp <= 0); hs.forEach(u => breathe(u, lost ? -0.4 : -0.25, ev)); }
+  if (k === 'rock') drop(any(hs, rnd), 0.35, 1);
   b.log.push(`[${EVENTS[k].name}] ${EVENTS[k].desc}`);
   b.lastEv = k; nextEvent(b, EVERY);
-  return k;
+  return r;
 }
 function startBattle(g, n, rnd = Math.random) {
   const S = STAGES[n], b = { stage: n, units: [], cur: null, over: null, log: ['전투 시작!'], acts: 0 };
@@ -328,16 +337,17 @@ function act(g, cmd, rnd = Math.random) {
   u.wait += cycle(u);
   b.units.forEach(x => { x.shields = (x.shields || []).filter(s => { if (s.fresh) { s.fresh = false; return true; } s.t = (s.t ?? SHIELD_TURNS) - 1; return s.t > 0; }); });
   b.cur = null; b.acts++; b.log.push(msg);
-  if (b.dark) b.dark--;
-  let event = null;
-  if (b.event && b.acts >= b.event.at && alive(b, 'foe').length && alive(b, 'hero').length) event = fireEvent(b, ev, rnd);
+  if (b.dark && !--b.dark) b.units.forEach(x => { x.bold = false; });
+  let event = null, dice = null, before = null; const evs = [];
+  if (b.event && b.acts >= b.event.at && alive(b, 'foe').length && alive(b, 'hero').length) { before = JSON.parse(JSON.stringify(b)); dice = fireEvent(b, evs, rnd); event = dice.k; }
   const unlocked = checkUnlock(g);
   if (!alive(b, 'foe').length || !alive(b, 'hero').length) unlocked.push(...finish(g));
   else if (u.side === 'foe') pickIntent(b, u, rnd);
   // 노리던 대상이 쓰러졌으면 예고를 바로 새 대상으로 바꾼다
   if (!b.over) alive(b, 'foe').forEach(f => { if (f.intent.target && byId(b, f.intent.target).hp <= 0) chooseIntent(b, f, rnd); });
   b.log = b.log.slice(-4);
-  return { ev, unlocked, event, choke, actor: u.id };
+  // evs: 이벤트가 일으킨 변화, before: 이벤트 직전 상태 (화면에서 주사위를 굴리는 동안 보여 준다)
+  return { ev, evs, dice, before, unlocked, event, choke, actor: u.id };
 }
 const reward = (stage, first) => 160 + 60 * stage + (first ? 240 : 0);
 function finish(g) {
@@ -370,5 +380,5 @@ function auto(g) {
   if (risk) return { k: 'def', target: risk.h.id };
   return { k: 'atk', target: weak.id };
 }
-root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, breathOf, BREATH, CHOKE, EVENTS, goodRate, rollEvent, EVERY, rockPower, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
+root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, breathOf, BREATH, CHOKE, EVENTS, luckOf, luck, need, rollEvent, EVERY, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
 })(typeof window === 'undefined' ? globalThis : window);
