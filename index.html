@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>Still Breathing</title>
-<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, choke effects per hero, twelve-sided fate die events with pixel effects, a front and back row formation, and a night tavern hub with a quest board, a barkeep for hiring mercenaries and a merchant for skill and gear pulls, paid with in-game gold. Dark pixel scenes (moonlit forest, cave, stone gate, camp, graveyard, lava nest), dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
+<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, choke effects per hero, twelve-sided fate die events with pixel effects, a front and back row formation, and a grim stone tavern hub with a door out to battle, a barkeep for hiring mercenaries and a merchant for skill and gear pulls, paid with in-game gold. Dark pixel scenes (moonlit forest, cave, stone gate, camp, graveyard, lava nest), dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -10,7 +10,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Galmuri11,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all}
 header,main{max-width:1080px;margin:auto;padding:10px 16px}
-header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#acct{display:flex;align-items:center;gap:8px;min-width:0}#acct[hidden]{display:none}#who{color:var(--dim);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 h1{font-size:24px;margin:0;flex:1 1 auto}h2{font-size:22px;margin:0 0 4px}h3{font-size:17px;margin:0}p{margin:4px 0}
 small{font-size:13px;color:var(--dim)}
 button{font:inherit;color:var(--ink);background:var(--up);border:0;min-height:44px;padding:8px 14px;cursor:pointer;box-shadow:inset 0 -4px 0 #0005,inset 0 2px 0 #fff2}
@@ -115,25 +115,27 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 @media(max-width:640px){.fight .line span{width:28px;height:28px}.fight .line img{width:24px}.fight .line .evt .ic{width:20px}}
 .skl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}.skl>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:center;background:var(--panel);padding:8px 10px}.skl img{grid-row:1/4;height:40px;max-width:44px;object-fit:contain}.skl span{display:flex;justify-content:space-between;font-size:14px}.skl .no{color:var(--dim)}
 /* 주점. 가로 화면은 204x122칸, 세로 화면은 110x196칸. --x, --y, --w, --h는 도트 칸 수 */
-.home{background:#22131c}.home main{max-width:none;padding:0}.home{display:flex;flex-direction:column;height:100vh;height:100dvh}.home header{width:100%;max-width:none;flex:none}.home main{flex:1;width:100%;margin:0;min-height:300px}.home header button{background:none;box-shadow:none;color:var(--dim)}
-.tav{position:relative;height:100%;overflow:hidden;container-type:size;background:#22131c}
+.home{background:#17121a}.home main{max-width:none;padding:0}.home{display:flex;flex-direction:column;height:100vh;height:100dvh}.home header{width:100%;max-width:none;flex:none}.home main{flex:1;width:100%;margin:0;min-height:300px}.home header button{background:none;box-shadow:none;color:var(--dim)}.home #lg{color:var(--gold)}
+.tav{position:relative;height:100%;overflow:hidden;container-type:size;background:#17121a}
 .stg{--W:204;--H:122;--L:72;--px:min(100cqw/var(--W),100cqh/var(--H));position:absolute;width:calc(var(--W)*var(--px));height:calc(var(--H)*var(--px));left:calc(50% - var(--W)*var(--px)/2);top:calc(50% - var(--H)*var(--px)/2)}
 .stg>*{position:absolute;left:calc(var(--x)*var(--px));top:calc(var(--y)*var(--px));width:calc(var(--w)*var(--px));height:calc(var(--h)*var(--px));background-size:100% 100%;image-rendering:pixelated}
 .stg>.wall{--x:-160;--y:-168;--w:544;background-size:calc(32*var(--px)) calc(24*var(--px));height:calc((var(--L) + 168)*var(--px));border-bottom:calc(2*var(--px)) solid #170810}
 .stg>.floor{--x:-160;--y:var(--L);--w:560;--h:240;background-size:calc(40*var(--px)) calc(24*var(--px))}
-.board{--x:2;--y:9;--w:58;--h:44}.bar{--w:54;--h:44}.stg>.bar{--x:62;--y:36;margin:0;padding:0}.fire{--x:120;--y:26;--w:36;--h:48}.shop{--x:159;--y:36;--w:44;--h:44}.table{--x:58;--y:86;--w:88;--h:34}.moon{--x:171;--y:7;--w:20;--h:20}
-.stg>.glow{left:calc((var(--fx) - 400)*var(--px));top:calc((var(--fy) - 400)*var(--px));width:calc(800*var(--px));height:calc(800*var(--px));--fx:138;--fy:62;background:radial-gradient(circle closest-side,#ff9a3c55 0,#ff9a3c22 10%,#0b040800 19%,#0b040899 39%);pointer-events:none;animation:glow 2.4s steps(3) infinite alternate}
+.door{--x:88;--y:8;--w:54;--h:66}.bar{--w:54;--h:44}.stg>.bar{--x:22;--y:28;margin:0;padding:0}.fire{--x:112;--y:84;--w:26;--h:36}.shop{--x:154;--y:32;--w:44;--h:44}.table{--x:2;--y:71;--w:92;--h:50}.moon{--x:1;--y:12;--w:20;--h:20}
+.claw{--x:148;--y:9;--w:22;--h:18}.hook{--x:78;--y:-3;--w:10;--h:30}.web{--x:180;--y:0;--w:24;--h:18}.stain{--x:146;--y:82;--w:34;--h:12}.junk{--x:166;--y:96;--w:30;--h:22}
+.stg>.cold{--x:70;--y:14;--w:90;--h:96;background:radial-gradient(ellipse closest-side,#6f9fd440,#6f9fd400)!important;pointer-events:none}
+.stg>.glow{left:calc((var(--fx) - 400)*var(--px));top:calc((var(--fy) - 400)*var(--px));width:calc(800*var(--px));height:calc(800*var(--px));--fx:125;--fy:92;background:radial-gradient(circle closest-side,#ff6a2a4d 0,#ff6a2a1a 7%,#07050900 15%,#070509b3 36%);pointer-events:none;animation:glow 2.4s steps(3) infinite alternate}
 @keyframes glow{to{opacity:.86}}
-.fire img{position:absolute;left:30.6%;bottom:9%;width:39%;transform-origin:bottom;animation:flame .7s steps(2) infinite alternate}@keyframes flame{to{transform:scale(.92,1.14)}}
+.fire img{position:absolute;left:23%;bottom:44%;width:54%;transform-origin:bottom;animation:flame .7s steps(2) infinite alternate}@keyframes flame{to{transform:scale(.92,1.14)}}
 .spot{background-color:transparent;box-shadow:none;padding:0;min-height:0}.spot:hover:not(:disabled){filter:brightness(1.25)}.spot:focus-visible{outline-offset:4px}
-.spot>img{position:absolute;width:auto;height:calc(16*var(--px))}.board>img{top:calc(6*var(--px));left:calc(3*var(--px));width:calc(16*var(--px));object-fit:contain}.board>img+img{left:calc(21*var(--px))}.board>img+img+img{left:calc(39*var(--px))}
+.spot>img{position:absolute;width:auto;height:calc(16*var(--px))}.door>img{bottom:calc(5*var(--px));left:calc(12*var(--px));width:calc(15*var(--px));object-fit:contain;object-position:bottom;filter:brightness(.42) saturate(.6)}.door>img:only-of-type{left:calc(19*var(--px))}.door>img+img{left:calc(26*var(--px))}.door>.big1:only-of-type{left:calc(13*var(--px));width:calc(28*var(--px));height:calc(28*var(--px))}.door:hover>img{filter:brightness(.7)}.door .sign{inset:0 0 auto;height:calc(15*var(--px))}
 .stg>.bar>img{left:calc(19*var(--px));top:calc(11*var(--px));clip-path:inset(0 0 6%)}.shop>img{left:calc(14*var(--px));top:calc(11*var(--px));clip-path:inset(0 0 6%)}
-.table>img{top:calc(-2*var(--px));left:calc(3*var(--px));max-width:calc(21*var(--px));clip-path:inset(0 0 6%)}.table>img+img{left:calc(23*var(--px))}.table>img+img+img{left:calc(47*var(--px))}.table>img+img+img+img{left:calc(67*var(--px))}
+.table>img{max-width:calc(21*var(--px));top:calc(3*var(--px));left:calc(27*var(--px));clip-path:inset(0 0 24%)}.table>img+img{left:calc(48*var(--px))}.table>img+img+img{top:calc(15*var(--px));left:calc(2*var(--px));clip-path:none}.table>img+img+img+img{left:auto;right:calc(2*var(--px));transform:scaleX(-1)}
 .sign{position:absolute;inset:auto 0 0;height:calc(14*var(--px));display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;text-shadow:0 2px 0 var(--line);white-space:nowrap}.sign b{font-size:clamp(15px,calc(5.2*var(--px)),30px);color:var(--gold)}.sign small{font-size:clamp(12px,calc(3.2*var(--px)),17px);color:var(--ink)}
-@media(max-aspect-ratio:1/1){.stg{--W:110;--H:180;--L:64}.board{--x:2;--y:6}.fire{--x:69;--y:18}.stg>.bar{--x:2;--y:72}.shop{--x:62;--y:72}.table{--x:11;--y:138}.moon{display:none}.stg>.glow{--fx:87;--fy:54}}
+@media(max-aspect-ratio:1/1){.stg{--W:110;--H:180;--L:64}.door{--x:26;--y:2}.fire{--x:83;--y:34}.stg>.bar{--x:3;--y:77}.shop{--x:63;--y:77}.table{--x:2;--y:128}.moon{--x:2;--y:12}.claw{--x:85;--y:8}.hook{--x:9;--y:34;display:none}.web{--x:86;--y:-14}.stain{--x:4;--y:66}.junk{display:none}.stg>.cold{--x:8;--y:6}.stg>.glow{--fx:96;--fy:44}}
 .gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:699px),(max-width:899px) and (min-height:521px){.cdesc{display:none}}
-@media(max-width:640px){body:not(.home) h1{display:none}#gold{margin-left:auto}.home h1{font-size:20px}header{gap:8px}header button{padding:8px 10px}}
+@media(max-width:640px){body:not(.home) h1{display:none}#gold{margin-left:auto}.home h1{font-size:20px}header{gap:8px}header button{padding:8px 10px}#who{max-width:92px}#acct{margin-left:auto}#gold{white-space:nowrap}}
 .unit.hid>img{opacity:.35}/* 이벤트 연출. --t는 2배속이면 .5 */
 .fx{position:fixed;z-index:8;pointer-events:none;overflow:hidden}.fx i,.fx u,.fx em{position:absolute;display:block;font-style:normal;text-decoration:none}
 .die{position:absolute;left:50%;top:44%;width:112px;height:112px;margin:-56px;animation:drop calc(.85s*var(--t)) steps(14) both}.die img{width:104px;height:104px}.die b{position:absolute;left:0;top:0;width:104px;line-height:96px;text-align:center;font-size:36px;color:#3b1b27}
@@ -151,7 +153,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .ev-face{background:#0a0d1a99;animation:fadein calc(.25s*var(--t))}.ev-face i{width:3px;height:70px;background:linear-gradient(#8fa3d000,#9fb0d8);transform:rotate(18deg);animation:rain calc(.42s*var(--t)) linear 5 both}@keyframes rain{to{translate:-60px 700px}}.ev-face u{inset:0;background:#e6ecff;opacity:0;animation:bolt calc(1.7s*var(--t)) steps(1) both}@keyframes bolt{0%{opacity:0}26%{opacity:.34}33%{opacity:0}72%{opacity:.24}78%{opacity:0}}
 .strike.good{color:#a6f08a}.strike.bad{color:#ff8f7a}.strike small{display:block;font-size:16px;color:var(--ink);padding:0 8px}
 </style></head><body>
-<header><button id="back" data-go="home" hidden>주점으로</button><h1>Still Breathing</h1><span class="gold" id="gold"></span><button id="lg" data-cloud="in" hidden>로그인</button><button data-go="admin" id="adm" hidden>운영</button></header>
+<header><button id="back" data-go="home" hidden>주점으로</button><h1>Still Breathing</h1><span class="gold" id="gold"></span><button data-go="admin" id="adm" hidden>운영</button><span id="acct" hidden><small id="who"></small><button id="lg" data-cloud="in">로그인</button><button id="out" data-cloud="out" hidden>로그아웃</button></span></header>
 <main id="app"></main><div class="toast" id="toast" role="status" hidden></div>
 <script src="engine.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="admin.js"></script><script src="ui.js"></script>
 </body></html>

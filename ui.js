@@ -12,10 +12,16 @@ const stTxt = o => Object.entries(o).map(([k, v]) => `${LBL[k]} +${v}`).join(', 
 let toastT;
 function toast(s) { $('#toast').textContent = s; $('#toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').hidden = true, 3200); }
 
+// 어느 화면에서나 로그인 상태를 보여 준다
+function head() {
+  $('#adm').hidden = !Admin.owner; $('#acct').hidden = !Cloud.on;
+  $('#who').textContent = Cloud.user ? Cloud.email || '로그인됨' : '로그인 안 됨'; $('#who').title = Cloud.user ? Cloud.email : '';
+  $('#lg').hidden = !!Cloud.user; $('#out').hidden = !Cloud.user; if (Cloud.user) $('#out').disabled = false;
+}
 function render() {
   $('#gold').textContent = `골드 ${g.gold}`;
   $('#back').hidden = view === 'home'; document.body.classList.toggle('home', view === 'home');
-  $('#adm').hidden = !Admin.owner; $('#lg').hidden = !Cloud.on || !!Cloud.user;
+  head();
   document.body.classList.toggle('fight', view === 'map' && !!g.battle);   // 전투 중에는 메뉴를 숨기고 한 화면에 맞춘다
   app.innerHTML = view === 'home' ? home() : view === 'hire' ? hire() : view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : map();
   if (view === 'admin') Admin.mounted();
@@ -23,16 +29,17 @@ function render() {
 // 첫 화면. 주점 그림 속 물건이 곧 메뉴다. 크기는 도트 한 칸(--px) 기준이라 화면에 맞춰 함께 커진다
 function home() {
   const spot = (k, to, n, what, inner, note = '') => `<button class="spot ${k}" data-go="${to}" style="background-image:url(${Art.prop(k)})">${inner}<span class="sign"><b>${n}</b><small>${what}</small>${note}</span></button>`;
-  const at = `style="background-image:url(${Art.prop('wall')})"`, on = g.battle && !g.battle.over, st = E.STAGES[on ? g.battle.stage : Math.min(g.cleared, E.STAGES.length - 1)];
-  return `<div class="tav"><div class="stg"><i class="wall" ${at}></i><i class="floor" style="background-image:url(${Art.prop('floor')})"></i><img class="moon" src="${Art.prop('moon')}" alt="">
-  <div class="fire" style="background-image:url(${Art.prop('fire')})"><img src="${Art.prop('flame')}" alt=""></div><i class="glow"></i>
-  ${spot('board', 'map', on ? '전투 이어하기' : '전투', '의뢰 게시판', [...new Set(st.foes)].slice(0, 3).map(f => pic(f)).join(''))}
+  const on = g.battle && !g.battle.over, st = E.STAGES[on ? g.battle.stage : Math.min(g.cleared, E.STAGES.length - 1)], boss = st.foes.find(f => E.FOES[f].boss);
+  const deco = n => `<img class="${n}" src="${Art.prop(n)}" alt="">`;
+  return `<div class="tav"><div class="stg"><i class="wall" style="background-image:url(${Art.prop('wall')})"></i><i class="floor" style="background-image:url(${Art.prop('floor')})"></i>${['moon', 'claw', 'hook', 'web', 'stain', 'junk'].map(deco).join('')}
+  <i class="cold"></i><i class="glow"></i><div class="fire" style="background-image:url(${Art.prop('fire')})"><img src="${Art.prop('flame')}" alt=""></div>
+  ${spot('door', 'map', on ? '전투 이어하기' : '전투', '문밖으로', boss ? `<img class="big1" src="${Art.sprite(boss)}" alt="">` : [...new Set(st.foes)].slice(0, 2).map(f => pic(f)).join(''))}
   ${spot('bar', 'hire', '용병 구하기', '주점 주인', pic('keep'))}
   ${spot('shop', 'gacha', '가챠', '수상한 상인', pic('sell'))}
   ${spot('table', 'team', '편성', '내 용병들', g.party.map(face).join(''))}
   </div></div>`;
 }
-const map = () => `<h2>의뢰 게시판</h2><p><small>전투마다 체력은 모두 회복됩니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
+const map = () => `<h2>어디로 나갈까</h2><p><small>전투마다 체력은 모두 회복됩니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
 <div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드</small></button>`).join('')}</div>
 ${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
 
@@ -281,7 +288,7 @@ function start(s) {
   if (s?.view) ({ view, sel, autoOn, fast, page = 'skill' } = s); else if (g.battle) view = 'map';
   if (!E.mercs(g).includes(sel)) sel = g.party[0];
   save(); render(); step();   // 새로 붙인 이름을 바로 저장한다
-  Cloud.boot({ load: x => { adopt(x); save(); autoOn = false; results = []; look = last = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); }, note: toast, draw: () => { if (view === 'home' || view === 'map' && !g.battle) render(); }, auth: Admin.recheck });
+  Cloud.boot({ load: x => { adopt(x); save(); autoOn = false; results = []; look = last = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); }, note: toast, draw: () => { head(); if (view === 'home' || view === 'map' && !g.battle) render(); }, auth: Admin.recheck });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(state);

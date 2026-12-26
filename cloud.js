@@ -9,7 +9,7 @@ const ls = { get: k => { try { return localStorage.getItem(k); } catch { return 
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const slot = id => id ? `${GUEST}:${id}` : GUEST, metaKey = id => `merc-meta:${id}`;
 const me = Math.random().toString(36).slice(2, 12);                 // 이 탭의 이름표
-let sb = null, uid = on ? ls.get(UID) : null, text = null, rev = 0, dirty = !!(uid && parse(ls.get(metaKey(uid)))?.dirty), live = false, google = false, status = 'wait', timer = 0, chain = Promise.resolve();
+let mail = '', sb = null, uid = on ? ls.get(UID) : null, text = null, rev = 0, dirty = !!(uid && parse(ls.get(metaKey(uid)))?.dirty), live = false, google = false, status = 'wait', timer = 0, chain = Promise.resolve();
 let hook = { load() {}, note() {}, draw() {}, auth() {} };
 
 const remember = () => ls.set(metaKey(uid), JSON.stringify({ rev, dirty, w: me }));
@@ -40,7 +40,8 @@ async function enter() {
   if (!sb) return start();
   const { data: { session }, error: e0 } = await sb.auth.getSession(); if (e0) throw e0;
   if (!session) return leave();
-  if (live && uid === session.user.id) return;
+  mail = session.user.email || '';
+  if (live && uid === session.user.id) return hook.draw();
   await Admin.loaded();                               // 추가 캐릭터를 모른 채 불러오면 편성에서 빠지므로 먼저 받는다
   const id = session.user.id, { data: row, error } = await sb.from('saves').select('data,rev,writer').eq('user_id', id).maybeSingle();
   if (error) throw error;
@@ -65,7 +66,7 @@ async function enter() {
 function leave() {
   const id = uid; if (!id) return;
   if (!dirty) { ls.del(slot(id)); ls.del(metaKey(id)); }   // 공용 컴퓨터에 남기지 않는다. 못 올린 기록만 남겨 둔다
-  clearTimeout(timer); timer = 0; uid = null; live = dirty = false; ls.del(UID); status = 'wait';
+  clearTimeout(timer); timer = 0; uid = null; mail = ''; live = dirty = false; ls.del(UID); status = 'wait';
   hook.load(read()); hook.auth(); hook.draw();
 }
 let lib = null, opening = null;
@@ -163,5 +164,5 @@ const chars = {
   async del(id) { const { data, error } = await sb.from('chars').delete().eq('id', id).select('id'); if (error || !data.length) throw error || new Error('denied'); },
 };
 const isAdmin = async () => { if (!uid || !sb) return false; const { data } = await sb.from('admins').select('user_id').maybeSingle(); return !!data; };
-return { on, boot, read, write, html, ask, chars, isAdmin, get user() { return uid; } };
+return { on, boot, read, write, html, ask, chars, isAdmin, get user() { return uid; }, get email() { return mail; } };
 })();
