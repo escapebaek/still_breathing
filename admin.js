@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['속도', 100] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', A: 'stab', B: 'heal', An: '', Bn: '', img: '' });
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', B: 'heal', An: '', Bn: '', img: '' });
 let d = blank();
 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
@@ -58,7 +58,8 @@ const html = () => `<div class="two"><section class="box"><h2>${d.id ? '캐릭�
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
 ${['A', 'B'].map(s => `<h3>스킬 ${s}</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
-<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '일반'], [2, '희귀'], [3, '전설']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
+<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '1성'], [2, '2성'], [3, '3성']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
+<h3>질식 효과</h3><label for="achoke">숨이 0이 된 차례에 나오는 효과</label>${sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).filter(([, c]) => !c.unique).map(([k, c]) => [k, `${c.name}: ${c.desc}`])), d.choke)}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
 <h2>추가한 캐릭터</h2><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><div id="clist">${list()}</div></section></div>`;
@@ -116,7 +117,7 @@ async function save() {
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
-  const m = /^a(name|hp|mp|atk|def|spd|w|A|B|An|Bn|rare)$/.exec(e.target.id); if (!m) return;
+  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|B|An|Bn|rare)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (F[k]) $('#o' + k).textContent = d[k];
 });
 document.addEventListener('change', e => {
