@@ -112,9 +112,15 @@ S.keep = [{ m: '#8a3f33', d: '#5a2a28', h: '#b5623a', a: '#e6d3b8' }, '........|
 S.sell = [{ m: '#4a3a6b', d: '#2f2547', b: '#8fd06a' }, '......kk|....kkmm|...kmmmm|...kmmdd|..kmmdkk|..kmdkkk|..kmdkbk|..kmdkkk|..kmmdkk|..kkmmdd|.kmmkmmm|.kmmmkmd|.kssmmmd|..kkmmyd|...kmmmd|...kkkkk'];
 function prop(n) {
   if (cache['p' + n]) return cache['p' + n];
-  const [w, h] = { board: [58, 44], bar: [54, 44], shop: [44, 44], table: [88, 34], fire: [36, 48], flame: [14, 15], moon: [20, 20], wall: [32, 24], floor: [40, 24] }[n];
+  const [w, h] = { board: [58, 44], bar: [54, 44], shop: [44, 44], table: [88, 34], fire: [36, 48], flame: [14, 15], moon: [20, 20], wall: [32, 24], floor: [40, 24], die: [26, 26], rock: [22, 19], wick: [8, 16] }[n];
   const c = cv(w, h), x = c.getContext('2d'), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
   const K = '#170810', plank = (a, b, w, h, m = '#6b3f2a', l = '#8a5636', d = '#4a2a20') => { R(K, a, b, w, h); R(m, a + 1, b + 1, w - 2, h - 2); R(l, a + 1, b + 1, w - 2, 1); R(d, a + 1, b + h - 2, w - 2, 1); };
+  if (n === 'die') { // 12면 주사위: 오각형 면 하나가 정면
+    const row = (f, y, a, b) => R(f, a, y, b - a, 1); for (let y = 0; y < 26; y++) { const w = y < 7 ? 5 + y * 1.3 : y < 19 ? 13 : 13 - (y - 18) * 1.3; row(K, y, 13 - w, 13 + w); if (y && y < 25) row(y < 9 ? '#fff0dc' : y < 18 ? '#d9b99c' : '#a07a68', y, 14 - w, 12 + w); }
+    for (let y = 4; y < 21; y++) { const w = y < 11 ? (y - 3) * 1.25 : 9 - (y - 11) * .35; row('#7a4f4a', y, 13 - w - 1, 13 + w + 1); row('#f7e3c4', y, 13 - w, 13 + w); }
+  }
+  if (n === 'rock') { for (const [a, b, w, h] of [[5, 0, 12, 19], [2, 3, 18, 14], [0, 6, 22, 8]]) R(K, a, b, w, h); for (const [a, b, w, h] of [[6, 1, 10, 17], [3, 4, 16, 12], [1, 7, 20, 6]]) R('#8a7a80', a, b, w, h); R('#b3a3a6', 6, 2, 8, 3); R('#b3a3a6', 3, 5, 5, 4); R('#5a4a52', 9, 14, 9, 3); R('#5a4a52', 13, 9, 6, 2); R(K, 10, 6, 1, 5); R(K, 11, 10, 3, 1); }
+  if (n === 'wick') { R(K, 1, 7, 6, 9); R('#fff0dc', 2, 8, 4, 7); R('#d9b99c', 5, 8, 1, 7); R('#ff9a3c', 2, 2, 4, 5); R('#ffe08a', 3, 3, 2, 4); R('#ff9a3c', 3, 0, 1, 2); }
   if (n === 'wall') { R('#33202a', 0, 0, 32, 24); for (const a of [0, 8, 16, 24]) { R('#22131c', a, 0, 1, 24); R('#3f2933', a + 1, 0, 1, 24); } R('#22131c', 5, 6, 1, 4); R('#22131c', 21, 15, 1, 5); R('#22131c', 28, 3, 1, 3); }
   if (n === 'floor') { R('#4a2c28', 0, 0, 40, 24); for (let j = 0; j < 4; j++) { R('#2f1a1c', 0, j * 6, 40, 1); R('#583731', 0, j * 6 + 1, 40, 1); R('#2f1a1c', [6, 25, 14, 33][j], j * 6, 1, 6); } }
   if (n === 'board') { plank(0, 0, 58, 31, '#4a2a20', '#6b3f2a', '#35191a'); for (const a of [3, 21, 39]) { R(K, a, 5, 17, 21); R('#e0c49a', a, 4, 16, 21); R('#c4a37a', a, 23, 16, 2); R('#e2503f', a + 7, 3, 2, 2); } plank(0, 29, 58, 15); }

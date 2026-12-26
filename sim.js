@@ -67,16 +67,20 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   b.event.at=99;
   w.mp=8;b.cur='war';E.act(g,{k:'atk',target:'e0'},()=>.99);assert(u('e1').hp<u('e1').max);                                    // 공황: 무작위 대상
   const fire=(k,prep,st)=>{const x=mk(st);prep?.(x.u);x.b.event={k,at:1};x.b.cur='rog';const r=E.act(x.g,{k:'def',target:'rog'});assert.equal(r.event,k);assert.equal(x.b.event.at,11);x.r=r;return x};
-  let x=fire('whisper');assert.equal(x.u('rog').mp,40);assert.equal(x.u('war').mp,28);
-  x=fire('face');assert.equal(x.u('mag').mp,51);x=fire('face',u=>u('war').hp=0);assert.equal(x.u('mag').mp,45);
-  x=fire('air',u=>u('war').mp=20);assert.equal(x.u('war').mp,30);assert.equal(x.u('mag').mp,60);x=fire('warm',u=>{u('mag').hp=10;u('war').hp=100});assert.equal(x.u('mag').hp,32);assert.equal(x.u('war').hp,100);
-  x=fire('rock');{const d=x.r.ev.filter(e=>e.t==='dmg');assert.equal(d.length,1);assert.equal(x.u(d[0].id).side,'hero')}
-  x=fire('lucky',u=>{u('e0').hp=1;u('e1').hp=u('e2').hp=0});assert(x.b.over.win);
-  { // 이벤트는 그 턴이 되어야 정해지고, 긍정과 부정은 반반. 유닛의 luck이 확률을 바꾼다. 같은 이벤트가 연달아 나오지 않는다
-    const y=mk();assert(!y.b.event.k);assert.equal(E.goodRate(y.b),50);const many=()=>{let n=0,p=null;for(let i=0;i<4000;i++){const k=E.rollEvent(y.b,Math.random);assert(k!==p);p=y.b.lastEv=k;n+=E.EVENTS[k].good?1:0}return n/40};
-    assert(Math.abs(many()-50)<4);E.HEROES.war.luck=15;E.FOES.slime.luck=-10;assert.equal(E.goodRate(y.b),35);assert(Math.abs(many()-35)<4);y.u('war').hp=0;assert.equal(E.goodRate(y.b),20);
-    E.FOES.slime.luck=-60;assert.equal(E.goodRate(y.b),5);delete E.HEROES.war.luck;delete E.FOES.slime.luck; }
-  x=fire('candle');assert.equal(x.b.dark,10);for(let i=0;i<10;i++){x.b.event.at=99;x.b.cur='rog';E.act(x.g,{k:'def'})}assert.equal(x.b.dark,0);
+  const evd=x=>x.r.evs.filter(e=>e.t==='dmg');
+  let x=fire('whisper');assert.equal(x.u('rog').mp,40);assert.equal(x.u('war').mp,22);assert.equal(x.r.before.units.find(v=>v.id==='war').mp,40);   // 방어막이 있으면 버틴다. before는 이벤트 직전 상태
+  x=fire('face');assert.equal(x.u('mag').mp,45);x=fire('face',u=>u('war').hp=0);assert.equal(x.u('mag').mp,36);
+  x=fire('air',u=>u('war').mp=20);assert.equal(x.u('war').mp,36);assert.equal(x.u('mag').mp,60);
+  x=fire('warm',u=>{u('mag').hp=10;u('war').hp=100});assert.equal(x.u('mag').hp,46);assert.equal(x.u('war').hp,100);
+  x=fire('warm',u=>{u('mag').hp=0;u('mag').mp=0;u('mag').wait=-99;u('war').hp=1});assert.equal(x.u('mag').hp,22);assert.equal(x.u('mag').mp,24);assert(x.u('mag').wait>0);assert.equal(x.u('war').hp,1);   // 기적: 쓰러진 동료가 먼저
+  for(let i=0;i<30;i++){x=fire('rock',u=>['war','mag','cle'].forEach(h=>u(h).hp=2));const d=evd(x);assert.equal(d.length,1);assert(['war','rog','mag','cle'].includes(d[0].id));assert(x.u(d[0].id).hp>0)}      // 낙석은 죽이지 않는다
+  x=fire('lucky',u=>{u('e0').hp=1;u('e1').hp=u('e2').hp=0});assert(x.b.over.win);x=fire('lucky',null,2);assert.equal(evd(x)[0].n,Math.round(x.u('e0').max*.12));
+  { // 12면 주사위: 9 이상이면 긍정. 살아 있는 유닛의 luck이 눈을 바꾼다. 같은 이벤트가 연달아 나오지 않는다
+    const y=mk();assert(!y.b.event.k);assert.equal(E.luck(y.b),1);assert.equal(E.need(y.b),8);y.u('cle').hp=0;assert.equal(E.need(y.b),9);
+    let n=0,p=null;for(let i=0;i<6000;i++){const r=E.rollEvent(y.b,Math.random);assert(r.k!==p&&r.die>=1&&r.die<=12&&!!E.EVENTS[r.k].good===(r.die>=9));p=y.b.lastEv=r.k;n+=r.die>=9?1:0}assert(Math.abs(n/60-33.3)<3);
+    assert.equal(E.need(mk(4).b),10);assert.equal(E.need(mk(5).b),10);E.FOES.slime.luck=-9;assert.equal(E.need(y.b),12);E.FOES.slime.luck=9;assert.equal(E.need(y.b),2);delete E.FOES.slime.luck; }
+  { const y=mk(),d=()=>E.damage(y.u('e0'),y.u('war')),n=d();y.b.event={k:'candle',at:1};y.b.cur='rog';E.act(y.g,{k:'def'});assert.equal(y.b.dark,10);assert(Math.abs(d()/n-1.2)<1e-9);                                  // 촛불: 적 공격 +20%
+    for(let i=0;i<10;i++){y.b.event.at=99;y.b.cur='rog';E.act(y.g,{k:'def'})}assert.equal(y.b.dark,0);assert(Math.abs(d()/n-1)<1e-9); }
   console.log('숨과 이벤트 통과'); }
 { // 방어만 해도 전투는 반드시 끝난다
   const g=E.newGame();E.startBattle(g,2);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,{k:'def',target:g.battle.units.find(x=>x.side==='foe').intent?.target})}assert(g.battle.over);console.log('방어만 반복:',c,'행동 뒤 종료'); }

@@ -1,7 +1,7 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' }, HN = { 1: '1성', 2: '2성', 3: '3성' };   // 장비 등급, 용병 등급
-let g, view = 'home', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'skill', last = null, timer = 0, resetAsk = false, quitAsk = false, table = false;
+let g, view = 'home', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'skill', last = null, timer = 0, resetAsk = false, quitAsk = false, table = false, shown = null;   // shown: 이벤트 연출 동안 보여 주는 직전 상태
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const state = () => ({ g, view, sel, autoOn, fast, page, ...Admin.state() });
@@ -36,7 +36,7 @@ const map = () => `<h2>의뢰 게시판</h2><p><small>전투마다 체력은 모
 ${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
 
 function battle() {
-  const b = g.battle, foes = b.units.filter(u => u.side === 'foe');
+  const b = shown || g.battle, foes = b.units.filter(u => u.side === 'foe');
   const pos = [[40, 66], [36, 97], [14, 66], [11, 97]];
   const fp = foes.map(f => {
     const row = foes.filter(x => x.row === f.row), back = f.row === 'back';
@@ -51,7 +51,7 @@ function battle() {
     <div class="bar"><i style="width:${100 * u.hp / u.max}%"></i></div>${u.side === 'hero' ? `<div class="bar mp ${E.breathOf(u)}"><i style="width:${100 * u.mp / u.maxmp}%"></i></div>` : ''}</button>`;
   };
   return `<div class="fbar"><h2>${b.stage + 1}. ${E.STAGES[b.stage].name}</h2><button class="mob" data-table aria-pressed="${table}">능력치</button><button data-auto aria-pressed="${autoOn}">자동</button><button data-fast aria-pressed="${fast}">2배속</button><button data-quit>${quitAsk && !b.over ? '정말 후퇴' : b.over ? '나가기' : '후퇴'}</button></div>
-  <div class="line">${E.preview(b, 18).map((id, n) => { const u = E.byId(b, id); return `<span class="${u.side === 'hero' ? 'h' : ''}" title="${u.name}">${pic(u.kind || id, u.name)}</span>${b.event && n === b.event.at - b.acts - 1 ? `<span class="evt" title="무작위 이벤트">${ico('ev')}</span>` : ''}`; }).join('')}</div>${omen(b)}
+  <div class="line">${E.preview(b, 18).map((id, n) => { const u = E.byId(b, id); return `<span class="${u.side === 'hero' ? 'h' : ''}" title="${u.name}">${pic(u.kind || id, u.name)}</span>${b.event && n === b.event.at - b.acts - 1 ? `<span class="evt" title="운명의 주사위">${ico('ev')}</span>` : ''}`; }).join('')}</div>${omen(b)}
   <div class="scene ${b.dark ? 'dark' : ''}" style="background-image:url(${Art.scene(b.stage)})">${b.units.filter(u => u.side === 'hero').map((u, i) => unit(u, pos[i])).join('')}${foes.map((f, i) => unit(f, fp[i])).join('')}</div>
   <aside class="ros ${table ? 'show-ros' : ''}">${roll(b)}</aside>
   <div class="cmd">${b.over ? over(b) : command(b)}</div>`;
@@ -63,19 +63,20 @@ function roll(b) {
     return `<button class="rr ${u.side} ${b.cur === u.id ? 'cur' : ''} ${look === u.id ? 'look' : ''} ${u.hp <= 0 ? 'out' : ''} ${picking && canPick(b, u) ? 'pick' : ''}" data-u="${u.id}"><span class="rf">${pic(u.kind || u.id)}</span><span class="rn"><b>${u.name}</b>${moodTag(u)}${E.shieldOf(u) && u.hp > 0 ? `<span class="sh">막 ${E.shieldOf(u)}</span>` : ''}</span><span class="rs">${st('atk', Math.round(E.power(u)))}${st('def', u.def)}${st('spd', Math.round(E.spd(u)))}</span><span class="rb">${m('hp', u.hp, u.max)}${u.side === 'hero' ? m('mp', u.mp, u.maxmp) : `<small>${E.TRAITS[E.traitOf(u)].name}, ${u.row === 'back' ? '후열' : '전열'}</small>`}</span></button>`; };
   const u = E.byId(b, look || b.cur || last) || b.units[0];
   return `<h3>아군</h3>${b.units.filter(u => u.side === 'hero').map(row).join('')}<h3>적</h3>${b.units.filter(u => u.side === 'foe').map(row).join('')}
-  <div class="about"><b>${u.name}</b> ${u.kind ? `${E.TRAITS[E.traitOf(u)].name}: ${E.TRAITS[E.traitOf(u)].desc}` : `${E.BREATH[E.breathOf(u)].name}: ${breathTxt(u)}`}${u.buffs.length || u.taunt || u.hidden || E.rage(u) > 1 ? `<div class="tags">${states(u)}</div>` : ''}</div>${logs(b, 4)}`;
+  <div class="about"><b>${u.name}</b> ${u.kind ? `${E.TRAITS[E.traitOf(u)].name}: ${E.TRAITS[E.traitOf(u)].desc}` : `${E.BREATH[E.breathOf(u)].name}: ${breathTxt(u)}`}${E.luckOf(u) || u.bold || u.buffs.length || u.taunt || u.hidden || E.rage(u) > 1 ? `<div class="tags">${states(u)}</div>` : ''}</div>${logs(b, 4)}`;
 }
 const over = b => `<div class="end"><h2>${b.over.win ? '승리!' : '전멸했습니다'}</h2><p class="gold">${b.over.gold}골드 획득${b.over.first ? ' (첫 클리어 보너스 포함)' : ''}</p>
 <p><small>${b.over.win ? (b.stage === 5 ? '마지막 스테이지까지 클리어했습니다.' : '가챠로 전력을 보강하고 다음으로 가 보세요.') : '가챠에서 장비를 뽑아 장착한 뒤 다시 도전해 보세요.'}</small></p>
 <div>${b.over.win && b.stage < 5 ? `<button class="go" data-stage="${b.stage + 1}">다음 스테이지</button>` : `<button class="go" data-stage="${b.stage}">다시 도전</button>`}<button data-go="home">주점으로</button><button data-leave>스테이지 선택</button></div></div>`;
-const states = u => `${E.rage(u) > 1 ? `<span class="rg">격노 +${Math.round(E.rage(u) * 100 - 100)}%</span>` : ''}${u.taunt ? '<span class="sh">도발 중</span>' : ''}${u.hidden ? '<span class="rw">숨음</span>' : ''}${u.buffs.map(x => `<span class="sh">${LBL[x.k]} +${Math.round(x.m * 100 - 100)}%, ${x.t}번 남음</span>`).join('')}`;
+const states = u => `${E.luckOf(u) ? `<span class="rw">주사위 ${E.luckOf(u) > 0 ? '+' : ''}${E.luckOf(u)}</span>` : ''}${u.bold ? '<span class="rg">어둠 +20%</span>' : ''}${E.rage(u) > 1 ? `<span class="rg">격노 +${Math.round(E.rage(u) * 100 - 100)}%</span>` : ''}${u.taunt ? '<span class="sh">도발 중</span>' : ''}${u.hidden ? '<span class="rw">숨음</span>' : ''}${u.buffs.map(x => `<span class="sh">${LBL[x.k]} +${Math.round(x.m * 100 - 100)}%, ${x.t}번 남음</span>`).join('')}`;
 const breathTxt = u => { const k = E.breathOf(u), C = E.CHOKE[E.HEROES[u.id].choke]; return k === 'choke' ? `질식하면 ${C.name}: ${C.desc}` : E.BREATH[k].desc + (k === 'panic' ? `. 숨이 다하면 ${C.name}` : ''); };
 const moodTag = u => { const k = E.breathOf(u); return u.side === 'hero' && u.hp > 0 && k !== 'calm' ? `<span class="md ${k}">${E.BREATH[k].name}</span>` : ''; };
 // 다가오는 이벤트 안내
 function omen(b) {
   if (!b.event || b.over) return '';
-  const left = b.event.at - b.acts, r = E.goodRate(b);
-  return `<div class="omen ${left <= 3 ? 'near' : ''}">${ico('ev')}<div><b>${left}턴 뒤 무언가 일어난다</b> <span>긍정 ${r}%, 부정 ${100 - r}%${b.dark ? `. 촛불이 꺼져 있다 (${b.dark}턴 남음)` : ''}</span><br><small>방어막과 숨을 챙겨 두면 버티기 쉽다</small></div></div>`;
+  const left = b.event.at - b.acts, n = E.need(b), who = {}; E.alive(b).forEach(u => { const l = E.luckOf(u), k = u.kind ? E.FOES[u.kind].name : u.name; if (l) who[k] = (who[k] || 0) + l; });
+  const by = Object.entries(who).map(([k, l]) => `${k} ${l > 0 ? '+' : ''}${l}`).join(', ');
+  return `<div class="omen ${left <= 3 ? 'near' : ''}">${ico('ev')}<div><b>${left > 0 ? `${left}턴 뒤 ` : ''}운명의 주사위</b> <span>12면 중 ${n} 이상이면 긍정${by ? ` (${by})` : ''}${b.dark ? `. 촛불이 꺼져 있다 (${b.dark}턴 남음)` : ''}</span><br><small>방어막이 있으면 악마의 속삭임과 낙석을 버틸 수 있다</small></div></div>`;
 }
 // 능력치 판: 체력과 숨은 막대, 공격/방어/속도는 아이콘 + 이 전투에서 가장 높은 유닛과 비교한 막대
 function sheet(b, u) {
@@ -119,7 +120,7 @@ function team() {
   const s = E.stats(g, sel), base = E.HEROES[sel], H = g.heroes[sel];
   const items = Object.keys(g.inv).filter(i => !E.ITEMS[i].who || E.ITEMS[i].who === base.w);
   return `${tabs()}${g.battle && !g.battle.over ? '<p><small>전투 중에 바꾼 편성과 장비는 다음 전투부터 적용됩니다.</small></p>' : ''}<div class="two"><section class="box"><h2>${base.name} <span class="gold">${rank(sel)}${g.own[sel] > 1 ? ` +${g.own[sel] - 1}` : ''}</span> <small>${g.party.includes(sel) ? (g.party.indexOf(sel) > 1 ? '후열 출전' : '전열 출전') : '대기 중'}</small></h2><h3>출전 위치</h3><div class="slots">${g.party.map((h, i) => `<button data-slot="${i}" aria-pressed="${h === sel}"><small>${i > 1 ? '후열' : '전열'} ${i % 2 + 1}</small>${E.HEROES[h].name}</button>`).join('')}</div><p><small>자리를 누르면 ${josa(base.name, '이', '가')} 그 자리에 섭니다.</small></p><div class="stat">${Object.keys(LBL).map(k => `<div>${ico(k)}<small>${LBL[k]}</small>${s[k]}${s[k] > base[k] ? `<small class="r2">+${s[k] - base[k]}</small>` : ''}</div>`).join('')}</div>
-  <div class="sk"><h3>숨이 다하면: ${E.CHOKE[base.choke].name}</h3><p>${E.CHOKE[base.choke].desc}</p></div>
+  ${base.luck ? `<div class="sk"><h3>이벤트 주사위 ${base.luck > 0 ? '+' : ''}${base.luck}</h3><p>출전해 살아 있는 동안 ${base.luck > 0 ? '긍정' : '부정'} 이벤트가 더 자주 나옵니다.</p></div>` : ''}<div class="sk"><h3>숨이 다하면: ${E.CHOKE[base.choke].name}</h3><p>${E.CHOKE[base.choke].desc}</p></div>
   ${['A', 'B'].map(x => { const k = E.skillOf(sel, x), p = E.progress(g, sel, x); return `<div class="sk"><h3>${k.name} <small>숨 ${k.cost}</small></h3><p>${k.desc}</p>${H.sk[x] ? `<small class="r2">레벨 ${H.sk[x]}</small>` : `<small>봉인됨. ${cond(sel, x)}, 또는 스킬 가챠에서 획득</small><div class="bar"><i style="width:${100 * p / k.cond.n}%"></i></div>`}</div>`; }).join('')}</section>
   <section class="box"><h2>장비</h2>${Object.entries(E.SLOTS).map(([sl, nm]) => { const L = items.filter(i => E.ITEMS[i].slot === sl).sort((a, b) => E.ITEMS[b].rare - E.ITEMS[a].rare); return `<h3 style="margin-top:12px">${nm}</h3>${L.map(i => { const w = E.wearer(g, i); return `<button class="item" data-eq="${i}" aria-pressed="${w === sel}"><span>${E.ITEMS[i].name} +${g.inv[i] - 1}<br><small style="color:inherit">${RN[E.ITEMS[i].rare]}, ${stTxt(E.itemStats(i, g.inv[i]))}</small></span><small style="color:inherit">${w === sel ? '장착 중' : w ? E.HEROES[w].name + ' 장착' : '장착'}</small></button>`; }).join('') || '<small>아직 없습니다. 장비 가챠에서 얻을 수 있어요.</small>'}`; }).join('')}</section></div>`;
 }
@@ -173,9 +174,14 @@ function step() {
 function run(cmd) {
   if (busy) return;
   const r = E.act(g, cmd); if (!r) return;
-  busy = true; picking = null; last = r.actor; save(); render();
+  busy = true; picking = null; last = r.actor; shown = r.before; save(); render(); pops(r.ev);
+  if (r.unlocked.length) toast(r.unlocked.map(x => `${E.HEROES[x.hero].name}: ${x.name} 해금!`).join('  '));
+  wait(r.event ? () => rollDie(r) : done, r.choke ? 1300 : 750);
+}
+const done = () => { clearFx(); busy = false; step(); };
+function pops(list) {
   const count = {};
-  r.ev.forEach(e => {
+  list.forEach(e => {
     const el = app.querySelector(`.scene [data-u="${e.id}"]`); if (!el) return;
     const p = document.createElement('span'), n = count[e.id] = (count[e.id] || 0) + 1;
     p.className = 'pop'; p.style.top = 5 + n * 14 + '%';
@@ -183,11 +189,41 @@ function run(cmd) {
     p.style.color = e.t === 'dmg' ? '#fff' : e.t === 'heal' ? '#a6f08a' : e.t === 'mp' ? (e.n > 0 ? '#8fd0ff' : '#ff8f7a') : '#ffd166';
     el.append(p); if (e.t === 'dmg') { el.classList.add('hurt'); setTimeout(() => el.classList.remove('hurt'), 130); }
   });
-  if (r.unlocked.length) toast(r.unlocked.map(x => `${E.HEROES[x.hero].name}: ${x.name} 해금!`).join('  '));
-  if (r.event) { const el = document.createElement('div'); const V = E.EVENTS[r.event]; el.className = `strike ${V.good ? 'good' : 'bad'}`; el.innerHTML = `${V.name}<small>${V.desc}</small>`; app.querySelector('.scene')?.append(el); }
-  wait(() => { busy = false; step(); }, r.event ? 2300 : r.choke ? 1300 : 750);
 }
-const go = v => { clearTimeout(timer); busy = false; picking = null; resetAsk = false; view = v; render(); step(); };
+// ---- 이벤트 연출 ---- 주사위 → 결과 → 이벤트 효과. 전장이 다시 그려져도 남도록 전장 위에 따로 띄운다
+let fx = null;
+const clearFx = () => { fx?.remove(); fx = null; shown = null; };
+function layer() {
+  const r = app.querySelector('.scene')?.getBoundingClientRect(); fx?.remove(); if (!r) { fx = null; return; }
+  fx = document.createElement('div'); fx.className = 'fx'; fx.setAttribute('role', 'status'); fx.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--t:${fast ? .5 : 1}`; document.body.append(fx);
+}
+const shake = () => { if (!matchMedia('(prefers-reduced-motion:reduce)').matches) app.querySelector('.scene')?.animate([0, -7, 6, -4, 3, 0].map((x, i) => ({ transform: `translate(${x}px,${i % 2 ? 4 : 0}px)` })), { duration: 380, easing: 'steps(6)' }); };
+function rollDie(r) {
+  layer(); if (!fx) return done();
+  const good = r.dice.die >= r.dice.need, box = fx;
+  box.innerHTML = `<div class="die"><img src="${Art.prop('die')}" alt=""><b></b></div><p class="odd">${r.dice.need} 이상이면 긍정</p>`;
+  const n = box.querySelector('b'); let i = 0;
+  (function spin() { if (!box.isConnected) return; if (i++ < 11) { n.textContent = 1 + Math.floor(Math.random() * 12); setTimeout(spin, (40 + i * 9) * (fast ? .5 : 1)); } else { n.textContent = r.dice.die; box.classList.add(good ? 'good' : 'bad', 'set'); box.querySelector('.odd').textContent = `${r.dice.die}! ${good ? '긍정' : '부정'}`; } })();
+  wait(() => strike(r), 1900);
+}
+function strike(r) {
+  const V = E.EVENTS[r.event], id = r.evs[0]?.id, at = app.querySelector(`.scene [data-u="${id}"]`), many = (n, f) => Array.from({ length: n }, (_, i) => f(i, Math.random)).join('');
+  const pos = at ? `--x:${at.style.left};--y:${at.style.top}` : '';
+  layer(); if (!fx) return done();
+  fx.classList.add('ev-' + r.event);
+  fx.innerHTML = {
+    air: () => many(16, (i, q) => `<i style="top:${5 + q() * 88}%;width:${18 + q() * 30}%;animation-delay:calc(${(q() * .9).toFixed(2)}s*var(--t))"></i>`),
+    warm: () => `<i class="ray" style="${pos}"></i>` + many(12, (i, q) => `<i class="mote" style="${pos};--d:${Math.round(q() * 90 - 45)}px;animation-delay:calc(${(q() * .9).toFixed(2)}s*var(--t))"></i>`),
+    lucky: () => `<img class="boulder" style="${pos}" src="${Art.prop('rock')}" alt="">`,
+    rock: () => `<img class="boulder" style="${pos}" src="${Art.prop('rock')}" alt="">`,
+    whisper: () => many(5, (i, q) => `<i style="top:${i * 18}%;animation-delay:calc(${-i * .3}s*var(--t))"></i>`) + ['숨을 멈춰', '두고 가', '너도 곧', '아무도 안 와', '포기해'].map((s, i) => `<em style="left:${6 + i * 19}%;top:${[36, 62, 44, 72, 32][i]}%;animation-delay:calc(${i * .16}s*var(--t))">${s}</em>`).join(''),
+    candle: () => many(5, i => `<img src="${Art.prop('wick')}" alt="" style="left:${10 + i * 18}%;animation-delay:calc(${.15 + i * .2}s*var(--t))">`),
+    face: () => many(26, (i, q) => `<i style="left:${q() * 110}%;top:${q() * -40}%;animation-delay:calc(${(q() * .5).toFixed(2)}s*var(--t))"></i>`) + '<u></u>',
+  }[r.event]() + `<div class="strike ${V.good ? 'good' : 'bad'}">${V.name}<small>${V.desc}</small></div>`;
+  const heavy = ['rock', 'lucky', 'face'].includes(r.event);
+  wait(() => { shown = null; render(); pops(r.evs); if (heavy) shake(); wait(done, 1500); }, 550);
+}
+const go = v => { clearTimeout(timer); clearFx(); busy = false; picking = null; resetAsk = false; view = v; render(); step(); };
 document.addEventListener('click', ev => {
   const t = ev.target.closest('button'); if (!t) return; const d = t.dataset, b = g.battle;
   const mine = b && !b.over && b.cur && E.byId(b, b.cur).side === 'hero' && E.byId(b, b.cur).mp > 0 && !busy && !autoOn;
