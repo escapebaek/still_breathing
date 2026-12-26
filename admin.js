@@ -1,4 +1,4 @@
-// 운영자 화면: 캐릭터 추가/수정/삭제. 실제 쓰기 권한은 서버 규칙(chars: owner만 쓰기)이 막는다.
+// 운영자 화면: 캐릭터 추가/수정/삭제. 실제 쓰기 권한은 서버 규칙이 막는다 (Supabase는 admins 명단, claude.ai는 소유자).
 const Admin = (() => {
 const E = Engine, BASE = Object.keys(E.HEROES), CK = 'merc-roster-1', $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -20,17 +20,28 @@ function boot(changed, hot) {
   if (hot?.draft) d = { ...blank(), ...hot.draft };
   connect();
 }
+let first = null;                // 첫 목록 받기. 저장을 불러오기 전에 끝나야 한다
+const loaded = () => first ||= Cloud.chars.list().then(got, e => { first = null; msg = '캐릭터 목록을 받지 못했어요. 목록이 최신이 아닐 수 있습니다.'; status(); throw e; });
+function got(rows) {
+  ready = true; apply(rows);
+  try { localStorage.setItem(CK, JSON.stringify(raw())); } catch {}
+  onChange('roster'); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
+}
+const recheck = () => Cloud.isAdmin().then(v => { owner = v; onChange('owner'); }, () => {});
 async function connect() {
+  if (Cloud.on) {
+    const again = p => p.then(() => { first = null; return loaded(); });
+    db = { set: (id, h) => again(Cloud.chars.set(id, h)), del: id => again(Cloud.chars.del(id)) };
+    loaded().catch(() => {}); return;
+  }
   const use = window.claude?.use; if (!use) return;
   use('user').then(async u => { owner = (await u?.isOwner?.()) ?? false; onChange('owner'); });
-  db = await use('db'); if (!db) { onChange('owner'); return; }
+  const store = await use('db'); if (!store) { onChange('owner'); return; }
+  db = { set: (id, h) => store.doc('chars/' + id).set(h), del: id => store.doc('chars/' + id).delete() };
   const t = setTimeout(() => { msg = '저장소에 아직 연결하지 못했어요. 목록이 최신이 아닐 수 있습니다.'; status(); }, 10000);
-  db.collection('chars').onSnapshot(s => {
+  store.collection('chars').onSnapshot(s => {
     if (s.metadata.fromCache) return;
-    clearTimeout(t); ready = true;
-    apply(s.docs.map(x => ({ ...x.data(), id: x.id })));
-    try { localStorage.setItem(CK, JSON.stringify(raw())); } catch {}
-    onChange('roster'); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
+    clearTimeout(t); got(s.docs.map(x => ({ ...x.data(), id: x.id })));
   }, () => { clearTimeout(t); msg = '저장소 연결이 끊겼습니다. 페이지를 다시 열어 주세요.'; status(); });
 }
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
@@ -101,8 +112,8 @@ async function save() {
   const id = d.id || 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), h = E.cleanHero({ ...d, id });
   if (!h) return err('이름이나 그림을 다시 확인해 주세요.');
   const b = $('#asave'); b.disabled = true; err('저장하는 중...');
-  try { await db.doc('chars/' + id).set(h); const n = h.name; d = blank(); src = null; onChange('saved'); err(`${n} 저장 완료. 캐릭터 가챠에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
-  catch (e) { b.disabled = false; err(e.code === 'invalid_argument' ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
+  try { await db.set(id, h); const n = h.name; d = blank(); src = null; onChange('saved'); err(`${n} 저장 완료. 캐릭터 가챠에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
+  catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
   const m = /^a(name|hp|mp|atk|def|spd|w|A|B|An|Bn|rare)$/.exec(e.target.id); if (!m) return;
@@ -126,8 +137,8 @@ document.addEventListener('click', e => {
   if (a === 'edit') { d = { ...blank(), ...E.HEROES[id], id }; src = null; onChange('saved'); scrollTo(0, 0); }
   if (a === 'del') {
     if (del !== id) { del = id; $('#clist').innerHTML = list(); return; }
-    del = null; db.doc('chars/' + id).delete().then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });
+    del = null; db.del(id).then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });
   }
 });
-return { boot, html, mounted: drawSheet, state: () => ({ roster: raw(), draft: d }), get owner() { return owner; } };
+return { boot, loaded, recheck, html, mounted: drawSheet, state: () => ({ roster: raw(), draft: d }), get owner() { return owner; } };
 })();
