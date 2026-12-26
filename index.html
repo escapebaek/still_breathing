@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>Still Breathing</title>
-<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, forewarned turn events, a front and back row formation, and a night tavern hub with a quest board, a barkeep for hiring mercenaries and a merchant for skill and gear pulls, paid with in-game gold. Sunset ruins scene, pixel sprites, dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
+<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, forewarned turn events, a front and back row formation, and a night tavern hub with a quest board, a barkeep for hiring mercenaries and a merchant for skill and gear pulls, paid with in-game gold. Dark pixel scenes (moonlit forest, cave, stone gate, camp, graveyard, lava nest), dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -83,7 +83,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.slots button{padding:6px 2px}.slots small{display:block;color:inherit}
 @media(max-width:640px){.crow{grid-template-columns:repeat(3,minmax(0,1fr))}.crow>span:nth-child(2){grid-column:span 2}}
 .gtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 12px}.gtabs button{min-height:52px;font-size:17px;padding:6px 2px}
-.banner{height:200px;background-size:cover;background-position:bottom;image-rendering:pixelated;display:flex;justify-content:center;align-items:end;gap:2%;padding:0 12px 14px}.banner img{height:104px;max-width:19%;object-fit:contain;object-position:bottom}.banner img:nth-child(odd){margin-bottom:22px}
+.banner{height:200px;background-size:100% 100%,160px 96px,128px 96px;background-position:0 0,0 100%,0 0;background-repeat:no-repeat,repeat-x,repeat;image-rendering:pixelated;display:flex;justify-content:center;align-items:end;gap:2%;padding:0 12px 14px}.banner img{height:104px;max-width:19%;object-fit:contain;object-position:bottom}.banner img:nth-child(odd){margin-bottom:22px}
 .pulls{display:grid;grid-template-columns:repeat(2,minmax(0,200px));gap:8px;margin-top:10px}.pulls small{color:inherit}.odds{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:17px;margin:8px 0}
 .dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:12px}.dex>div{background:var(--panel);padding:10px 6px;text-align:center}.dex img{height:52px;max-width:100%;object-fit:contain;margin:0 auto 6px}.dex small,.dex b{display:block}.dex.gear{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.dex .ic{height:27px}
 .no{color:var(--dim)}.no img{filter:brightness(0) opacity(.55)}.skc{background:var(--line);padding:12px}

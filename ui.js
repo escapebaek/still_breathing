@@ -52,7 +52,7 @@ function battle() {
   };
   return `<div class="fbar"><h2>${b.stage + 1}. ${E.STAGES[b.stage].name}</h2><button class="mob" data-table aria-pressed="${table}">능력치</button><button data-auto aria-pressed="${autoOn}">자동</button><button data-fast aria-pressed="${fast}">2배속</button><button data-quit>${quitAsk && !b.over ? '정말 후퇴' : b.over ? '나가기' : '후퇴'}</button></div>
   <div class="line">${E.preview(b, 18).map((id, n) => { const u = E.byId(b, id); return `<span class="${u.side === 'hero' ? 'h' : ''}" title="${u.name}">${pic(u.kind || id, u.name)}</span>${b.event && n === b.event.at - b.acts - 1 ? `<span class="evt" title="${E.EVENTS[b.event.k].name}">${ico('ev')}</span>` : ''}`; }).join('')}</div>${omen(b)}
-  <div class="scene ${b.dark ? 'dark' : ''}" style="background-image:url(${Art.scene(Math.floor(b.stage / 2))})">${b.units.filter(u => u.side === 'hero').map((u, i) => unit(u, pos[i])).join('')}${foes.map((f, i) => unit(f, fp[i])).join('')}</div>
+  <div class="scene ${b.dark ? 'dark' : ''}" style="background-image:url(${Art.scene(b.stage)})">${b.units.filter(u => u.side === 'hero').map((u, i) => unit(u, pos[i])).join('')}${foes.map((f, i) => unit(f, fp[i])).join('')}</div>
   <aside class="ros ${table ? 'show-ros' : ''}">${roll(b)}</aside>
   <div class="cmd">${b.over ? over(b) : command(b)}</div>`;
 }
@@ -139,7 +139,7 @@ function gacha() {
 const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>';
 function hire() {
   const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), left = all.filter(h => !g.own[h]).length;
-  return `<div class="banner" style="background-image:url(${Art.scene(2)})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
+  return `<div class="banner" style="background-image:radial-gradient(circle at 50% 70%,#ff9a3c40,#0b040800 34%,#0b0408a0 75%),url(${Art.prop('floor')}),url(${Art.prop('wall')})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
   <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 용병이 또 나오면 별이 올라 체력, 공격, 방어가 5%씩 강해집니다.</p>${odds(G.rate)}
   ${left ? `<p class="gold">새 용병 확정까지 ${G.pity - g.pity.hero}회</p>` : '<p class="gold">모든 용병을 모았습니다.</p>'}${pullBtns('hero')}</section>${resBox()}
   <div class="dex">${all.map(h => { const H = E.HEROES[h], o = g.own[h]; return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small class="r${H.rare}">${RN[H.rare]}</small><small>${o ? stars(o) : '미보유'}</small></div>`; }).join('')}</div>${coin}`;
