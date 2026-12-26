@@ -14,7 +14,7 @@ function toast(s) { $('#toast').textContent = s; $('#toast').hidden = false; cle
 function render() {
   $('#gold').textContent = `골드 ${g.gold}`;
   document.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === view));
-  $('#adm').hidden = !Admin.owner;
+  $('#adm').hidden = !Admin.owner; $('#lg').hidden = !Cloud.on || !!Cloud.user;
   app.innerHTML = view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : map();
   if (view === 'admin') Admin.mounted();
 }
