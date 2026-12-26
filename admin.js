@@ -51,7 +51,22 @@ const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(im
 const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b>${esc(h.name)}</b><br><small>${Object.keys(F).map(k => `${F[k][0]} ${h[k]}`).join(', ')}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
-const html = () => `<div class="two"><section class="box"><h2>${d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
+// ---- 골드 ---- sure: 보내기 전에 한 번 더 확인하는 중, key: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
+let gf = { mine: '1000', gold: '1000', who: '' }, sure = false, gmsg = '', gkey = {};
+const golds = () => !Cloud.on ? '' : `<section class="box gifts"><h2>골드</h2><div class="pair"><label>내 계정에 넣을 골드<input data-gf="mine" inputmode="numeric" maxlength="7" value="${esc(gf.mine)}"></label><button class="go" data-ad="gmine">내 계정에 추가</button></div>
+<div class="pair"><label>받을 유저의 이메일<input data-gf="who" type="email" maxlength="200" autocomplete="off" value="${esc(gf.who)}"></label><label>선물할 골드<input data-gf="gold" inputmode="numeric" maxlength="7" value="${esc(gf.gold)}"></label><button data-ad="ggive" class="${sure ? 'go' : ''}">${sure ? '정말 보내기' : '선물하기'}</button></div><p id="agmsg" class="gold" role="status">${esc(gmsg)}</p></section>`;
+const gdraw = s => { gmsg = s; const b = $('.gifts'); if (b) b.outerHTML = golds(); };
+async function gift(who, v) {
+  const n = /^\d+$/.test(v.trim()) ? +v : 0, k = who || 'me';
+  if (n < 1 || n > 1000000) { sure = false; return gdraw('골드는 1에서 1000000 사이의 숫자로 적어 주세요.'); }
+  if (who !== null && !/^\S+@\S+\.\S+$/.test(who)) { sure = false; return gdraw('받을 유저의 이메일을 확인해 주세요.'); }
+  if (who !== null && !sure) { sure = true; return gdraw(`${who}에게 ${n}골드를 보냅니다. 맞으면 한 번 더 눌러 주세요.`); }
+  const id = `${k}:${n}`; if (gkey.id !== id) gkey = { id, key: crypto.randomUUID() };
+  sure = false; gdraw('보내는 중...'); document.querySelectorAll('.gifts button').forEach(b => b.disabled = true);
+  try { const r = await Cloud.send(n, gkey.key, who); if (r === 'ok') gkey = {}; gdraw(r === 'ok' ? who === null ? `내 계정에 ${n}골드를 넣었습니다.` : `${who}에게 ${n}골드를 보냈습니다. 접속하면 바로 받습니다.` : '그 이메일로 가입한 유저가 없습니다.'); }
+  catch (e) { gdraw(e.code === '42501' ? '운영자 계정만 보낼 수 있습니다.' : '보내지 못했습니다. 다시 눌러도 두 번 들어가지 않습니다.'); }
+}
+const html = () => `${golds()}<div class="two"><section class="box"><h2>${d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
 <label for="aname">이름</label><input id="aname" maxlength="10" value="${esc(d.name)}" placeholder="예: 궁수">
 <h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${face(d.img)}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>16×16~64×64 권장. 오른쪽을 보는 그림, 투명 배경이면 가장 좋아요.</small></div></div>
 <div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
@@ -172,6 +187,7 @@ async function save() {
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
+  const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (sure) { sure = false; const b = $('[data-ad=ggive]'); b.textContent = '선물하기'; b.className = ''; $('#agmsg').textContent = gmsg = ''; } return; }
   const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|B|An|Bn|rare)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (F[k]) $('#o' + k).textContent = d[k];
 });
@@ -189,6 +205,8 @@ document.addEventListener('click', e => {
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
   if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } }
   if (a === 'nomo') { d.sheet = d.rows = d.fxA = d.fxB = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
+  if (a === 'gmine') gift(null, gf.mine);
+  if (a === 'ggive') gift(gf.who.trim(), gf.gold);
   if (a === 'save') save();
   if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
   if (a === 'give') onChange('give', id);

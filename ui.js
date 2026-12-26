@@ -16,6 +16,7 @@ function toast(s) { $('#toast').textContent = s; $('#toast').hidden = false; cle
 function head() {
   $('#adm').hidden = !Admin.owner; $('#acct').hidden = !Cloud.on;
   $('#who').textContent = Cloud.user ? Cloud.email || '로그인됨' : '로그인 안 됨'; $('#who').title = Cloud.user ? Cloud.email : '';
+  $('#sv').hidden = !Cloud.failing;
   $('#lg').hidden = !!Cloud.user; $('#out').hidden = !Cloud.user; if (Cloud.user) $('#out').disabled = false;
 }
 function render() {
@@ -302,7 +303,7 @@ document.addEventListener('click', ev => {
   }
   else if (d.eq) { E.equip(g, sel, d.eq); render(); }
   else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } render(); }
-  else if ('reset' in d) { if (resetAsk) { g = E.newGame(); resetAsk = false; } else resetAsk = true; render(); }
+  else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
   save();
 });
 // 캐릭터 목록이나 권한이 바뀌었을 때. 운영자 입력 중에는 폼을 다시 그리지 않는다
@@ -325,7 +326,11 @@ function start(s) {
   if (s?.view) ({ view, sel, autoOn, fast, page = 'skill' } = s); else if (g.battle) view = 'map';
   if (!E.mercs(g).includes(sel)) sel = g.party[0];
   save(); render(); step();   // 새로 붙인 이름을 바로 저장한다
-  Cloud.boot({ load: x => { adopt(x); save(); autoOn = false; results = []; look = last = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); }, note: toast, draw: () => { head(); if (view === 'home' || view === 'map' && !g.battle) render(); }, auth: Admin.recheck });
+  Cloud.boot({ load: x => { adopt(x); save(); autoOn = false; results = []; look = last = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); }, note: toast, gift: rows => {
+    const n = rows.filter(r => r.id > (g.gift || 0)); if (!n.length) return;
+    const sum = n.reduce((a, r) => a + r.gold, 0); g.gold += sum; g.gift = n[n.length - 1].id; save(); $('#gold').textContent = `골드 ${g.gold}`; toast(`${sum}골드를 받았습니다!`);
+    if (view !== 'admin' && !g.battle) render();
+  }, draw: () => { head(); if (view === 'home' || view === 'map' && !g.battle) render(); }, auth: Admin.recheck });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(state);
