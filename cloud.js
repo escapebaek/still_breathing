@@ -74,6 +74,7 @@ const client = () => opening ||= (async () => {
   await script();
   sb = window.supabase.createClient(HOST, PUB, { auth: { flowType: 'pkce' } });
   sb.auth.onAuthStateChange((ev, s) => setTimeout(() => {     // 콜백 안에서 바로 서버를 부르면 멈출 수 있어 미룬다
+    if (ev === 'PASSWORD_RECOVERY') ask('new');
     if (ev === 'SIGNED_OUT') run(leave); else if (s && s.user.id !== uid) run(enter);
   }));
   return sb;
@@ -81,7 +82,10 @@ const client = () => opening ||= (async () => {
 async function start() {
   await client();
   fetch(`${HOST}/auth/v1/settings`, { headers: { apikey: PUB } }).then(r => r.json()).then(s => { google = !!s.external?.google; hook.draw(); }, () => {});
-  return enter();
+  await enter();
+  if (new URLSearchParams(location.search).get('code') && !uid) {   // 가입한 곳과 다른 브라우저에서 확인 메일을 연 경우
+    history.replaceState(null, '', location.pathname); ask('in'); tell('이메일 확인이 끝났습니다. 로그인해 주세요.');
+  }
 }
 // 다른 기기에서 놀다 돌아왔을 때 새 기록이 있는지 본다
 async function check() {
@@ -92,23 +96,65 @@ async function check() {
 }
 function boot(h) {
   hook = h; if (!on) return;
-  const q = new URLSearchParams(location.search);
-  if (q.get('error')) { hook.note(q.get('error') === 'access_denied' ? '로그인을 취소했습니다.' : '로그인하지 못했습니다. 다시 시도해 주세요.'); history.replaceState(null, '', location.pathname); }
+  const q = new URLSearchParams(location.search), h1 = new URLSearchParams(location.hash.slice(1)), e = q.get('error') || h1.get('error');
+  if (e) {
+    hook.note((q.get('error_code') || h1.get('error_code')) === 'otp_expired' ? '메일의 링크가 만료됐거나 이미 사용됐습니다. 로그인하거나 다시 요청해 주세요.' : e === 'access_denied' ? '로그인을 취소했습니다.' : '로그인하지 못했습니다. 다시 시도해 주세요.');
+    history.replaceState(null, '', location.pathname);
+  }
   run(start);
   addEventListener('online', () => run(live ? push : enter));
   document.addEventListener('visibilitychange', () => run(document.hidden ? push : check));
 }
+const back = () => location.origin + location.pathname;
 async function signIn() {
-  try { await client(); } catch { return hook.note('서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
-  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-  if (error) hook.note('로그인하지 못했습니다. 다시 시도해 주세요.');
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back() } });
+  if (error) tell('로그인하지 못했습니다. 다시 시도해 주세요.');
+}
+
+// ---- 로그인 창 ---- in: 로그인, up: 가입, lost: 비밀번호 찾기, new: 새 비밀번호
+const FORM = { in: ['로그인', '로그인'], up: ['계정 만들기', '가입하기'], lost: ['비밀번호 찾기', '재설정 메일 받기'], new: ['새 비밀번호 정하기', '비밀번호 바꾸기'] };
+const WHY = {
+  invalid_credentials: '이메일이나 비밀번호가 맞지 않습니다.', email_not_confirmed: '아직 이메일 확인이 안 됐습니다. 받은 메일의 링크를 눌러 주세요.',
+  email_address_not_authorized: '아직 이 이메일로는 가입 메일을 보낼 수 없습니다. 시험 운영 중이라 등록된 이메일만 됩니다.', email_address_invalid: '사용할 수 없는 이메일 주소입니다.',
+  over_email_send_rate_limit: '메일을 너무 많이 보냈습니다. 한 시간쯤 뒤에 다시 시도해 주세요.', over_request_rate_limit: '시도가 너무 많습니다. 잠시 뒤 다시 시도해 주세요.',
+  weak_password: '비밀번호가 너무 쉽습니다. 더 길고 복잡하게 정해 주세요.', same_password: '지금 쓰는 비밀번호와 다르게 정해 주세요.', user_already_exists: '이미 가입된 이메일입니다. 로그인해 주세요.', signup_disabled: '지금은 가입을 받지 않습니다.',
+};
+let box = null, mode = 'in';
+const tell = t => { const e = box?.querySelector('[role=status]'); if (e) e.textContent = t; };
+function ask(m) {
+  const mail = box?.querySelector('[name=email]')?.value || '';
+  if (!box) { box = document.createElement('dialog'); box.className = 'login'; box.setAttribute('aria-labelledby', 'lgt'); document.body.append(box); box.addEventListener('submit', submit); }
+  mode = m;
+  box.innerHTML = `<form><h2 id="lgt">${FORM[m][0]}</h2>${m === 'up' ? '<p><small>지금 이 브라우저의 진행이 새 계정에 저장됩니다.</small></p>' : ''}
+  ${m !== 'new' ? '<label>이메일<input name="email" type="email" autocomplete="username" required maxlength="200"></label>' : ''}
+  ${m !== 'lost' ? `<label>비밀번호${m === 'in' ? '' : ' (8자 이상)'}<input name="pw" type="password" autocomplete="${m === 'in' ? 'current' : 'new'}-password" required ${m === 'in' ? '' : 'minlength="8"'} maxlength="72"></label>` : ''}
+  <p class="err" role="status"></p><button class="go wide">${FORM[m][1]}</button>
+  ${google && m !== 'new' && m !== 'lost' ? '<button type="button" class="wide" data-cloud="google">Google로 계속하기</button>' : ''}
+  <div class="alt">${{ in: '<button type="button" data-cloud="up">계정 만들기</button><button type="button" data-cloud="lost">비밀번호 찾기</button>', up: '<button type="button" data-cloud="in">이미 계정이 있어요</button>', lost: '<button type="button" data-cloud="in">로그인으로 돌아가기</button>', new: '' }[m]}<button type="button" data-cloud="close">닫기</button></div></form>`;
+  if (!box.open) box.showModal();
+  const f = box.querySelector('[name=email]') || box.querySelector('[name=pw]'); if (mail && f.name === 'email') f.value = mail; f.focus();
+}
+async function submit(e) {
+  e.preventDefault();
+  const f = new FormData(e.target), email = f.get('email')?.trim(), password = f.get('pw'), m = mode, go = e.target.querySelector('.go');
+  go.disabled = true; tell('확인하는 중...');
+  try {
+    await client();
+    const { data, error } = m === 'in' ? await sb.auth.signInWithPassword({ email, password }) : m === 'up' ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: back() } })
+      : m === 'lost' ? await sb.auth.resetPasswordForEmail(email, { redirectTo: back() }) : await sb.auth.updateUser({ password });
+    if (error) throw error;
+    if (m === 'in' || (m === 'up' && data.session)) box.close();
+    else if (m === 'new') { box.close(); hook.note('비밀번호를 바꿨습니다.'); }
+    else { tell(m === 'up' ? '확인 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝나요. 메일이 오지 않으면 이미 가입된 이메일일 수 있습니다.' : '가입된 이메일이라면 재설정 메일이 도착합니다. 이 브라우저에서 링크를 열어 주세요.'); return; }
+  } catch (x) { tell(WHY[x.code] || '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
+  go.disabled = false;
 }
 const signOut = () => run(async () => { try { await push(); } catch {} await sb?.auth.signOut({ scope: 'local' }); leave(); });
 const LINE = { ok: '계정에 저장됩니다. 다른 기기에서도 이어서 할 수 있어요.', wait: '서버에 저장을 기다리는 중입니다. 이 브라우저에는 저장되어 있고, 연결되면 자동으로 올립니다.' };
 const html = () => !on ? '<p style="margin-top:16px"><small>진행 상황은 이 브라우저에만 저장됩니다.</small></p>'
   : uid ? `<div class="acct"><span><b>로그인됨</b><br><small>${LINE[status]}</small></span><button data-cloud="out">로그아웃</button></div>`
-  : `<div class="acct"><span><b>진행 상황을 계정에 저장하세요</b><br><small>지금은 이 브라우저에만 저장됩니다. ${google ? '처음 로그인하면 지금 진행이 그대로 계정에 저장됩니다.' : '로그인은 준비 중입니다.'}</small></span><button class="go" data-cloud="in" ${google ? '' : 'disabled'}>Google로 로그인</button></div>`;
-document.addEventListener('click', e => { const t = e.target.closest('[data-cloud]'); if (!t) return; if (t.dataset.cloud === 'in') signIn(); else { t.disabled = true; signOut(); } });
+  : `<div class="acct"><span><b>진행 상황을 계정에 저장하세요</b><br><small>지금은 이 브라우저에만 저장됩니다. 처음 로그인하면 지금 진행이 그대로 계정에 저장됩니다.</small></span><button class="go" data-cloud="in">로그인</button></div>`;
+document.addEventListener('click', e => { const t = e.target.closest('[data-cloud]'); if (!t) return; const a = t.dataset.cloud; if (a === 'google') signIn(); else if (a === 'close') box.close(); else if (a === 'out') { t.disabled = true; signOut(); } else ask(a); });
 
 // ---- 운영자가 추가한 캐릭터 ----
 const chars = {
@@ -117,5 +163,5 @@ const chars = {
   async del(id) { const { data, error } = await sb.from('chars').delete().eq('id', id).select('id'); if (error || !data.length) throw error || new Error('denied'); },
 };
 const isAdmin = async () => { if (!uid || !sb) return false; const { data } = await sb.from('admins').select('user_id').maybeSingle(); return !!data; };
-return { on, boot, read, write, html, chars, isAdmin };
+return { on, boot, read, write, html, ask, chars, isAdmin, get user() { return uid; } };
 })();

@@ -79,6 +79,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .gal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.gal button{display:grid;place-items:center;padding:6px}.gal img{height:44px;max-width:100%;object-fit:contain}
 .rng{display:grid;grid-template-columns:48px minmax(0,1fr) 40px;gap:10px;align-items:center}.rng label{margin:0}.rng output{text-align:right}
 .crow{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto auto;gap:8px;align-items:center;margin-top:8px}.err{color:var(--gold);min-height:24px}
+.login{background:var(--panel);color:var(--ink);border:4px solid var(--line);padding:18px;width:min(400px,calc(100vw - 24px))}.login::backdrop{background:#0b0408c9}.login .wide{width:100%;margin-top:8px}.login .alt{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.login .alt button{flex:1 1 auto}
 .acct{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--panel);padding:12px 14px;margin:16px 0 10px}.acct span{flex:1 1 240px}
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.slots button{padding:6px 2px}.slots small{display:block;color:inherit}
 @media(max-width:640px){.crow{grid-template-columns:repeat(3,minmax(0,1fr))}.crow>span:nth-child(2){grid-column:span 2}}
@@ -89,7 +90,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .no{color:var(--dim)}.no img{filter:brightness(0) opacity(.55)}.skc{background:var(--line);padding:12px}
 .res img{height:52px;max-width:100%;object-fit:contain;margin:0 auto 6px}.res .ic{height:36px;width:36px}.res .new{outline:3px solid var(--gold);outline-offset:-3px}
 </style></head><body>
-<header><h1>Still Breathing</h1><span class="gold" id="gold"></span>
+<header><h1>Still Breathing</h1><span class="gold" id="gold"></span><button id="lg" data-cloud="in" hidden>로그인</button>
 <nav><button data-go="map">전투</button><button data-go="team">용병</button><button data-go="gacha">가챠</button><button data-go="admin" id="adm" hidden>운영</button></nav></header>
 <main id="app"></main><div class="toast" id="toast" role="status" hidden></div>
 <script src="engine.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="admin.js"></script><script src="ui.js"></script>
