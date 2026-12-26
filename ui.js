@@ -1,7 +1,7 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' }, HN = { 1: '1성', 2: '2성', 3: '3성' };   // 장비 등급, 용병 등급
-let g, view = 'home', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'skill', last = null, timer = 0, resetAsk = false, quitAsk = false, table = false, bye = null, pos = null, put = null, shown = null;   // pos: 편성판에서 고른 자리, put: 자리를 기다리는 용병, shown: 이벤트 연출 동안 보여 주는 직전 상태
+let g, view = 'home', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'skill', last = null, timer = 0, resetAsk = false, quitAsk = false, table = false, bye = null, pos = null, put = null, bare = false, shown = null;   // pos: 편성판에서 고른 자리, put: 자리를 기다리는 용병, bare: 비교할 때 장비를 뺄지, shown: 이벤트 연출 동안 보여 주는 직전 상태
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const gear = i => `<img class="gi" src="${Art.item(i)}" alt="">`;
@@ -153,10 +153,25 @@ function board() {
   return `<section class="box form ${put || pos !== null ? 'on' : ''}"><div class="top"><h2>출전 편성</h2>${put || pos !== null ? '<button data-unpos>취소</button>' : ''}</div><p class="gold" role="status">${say}</p>
   <div class="camp"><div class="scene" style="background-image:url(${Art.scene(Math.min(g.cleared, E.STAGES.length - 1))})"><i class="tag" style="left:27%">후열</i><i class="tag" style="left:70%">전열</i><i class="tag foes">적 →</i>
   ${g.party.map((h, i) => { const [x, y] = [[73, 57], [66, 97], [30, 57], [24, 97]][i]; return `<button class="post ${Art.custom[M(h).job]?.startsWith('data:') ? 'cu' : ''}" data-slot="${i}" aria-pressed="${pos === i}" aria-label="${seat(i)}, ${M(h).name} (${J(h).name})" style="left:${x}%;top:${y}%">${face(h)}<b class="nm">${M(h).name}${plus(h)}</b><small class="nm">${J(h).name}</small></button>`; }).join('')}</div>
-  <div class="side"><div class="posts">${g.party.map((h, i) => { const s = E.stats(g, h); return `<p><small>${seat(i)}</small><b>${M(h).name}</b><small>체력 ${s.hp}, 공격 ${s.atk}, 방어 ${s.def}, 속도 ${s.spd}</small></p>`; }).join('')}</div>
+  <div class="side"><div class="posts">${g.party.map((h, i) => { const s = E.stats(g, h); return `<p><small>${seat(i)}</small><b>${M(h).name}</b><small>체력 ${s.hp}, 공격 ${s.atk}, 방어 ${s.def}, 속도 ${s.spd}</small>${skills(h)}</p>`; }).join('')}</div>
   <p><small>적의 단일 공격은 전열이 먼저 맞습니다. 전열에는 체력과 방어가 높은 용병이 좋습니다.${g.battle && !g.battle.over ? ' 전투 중에 바꾼 편성과 장비는 다음 전투부터 적용됩니다.' : ''}</small></p></div></div></section>`;
 }
-const tabs = () => `<h2>내 용병 <small>${E.mercs(g).length}/${E.CAP}명</small></h2><div class="tabs ${pos !== null ? 'choose' : ''}">${crew().map(h => `<button data-sel="${h}" aria-pressed="${pos === null && sel === h}">${face(h)}${M(h).name}${plus(h)}<small>${J(h).name}${g.party.includes(h) ? ', 출전' : ''}</small></button>`).join('')}</div>`;
+// 스킬 해금 표시. 풀린 것은 레벨, 봉인된 것은 조건을 채운 만큼 차오른다
+const skills = h => `<span class="sks">${['A', 'B'].map(x => { const n = M(h).sk[x], k = E.skillOf(M(h).job, x), p = E.progress(g, h, x); return n ? `<i class="on" title="${k.name}">${x} 레벨 ${n}</i>` : `<i title="${k.name}, 봉인됨" style="--p:${100 * p / k.cond.n}%">${x}<s> 봉인</s> ${p}/${k.cond.n}</i>`; }).join('')}</span>`;
+const opened = () => E.mercs(g).reduce((n, h) => n + !!M(h).sk.A + !!M(h).sk.B, 0);
+const tabs = () => put || pos !== null ? compare() : `<h2>내 용병 <small>${E.mercs(g).length}/${E.CAP}명, 스킬 해금 ${opened()}/${E.mercs(g).length * 2}</small></h2><div class="tabs">${crew().map(h => `<button data-sel="${h}" aria-pressed="${sel === h}">${face(h)}${M(h).name}${plus(h)}<small>${J(h).name}${g.party.includes(h) ? ', 출전' : ''}</small>${skills(h)}</button>`).join('')}</div>`;
+// 자리를 바꾸는 동안 용병 목록 대신 나오는 비교표. 기준은 그 자리의 용병이거나 자리를 기다리는 용병이다
+function compare() {
+  const base = put || g.party[pos], B = E.stats(g, base, bare), L = (put ? g.party : crew()).filter(h => h !== base);
+  const row = h => {
+    const s = E.stats(g, h, bare), me = h === base, i = g.party.indexOf(h), eq = Object.values(M(h).eq).filter(Boolean);
+    const cells = Object.keys(LBL).map(k => { const n = s[k] - B[k]; return `<span><small>${LBL[k]}</small><b>${s[k]}</b><em class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${me ? '기준' : n > 0 ? `▲${n}` : n < 0 ? `▼${-n}` : '같음'}</em></span>`; }).join('');
+    const inner = `<span class="who">${face(h)}<span><b>${M(h).name}${plus(h)}</b> <small>${J(h).name}, ${i < 0 ? '대기 중' : seat(i)}</small>${skills(h)}</span></span><span class="cells">${cells}</span><span class="worn ${bare ? 'off' : ''}">${eq.length ? eq.map(gear).join('') : '<small>장비 없음</small>'}</span>`;
+    return me ? `<div class="cmp me">${inner}</div>` : `<button class="cmp" data-${put ? `slot="${i}"` : `sel="${h}"`}>${inner}</button>`;
+  };
+  return `<section class="cmps"><div class="top"><h2>${josa(M(base).name, '과', '와')} 비교</h2><div class="pre" role="group" aria-label="비교 방식"><button data-bare="" aria-pressed="${!bare}">장비 포함</button><button data-bare="1" aria-pressed="${bare}">장비 빼고</button></div></div>
+  <p><small>누르면 ${put ? '그 자리에 대신 섭니다' : '이 자리로 옵니다'}. 자리를 바꿔도 장비는 각자 그대로 끼고 있습니다.</small></p>${[base, ...L].map(row).join('')}</section>`;
+}
 function farewell() {
   const L = E.heirs(g, sel), n = M(sel).name, btn = (k, t) => `<button data-bye="${k}">${bye === k ? `정말 ${josa(n, '을', '를')} 보내기` : t}</button>`;
   return `<div class="sk"><h3>은퇴</h3>${E.busyMerc(g, sel) ? '<p>출전하거나 전투 중인 용병은 은퇴할 수 없습니다.</p>'
@@ -298,6 +313,7 @@ document.addEventListener('click', ev => {
     render();
   }
   else if (d.put) { put = d.put; pos = null; render(); $('.form').scrollIntoView({ block: 'nearest' }); }
+  else if ('bare' in d) { bare = !!d.bare; render(); }
   else if ('unpos' in d) { pos = put = null; render(); }
   else if (d.page) { page = d.page; results = []; render(); }
   else if (d.sel) { sel = d.sel; put = null; if (pos !== null) { E.place(g, sel, pos); pos = null; } results = []; render(); }
