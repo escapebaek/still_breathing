@@ -4,17 +4,33 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
 { const u=(id,s)=>({id,side:'hero',hp:1,spd:s,wait:1000/s,buffs:[]}); const p=E.preview({units:[u('a',50),u('b',100)]},9);
   assert.equal(p.filter(x=>x=='b').length,6); console.log('속도 50 vs 100:',p.join(' ')); }
 { // 가챠 3종: 비용, 확정, 중복 강화, 환급, 예전 저장 이어받기
-  const g=E.newGame(),lo=()=>0;assert.deepEqual(Object.keys(g.own),['war','rog','mag','cle']);
+  const g=E.newGame(),lo=()=>0;assert.deepEqual(E.mercs(g),['war','rog','mag','cle']);assert.equal(new Set(E.mercs(g).map(h=>g.heroes[h].name)).size,4);
   g.gold=199;assert.equal(E.pullHero(g),null);g.gold=2000;const r=[];for(let i=0;i<10;i++)r.push(E.pullHero(g,lo));
-  assert.equal(r.filter(x=>x.isNew).length,1);assert(r[9].isNew);assert.equal(g.own.war,5);assert.equal(g.gold,5*80);
-  assert.equal(E.stats(g,'war').hp,Math.round(130*1.2));
-  g.gold=99999;g.own={war:1,rog:1,ber:1,gone:1};const s=[];for(let x;x=E.pullSkill(g);)s.push(x);assert.equal(s.length,30);assert.equal(s.filter(x=>x.isNew).length,6);
-  for(const h of ['war','rog','ber'])assert.deepEqual(g.heroes[h].sk,{A:5,B:5});assert.deepEqual(g.heroes.mag.sk,{A:0,B:0});                       // 보유한 용병의 스킬만, 모두 최대가 되면 끝
-  let run=0,left=6;for(const x of s){run=x.isNew?0:run+1;left-=x.isNew;assert(!left||run<3)}                                                    // 봉인된 스킬은 3회 안에 확정
+  assert.equal(r.filter(x=>x.isNew).length,1);assert(r[9].isNew);assert.equal(g.gold,0);assert.equal(E.mercs(g).length,14);
+  assert.equal(new Set(r.map(x=>x.id)).size,10);assert(r.slice(0,9).every(x=>x.job==='war'&&g.heroes[x.id].name===x.name));                                   // 같은 직업도 저마다 다른 사람
+  assert.equal(new Set(E.mercs(g).map(h=>g.heroes[h].name)).size,14);
+  g.gold=1e5;while(E.pullHero(g));assert.equal(E.mercs(g).length,E.CAP);assert(g.gold>0);assert.equal(E.recruit(g,'war'),null);
+  { // 은퇴: 출전 중이면 안 되고, 강화를 물려주고, 아이디를 다시 쓰지 않는다
+    const w=r[0].id,x=r[1].id,G=g.gold;assert.equal(E.retire(g,'war',w),null);assert.equal(E.retire(g,w),null);assert.equal(E.retire(g,w,'rog'),null);
+    g.heroes[w].eq={};g.inv.war1=1;E.equip(g,w,'war1');assert(E.retire(g,w,'war'));assert.equal(g.heroes.war.lv,2);assert(!g.heroes[w]);assert.equal(E.wearer(g,'war1'),undefined);
+    g.heroes[x].lv=4;E.retire(g,x,'war');assert.equal(g.heroes.war.lv,5);assert.equal(E.stats(g,'war').hp,Math.round(130*1.2));assert.equal(E.retire(g,r[2].id,'war'),null);                    // 최대 +4
+    const one=E.newGame();one.heroes.war.lv=5;const y=E.recruit(one,'war'),z=E.recruit(one,'war');one.gold=0;E.place(one,z,1);assert.deepEqual(one.party,['war',z,'mag','cle']);
+    assert.equal(E.retire(one,y,'war'),null);E.retire(one,y,z);assert.equal(one.heroes[z].lv,2);assert(E.retire(one,'rog'));assert.equal(one.gold,80);assert.equal(E.recruit(one,'war'),'m3');
+    E.startBattle(one,0);E.place(one,'m3',1);assert.equal(E.retire(one,z,'m3'),null);assert(E.byId(one.battle,z).job==='war');E.sync(one);assert(one.battle);assert.equal(g.gold,G); }
+  const skl=E.newGame();E.recruit(skl,'war');skl.heroes.cgone1={job:'cgone1',lv:1,eq:{},sk:{A:0,B:0},cnt:{}};delete skl.heroes.cle;delete skl.heroes.mag;E.recruit(skl,'ber');
+  Object.assign(g,skl);g.gold=99999;const s=[];for(let x;x=E.pullSkill(g);)s.push(x);assert.equal(s.length,40);assert.equal(s.filter(x=>x.isNew).length,8);
+  for(const h of E.mercs(g))assert.deepEqual(g.heroes[h].sk,{A:5,B:5});assert.deepEqual(g.heroes.cgone1.sk,{A:0,B:0});                       // 보유한 용병의 스킬만, 모두 최대가 되면 끝
+  let run=0,left=8;for(const x of s){run=x.isNew?0:run+1;left-=x.isNew;assert(!left||run<3)}                                                    // 봉인된 스킬은 3회 안에 확정
   { const o=E.newGame();delete o.pity.skill;o.gold=150;E.sync(o);assert.equal(o.pity.skill,0);const x=E.pullSkill(o);assert(x.isNew&&o.gold===0);assert.equal(E.pullSkill(o),null); }  // 예전 저장, 첫 뽑기 해금, 골드 부족
   g.gold=1000;const q=[];for(let i=0;i<10;i++)q.push(E.pullGear(g,lo));assert.equal(q[9].rare,3);
   let n={1:0,2:0,3:0};g.gold=1e9;for(let i=0;i<40000;i++){g.pity.gear=0;n[E.pullGear(g).rare]++}for(const k in n)assert(Math.abs(n[k]/400-E.GACHA.gear.rate[k])<1.5);
-  const old=E.newGame();delete old.own;delete old.pity;delete old.heroes.ber;old.heroes.arc.sk.A=1;E.sync(old);assert(old.own.arc&&!old.own.ber&&old.heroes.ber);
+  { // 예전 저장: 직업마다 한 명. 스킬, 장비, 강화, 진행 중인 전투가 그대로 이어지고 이름만 새로 받는다
+    const row=(o={})=>({eq:{},sk:{A:0,B:0},cnt:{atk:0,def:0,kill:0,dmg:0},...o}),old=()=>({v:1,gold:7,cleared:2,inv:{arm1:3},battle:null,party:['arc','rog','mag','cle'],heroes:{war:row({eq:{a:'arm1'}}),rog:row(),mag:row(),cle:row(),arc:row({sk:{A:3,B:0}}),ber:row(),cabc999:row()}});
+    const a=old();a.own={war:3,rog:1,mag:1,cle:1,arc:2,cabc999:1};a.pity={hero:4,gear:1,skill:2};E.startBattle(E.sync(a),1);a.battle.units.forEach(u=>{delete u.job});const n=a.heroes.arc.name;assert(n&&!a.own);
+    E.sync(a);assert.deepEqual(E.mercs(a),['war','rog','mag','cle','arc']);assert(a.battle&&E.byId(a.battle,'arc').job==='arc');assert.equal(a.heroes.arc.name,n);
+    assert.deepEqual([a.heroes.war.lv,a.heroes.arc.lv,a.heroes.arc.sk.A,a.pity.hero,E.wearer(a,'arm1')],[3,2,3,4,'war']);assert.deepEqual(a.party,['arc','rog','mag','cle']);assert.equal(a.heroes.cabc999.job,'cabc999');
+    const t=JSON.stringify(a);assert.equal(JSON.stringify(E.sync(JSON.parse(t))),t);                                                                      // 여러 번 맞춰도 같다
+    const b=E.sync(old());assert.deepEqual(E.mercs(b),['war','rog','mag','cle','arc']);assert.equal(b.heroes.war.lv,1); }
   console.log('가챠 3종 통과'); }
 { const g=E.newGame(); E.startBattle(g,0); g.battle.cur='war'; assert.equal(E.act(g,{k:'A'}),null); g.battle.cur='war'; assert(E.act(g,{k:'atk'})); }
 { // 방어막: 아군에게 부여, 흡수, 시전자 차례에 소멸, 기본 행동은 숨을 회복
@@ -44,8 +60,8 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   const ok={id:'cabc123',name:'궁수<b>',hp:9999,mp:50,atk:28,def:6,spd:95,w:'rog',A:'stab',B:'heal',An:'저격',img:'sprite:goblin'};
   const h=E.cleanHero(ok);assert.equal(h.name,'궁수b');assert.equal(h.hp,250);
   for(const bad of [{id:'war'},{img:'javascript:x'},{img:'data:image/png;base64,"onerror='},{A:'constructor'},{A:'heal'},{name:''}])assert.equal(E.cleanHero({...ok,...bad}),null);
-  const g=E.newGame();E.HEROES.cabc123=h;E.sync(g);E.place(g,'cabc123',2);assert(!g.party.includes('cabc123'));g.own.cabc123=1;E.place(g,'cabc123',2);assert.deepEqual(g.party,['war','rog','cabc123','cle']);E.place(g,'cabc123',0);assert.deepEqual(g.party,['cabc123','rog','war','cle']);
-  g.inv.rog1=1;E.equip(g,'cabc123','rog1');assert.equal(E.wearer(g,'rog1'),'cabc123');g.heroes.cabc123.sk={A:1,B:1};
+  const g=E.newGame();E.HEROES.cabc123=h;E.sync(g);E.place(g,'cabc123',2);assert(!g.party.includes('cabc123'));const c=E.recruit(g,'cabc123');E.place(g,c,2);assert.deepEqual(g.party,['war','rog',c,'cle']);E.place(g,c,0);assert.deepEqual(g.party,[c,'rog','war','cle']);
+  g.inv.rog1=1;E.equip(g,c,'rog1');assert.equal(E.wearer(g,'rog1'),c);g.heroes[c].sk={A:1,B:1};
   fight(g,1);assert.equal(E.byId(g.battle,'war').row,'back');delete E.HEROES.cabc123;E.sync(g);assert.deepEqual(g.party,['mag','rog','war','cle']);assert.equal(g.battle,null);assert.equal(E.wearer(g,'rog1'),undefined);
   console.log('운영자 캐릭터 통과'); }
 { // 숨과 이벤트
@@ -85,13 +101,16 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
 { // 방어만 해도 전투는 반드시 끝난다
   const g=E.newGame();E.startBattle(g,2);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,{k:'def',target:g.battle.units.find(x=>x.side==='foe').intent?.target})}assert(g.battle.over);console.log('방어만 반복:',c,'행동 뒤 종료'); }
 function fight(g,n){E.startBattle(g,n);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,u.side==='hero'?E.auto(g):null)}assert(g.battle.over);return g.battle}
+const by=(g,j)=>E.mercs(g).filter(h=>g.heroes[h].job===j).sort((a,b)=>g.party.includes(b)-g.party.includes(a)||g.heroes[b].lv-g.heroes[a].lv)[0];   // 그 직업의 대표
 function gear(g){const G=E.GACHA;let k=0;
  for(;;){const need=g.party.filter(h=>!g.heroes[h].sk.A||!g.heroes[h].sk.B),m=k++%3;
+  // 같은 직업은 가장 강한 한 명에게 모두 물려준다
+  for(const h of E.mercs(g))if(g.heroes[h]&&!E.busyMerc(g,h)&&E.mercs(g).some(x=>x!==h&&g.heroes[x].job===g.heroes[h].job)){const L=E.heirs(g,h);E.retire(g,h,L.includes(by(g,g.heroes[h].job))?by(g,g.heroes[h].job):L[0])}
   if(m===0&&need.length){if(!E.pullSkill(g))break}else if(m===1&&g.cleared>1){if(!E.pullHero(g))break}else if(!E.pullGear(g))break}
- const pow=h=>E.HEROES[h].rare+g.own[h]*.3,front=['ber','lan','war'].filter(h=>g.own[h]).sort((a,b)=>pow(b)-pow(a)).slice(0,1);
- g.party=[front[0],['ber','lan','war','rog'].find(h=>g.own[h]&&h!==front[0]&&h!=='war')||'rog',g.own.hex?'hex':'mag','cle'];
+ const pow=j=>E.HEROES[j].rare+g.heroes[by(g,j)].lv*.3,front=['ber','lan','war'].filter(j=>by(g,j)).sort((a,b)=>pow(b)-pow(a)).slice(0,1);
+ g.party=[front[0],['ber','lan','war','rog'].find(j=>by(g,j)&&j!==front[0]&&j!=='war')||'rog',by(g,'hex')?'hex':'mag','cle'].map(j=>by(g,j));
  const ids=g.party;for(const h in g.heroes)g.heroes[h].eq={};
- for(const it of Object.keys(g.inv).sort((a,b)=>E.ITEMS[b].rare-E.ITEMS[a].rare)){const I=E.ITEMS[it];const h=ids.find(h=>!g.heroes[h].eq[I.slot]&&(!I.who||I.who===E.HEROES[h].w));if(h)E.equip(g,h,it)}}
+ for(const it of Object.keys(g.inv).sort((a,b)=>E.ITEMS[b].rare-E.ITEMS[a].rare)){const I=E.ITEMS[it];const h=ids.find(h=>!g.heroes[h].eq[I.slot]&&(!I.who||I.who===E.HEROES[g.heroes[h].job].w));if(h)E.equip(g,h,it)}}
 const N=700,S=E.STAGES.map(()=>({w:0,t:0,a:0,f:0})),tot=[];
 for(let r=0;r<N;r++){const g=E.newGame();let k=0;while(g.cleared<6&&k<80){gear(g);const s=g.cleared,b=fight(g,s);S[s].t++;S[s].w+=b.over.win;S[s].a+=b.acts;k++}tot.push(k)}
 S.forEach((s,i)=>console.log(i+1,E.STAGES[i].name,'승률',(100*s.w/s.t).toFixed(0)+'%','평균 행동',(s.a/s.t).toFixed(0)));
