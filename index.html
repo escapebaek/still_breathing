@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <title>Still Breathing</title>
-<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, forewarned turn events, a front and back row formation, and three separate gacha pages for characters, skills and gear paid with in-game gold. Sunset ruins scene, pixel sprites, dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
+<meta name="claude:search" content="Still Breathing is a playable Korean pixel-art prototype of a turn-based party RPG. The player leads four mercenaries through six stages, with turn order set by speed, skills that spend breath, panic states, forewarned turn events, a front and back row formation, and a night tavern hub with a quest board, a barkeep for hiring mercenaries and a merchant for skill and gear pulls, paid with in-game gold. Sunset ruins scene, pixel sprites, dark wine panels. Also: roguelike, JRPG, gacha battle demo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
@@ -13,7 +13,6 @@ header,main{max-width:1080px;margin:auto;padding:10px 16px}
 header{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 h1{font-size:24px;margin:0;flex:1 1 auto}h2{font-size:22px;margin:0 0 4px}h3{font-size:17px;margin:0}p{margin:4px 0}
 small{font-size:13px;color:var(--dim)}
-nav{display:flex;gap:6px}
 button{font:inherit;color:var(--ink);background:var(--up);border:0;min-height:44px;padding:8px 14px;cursor:pointer;box-shadow:inset 0 -4px 0 #0005,inset 0 2px 0 #fff2}
 button:hover:not(:disabled){filter:brightness(1.18)}button:disabled{opacity:.5;cursor:not-allowed}
 button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
@@ -114,9 +113,28 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 @media(min-width:700px) and (max-height:520px){.fight main{grid-template-rows:auto auto auto minmax(130px,1fr) auto;padding:4px 8px}.fight .ros{height:0;min-height:100%}.fight .cmd{min-height:88px;padding:4px}.fight .turn,.fight .omen small,.fight .omen br{display:none}.fight .omen{padding:2px 8px}.fight .fbar{margin-bottom:3px}.fight .line{padding:2px 6px}.fight .line span{width:28px;height:28px}.fight .line img{width:24px}.fight .acts button{min-height:0;padding:4px 6px;line-height:1.25}.fight .acts small{font-size:11px;line-height:1.2}.fight .top{margin-bottom:2px}.fight .top button{min-height:32px;padding:2px 10px}.fight .end{padding:0}.fight .end p{display:none}}
 @media(max-width:699px),(max-height:520px){.fight .scene .md{display:none}}
 @media(max-width:640px){.fight .line span{width:28px;height:28px}.fight .line img{width:24px}.fight .line .evt .ic{width:20px}}
+.skl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}.skl>div{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:center;background:var(--panel);padding:8px 10px}.skl img{grid-row:1/4;height:40px;max-width:44px;object-fit:contain}.skl span{display:flex;justify-content:space-between;font-size:14px}.skl .no{color:var(--dim)}
+/* 주점. 가로 화면은 204x122칸, 세로 화면은 110x196칸. --x, --y, --w, --h는 도트 칸 수 */
+.home{background:#22131c}.home main{max-width:none;padding:0}.home{display:flex;flex-direction:column;height:100vh;height:100dvh}.home header{width:100%;max-width:none;flex:none}.home main{flex:1;width:100%;margin:0;min-height:300px}.home header button{background:none;box-shadow:none;color:var(--dim)}
+.tav{position:relative;height:100%;overflow:hidden;container-type:size;background:#22131c}
+.stg{--W:204;--H:122;--L:72;--px:min(100cqw/var(--W),100cqh/var(--H));position:absolute;width:calc(var(--W)*var(--px));height:calc(var(--H)*var(--px));left:calc(50% - var(--W)*var(--px)/2);top:calc(50% - var(--H)*var(--px)/2)}
+.stg>*{position:absolute;left:calc(var(--x)*var(--px));top:calc(var(--y)*var(--px));width:calc(var(--w)*var(--px));height:calc(var(--h)*var(--px));background-size:100% 100%;image-rendering:pixelated}
+.stg>.wall{--x:-160;--y:-168;--w:544;background-size:calc(32*var(--px)) calc(24*var(--px));height:calc((var(--L) + 168)*var(--px));border-bottom:calc(2*var(--px)) solid #170810}
+.stg>.floor{--x:-160;--y:var(--L);--w:560;--h:240;background-size:calc(40*var(--px)) calc(24*var(--px))}
+.board{--x:2;--y:9;--w:58;--h:44}.bar{--w:54;--h:44}.stg>.bar{--x:62;--y:36;margin:0;padding:0}.fire{--x:120;--y:26;--w:36;--h:48}.shop{--x:159;--y:36;--w:44;--h:44}.table{--x:58;--y:86;--w:88;--h:34}.moon{--x:171;--y:7;--w:20;--h:20}
+.stg>.glow{left:calc((var(--fx) - 400)*var(--px));top:calc((var(--fy) - 400)*var(--px));width:calc(800*var(--px));height:calc(800*var(--px));--fx:138;--fy:62;background:radial-gradient(circle closest-side,#ff9a3c55 0,#ff9a3c22 10%,#0b040800 19%,#0b040899 39%);pointer-events:none;animation:glow 2.4s steps(3) infinite alternate}
+@keyframes glow{to{opacity:.86}}
+.fire img{position:absolute;left:30.6%;bottom:9%;width:39%;transform-origin:bottom;animation:flame .7s steps(2) infinite alternate}@keyframes flame{to{transform:scale(.92,1.14)}}
+.spot{background-color:transparent;box-shadow:none;padding:0;min-height:0}.spot:hover:not(:disabled){filter:brightness(1.25)}.spot:focus-visible{outline-offset:4px}
+.spot>img{position:absolute;width:auto;height:calc(16*var(--px))}.board>img{top:calc(6*var(--px));left:calc(3*var(--px));width:calc(16*var(--px));object-fit:contain}.board>img+img{left:calc(21*var(--px))}.board>img+img+img{left:calc(39*var(--px))}
+.stg>.bar>img{left:calc(19*var(--px));top:calc(11*var(--px));clip-path:inset(0 0 6%)}.shop>img{left:calc(14*var(--px));top:calc(11*var(--px));clip-path:inset(0 0 6%)}
+.table>img{top:calc(-2*var(--px));left:calc(3*var(--px));max-width:calc(21*var(--px));clip-path:inset(0 0 6%)}.table>img+img{left:calc(23*var(--px))}.table>img+img+img{left:calc(47*var(--px))}.table>img+img+img+img{left:calc(67*var(--px))}
+.sign{position:absolute;inset:auto 0 0;height:calc(14*var(--px));display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;text-shadow:0 2px 0 var(--line);white-space:nowrap}.sign b{font-size:clamp(15px,calc(5.2*var(--px)),30px);color:var(--gold)}.sign small{font-size:clamp(12px,calc(3.2*var(--px)),17px);color:var(--ink)}
+@media(max-aspect-ratio:1/1){.stg{--W:110;--H:180;--L:64}.board{--x:2;--y:6}.fire{--x:69;--y:18}.stg>.bar{--x:2;--y:72}.shop{--x:62;--y:72}.table{--x:11;--y:138}.moon{display:none}.stg>.glow{--fx:87;--fy:54}}
+.gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:640px){body:not(.home) h1{display:none}#gold{margin-left:auto}.home h1{font-size:20px}header{gap:8px}header button{padding:8px 10px}}
 </style></head><body>
-<header><h1>Still Breathing</h1><span class="gold" id="gold"></span><button id="lg" data-cloud="in" hidden>로그인</button>
-<nav><button data-go="map">전투</button><button data-go="team">용병</button><button data-go="gacha">가챠</button><button data-go="admin" id="adm" hidden>운영</button></nav></header>
+<header><button id="back" data-go="home" hidden>주점으로</button><h1>Still Breathing</h1><span class="gold" id="gold"></span><button id="lg" data-cloud="in" hidden>로그인</button><button data-go="admin" id="adm" hidden>운영</button></header>
 <main id="app"></main><div class="toast" id="toast" role="status" hidden></div>
 <script src="engine.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="admin.js"></script><script src="ui.js"></script>
 </body></html>

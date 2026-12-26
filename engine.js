@@ -78,14 +78,14 @@ const GACHA = {
   gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
 };
 
-const rookie = () => ({ eq: {}, sk: { A: 0, B: 0 }, cnt: { atk: 0, def: 0, kill: 0, dmg: 0 }, pity: 0 });
+const rookie = () => ({ eq: {}, sk: { A: 0, B: 0 }, cnt: { atk: 0, def: 0, kill: 0, dmg: 0 } });
 // 저장 데이터를 현재 캐릭터 목록에 맞춘다 (새 캐릭터 추가, 삭제된 캐릭터 정리)
 function sync(g) {
   for (const h in HEROES) g.heroes[h] ||= rookie();
   for (const h in g.heroes) if (!HEROES[h]) g.heroes[h].eq = {};
   // 보유 캐릭터와 별 등급. 예전 저장에는 없으므로, 기본 4명과 이미 쓰던 캐릭터를 보유한 것으로 본다
   if (!g.own) { g.own = {}; for (const h in g.heroes) { const H = g.heroes[h]; if (PARTY.includes(h) || g.party?.includes(h) || H.sk.A || H.sk.B || Object.keys(H.eq).length || H.cnt.atk || H.cnt.def) g.own[h] = 1; } }
-  g.pity ||= { hero: 0, gear: 0 };
+  g.pity ||= { hero: 0, gear: 0 }; g.pity.skill ??= 0;
   const p = (g.party || PARTY).filter((h, i, a) => HEROES[h] && g.own[h] && a.indexOf(h) === i);
   g.party = (g.party || PARTY).map(h => p.includes(h) ? h : PARTY.find(x => !p.includes(x) && p.push(x)));
   if (g.battle && !g.battle.over && !g.battle.event) nextEvent(g.battle, EVERY, Math.random);
@@ -137,16 +137,16 @@ function pullHero(g, rnd = Math.random) {
   out.lv = g.own[id];
   return out;
 }
-const skillPool = (g, h) => ['A', 'B'].filter(s => g.heroes[h].sk[s] < MAXLV);
-function pullSkill(g, h, rnd = Math.random) {
-  const G = GACHA.skill, H = g.heroes[h], pool = skillPool(g, h);
-  if (g.gold < G.cost || !g.own[h] || !pool.length) return null;
-  g.gold -= G.cost; H.pity++;
-  const sealed = pool.filter(s => !H.sk[s]), open = pool.filter(s => H.sk[s]);
-  const s = any(sealed.length && (!open.length || H.pity >= G.pity || rnd() * 100 < G.rate) ? sealed : open, rnd);
-  if (!H.sk[s]) H.pity = 0;
-  H.sk[s]++;
-  return { type: 'skill', hero: h, slot: s, name: skillOf(h, s).name, rare: H.sk[s] === 1 ? 3 : 2, isNew: H.sk[s] === 1, lv: H.sk[s] };
+// 보유한 용병 모두의 스킬 중 아직 최대 레벨이 아닌 것
+const skillPool = g => Object.keys(HEROES).filter(h => g.own[h]).flatMap(h => ['A', 'B'].filter(s => g.heroes[h].sk[s] < MAXLV).map(s => [h, s]));
+function pullSkill(g, rnd = Math.random) {
+  const G = GACHA.skill, pool = skillPool(g);
+  if (g.gold < G.cost || !pool.length) return null;
+  g.gold -= G.cost; g.pity.skill++;
+  const sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]), open = pool.filter(([h, s]) => g.heroes[h].sk[s]);
+  const [h, s] = any(sealed.length && (!open.length || g.pity.skill >= G.pity || rnd() * 100 < G.rate) ? sealed : open, rnd), lv = ++g.heroes[h].sk[s];
+  if (lv === 1) g.pity.skill = 0;
+  return { type: 'skill', hero: h, slot: s, name: skillOf(h, s).name, rare: lv === 1 ? 3 : 2, isNew: lv === 1, lv };
 }
 function pullGear(g, rnd = Math.random) {
   const G = GACHA.gear; if (g.gold < G.cost) return null;

@@ -65,5 +65,37 @@ function icon(n) {
   I[n].split('|').forEach((r, j) => [...r].forEach((q, i) => { if (C[q]) { x.fillStyle = C[q]; x.fillRect(i, j, 1, 1); } }));
   return cache['i' + n] = c.toDataURL();
 }
-return { sprite, scene, icon, custom, builtin };
+// 주점 사람들과 소품. 사람은 캐릭터와 같은 방식, 소품은 네모를 쌓아 그린다
+S.keep = [{ m: '#8a3f33', d: '#5a2a28', h: '#b5623a', a: '#e6d3b8' }, '........|....kkkk|...kssss|...kssss|...kshhs|...ksess|...kssrs|...khhhh|...khhrr|..kkhhhh|.kmmkhhh|.kmmmkaa|.kssmaaa|..kkmaaa|...kmaaa|...kkkkk'];
+S.sell = [{ m: '#4a3a6b', d: '#2f2547', b: '#8fd06a' }, '......kk|....kkmm|...kmmmm|...kmmdd|..kmmdkk|..kmdkkk|..kmdkbk|..kmdkkk|..kmmdkk|..kkmmdd|.kmmkmmm|.kmmmkmd|.kssmmmd|..kkmmyd|...kmmmd|...kkkkk'];
+function prop(n) {
+  if (cache['p' + n]) return cache['p' + n];
+  const [w, h] = { board: [58, 44], bar: [54, 44], shop: [44, 44], table: [88, 34], fire: [36, 48], flame: [14, 15], moon: [20, 20], wall: [32, 24], floor: [40, 24] }[n];
+  const c = cv(w, h), x = c.getContext('2d'), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
+  const K = '#170810', plank = (a, b, w, h, m = '#6b3f2a', l = '#8a5636', d = '#4a2a20') => { R(K, a, b, w, h); R(m, a + 1, b + 1, w - 2, h - 2); R(l, a + 1, b + 1, w - 2, 1); R(d, a + 1, b + h - 2, w - 2, 1); };
+  if (n === 'wall') { R('#33202a', 0, 0, 32, 24); for (const a of [0, 8, 16, 24]) { R('#22131c', a, 0, 1, 24); R('#3f2933', a + 1, 0, 1, 24); } R('#22131c', 5, 6, 1, 4); R('#22131c', 21, 15, 1, 5); R('#22131c', 28, 3, 1, 3); }
+  if (n === 'floor') { R('#4a2c28', 0, 0, 40, 24); for (let j = 0; j < 4; j++) { R('#2f1a1c', 0, j * 6, 40, 1); R('#583731', 0, j * 6 + 1, 40, 1); R('#2f1a1c', [6, 25, 14, 33][j], j * 6, 1, 6); } }
+  if (n === 'board') { plank(0, 0, 58, 31, '#4a2a20', '#6b3f2a', '#35191a'); for (const a of [3, 21, 39]) { R(K, a, 5, 17, 21); R('#e0c49a', a, 4, 16, 21); R('#c4a37a', a, 23, 16, 2); R('#e2503f', a + 7, 3, 2, 2); } plank(0, 29, 58, 15); }
+  if (n === 'bar') {
+    plank(2, 11, 50, 4); const B = ['#6cc46a', '#c23a40', '#58b7ff', '#d9823f', '#8a5a83', '#ffd166'];
+    [5, 10, 15, 21, 28, 33, 39, 45].forEach((a, i) => { const t = i % 3 ? 7 : 9; R(K, a, 11 - t, 4, t); R(B[i % 6], a + 1, 14 - t, 2, t - 3); R('#fff0dc', a + 1, 14 - t, 1, 1); });
+    plank(0, 27, 54, 17); plank(0, 26, 54, 4, '#a0623a', '#c4824e', '#6b3f2a'); R(K, 6, 19, 7, 8); R('#a9b7c4', 7, 21, 4, 5); R('#fff0dc', 7, 20, 4, 1); R(K, 42, 20, 6, 7); R('#ffd166', 43, 22, 4, 4); R('#fff0dc', 43, 21, 4, 1);
+  }
+  if (n === 'shop') {
+    R(K, 2, 3, 2, 26); R(K, 40, 3, 2, 26); R(K, 0, 0, 44, 8); for (let i = 0; i < 7; i++) { R(i % 2 ? '#4a3a6b' : '#8a5a83', 1 + i * 6, 1, 6, 6); R(i % 2 ? '#2f2547' : '#5a3860', 1 + i * 6, 6, 6, 1); }
+    R(K, 5, 8, 1, 5); R(K, 3, 12, 6, 7); R('#8fd06a', 4, 13, 4, 5); R('#dff5b0', 5, 14, 2, 2);
+    plank(0, 27, 44, 17, '#4a2f55', '#6b4474', '#33203d'); plank(0, 26, 44, 4, '#6b4474', '#8a5a83', '#4a2f55');
+    R(K, 4, 21, 5, 6); R('#58b7ff', 5, 23, 3, 3); R(K, 34, 20, 6, 7); R('#e2503f', 35, 23, 4, 3); R('#fff0dc', 35, 23, 1, 1);
+  }
+  if (n === 'table') { plank(4, 16, 80, 18); plank(0, 13, 88, 5, '#a0623a', '#c4824e', '#6b3f2a'); for (const a of [20, 64]) { R(K, a, 8, 6, 6); R('#d9823f', a + 1, 10, 4, 3); R('#fff0dc', a + 1, 9, 4, 1); } R(K, 41, 12, 6, 2); R('#fff0dc', 43, 7, 2, 5); R('#ff9a3c', 43, 4, 2, 3); R('#ffe9a8', 43, 5, 1, 2); }
+  if (n === 'fire') {
+    R(K, 3, 0, 30, 48); R('#5a4650', 4, 0, 28, 47); for (let j = 0; j < 47; j += 5) { R('#3d2d38', 4, j, 28, 1); for (let a = (j % 2) * 5 + 6; a < 32; a += 10) R('#3d2d38', a, j, 1, 5); }
+    plank(0, 16, 36, 5); R(K, 8, 25, 20, 22); R('#3a1512', 9, 26, 18, 20); R('#5a4650', 8, 25, 2, 2); R('#5a4650', 26, 25, 2, 2); R('#4a2a20', 10, 43, 16, 3); R('#8a5230', 11, 42, 14, 2); R('#6f7f92', 1, 46, 34, 2);
+    R(K, 14, 9, 8, 7); R('#efe2cc', 15, 9, 6, 5); R(K, 16, 11, 1, 2); R(K, 19, 11, 1, 2);
+  }
+  if (n === 'flame') { [[6, 0, 2], [5, 2, 4], [3, 5, 7], [2, 8, 10], [1, 11, 12]].forEach(([a, b, w]) => R('#e2503f', a, b, w, 4)); [[6, 4, 2], [5, 7, 5], [3, 10, 8]].forEach(([a, b, w]) => R('#ff9a3c', a, b, w, 5)); R('#ffe08a', 6, 9, 3, 3); R('#ffe08a', 5, 12, 5, 3); }
+  if (n === 'moon') { R(K, 0, 0, 20, 20); R('#6b3f2a', 1, 1, 18, 18); R('#1c2947', 3, 3, 14, 14); R('#dfe8f5', 12, 4, 3, 1); R('#dfe8f5', 11, 5, 2, 1); R('#dfe8f5', 11, 6, 1, 2); R('#dfe8f5', 11, 8, 2, 1); R('#dfe8f5', 12, 9, 3, 1); R('#dfe8f5', 5, 6, 1, 1); R('#dfe8f5', 6, 12, 1, 1); R('#6b3f2a', 9, 3, 1, 14); R('#6b3f2a', 3, 10, 14, 1); }
+  return cache['p' + n] = c.toDataURL();
+}
+return { sprite, scene, icon, prop, custom, builtin };
 })();
