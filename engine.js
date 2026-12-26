@@ -129,9 +129,9 @@ const newGame = () => sync({
   heroes: Object.fromEntries(PARTY.map(h => [h, rookie(h)])), party: null,
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, Math.round(v * (1 + 0.2 * (lv - 1)))]));
-function stats(g, id) {
+function stats(g, id, bare) {          // bare: 장비를 뺀 능력치
   const { hp, mp, atk, def, spd } = HEROES[g.heroes[id].job], m = 1 + 0.05 * (g.heroes[id].lv - 1), up = v => Math.round(v * m), s = { hp: up(hp), mp, atk: up(atk), def: up(def), spd };
-  for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] += v;
+  if (!bare) for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] += v;
   return s;
 }
 const wearer = (g, item) => Object.keys(g.heroes).find(h => g.heroes[h].eq[ITEMS[item].slot] === item);
