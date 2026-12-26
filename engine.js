@@ -3,13 +3,13 @@
 const HEROES = {
   war: { name: '전사', rare: 1, w: 'war', choke: 'fury', hp: 130, mp: 40, atk: 22, def: 20, spd: 60, A: 'taunt', B: 'spin' },
   rog: { name: '도적', rare: 1, w: 'rog', choke: 'hide', hp: 85, mp: 40, atk: 24, def: 8, spd: 100, A: 'stab', B: 'gale' },
-  mag: { name: '마법사', rare: 1, w: 'mag', choke: 'burst', hp: 72, mp: 60, atk: 30, def: 5, spd: 70, A: 'fire', B: 'ice' },
+  mag: { name: '마법사', rare: 1, men: true, w: 'mag', choke: 'burst', hp: 72, mp: 60, atk: 30, def: 5, spd: 70, A: 'fire', B: 'ice' },
   cle: { name: '사제', rare: 1, w: 'cle', choke: 'pray', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 80, A: 'heal', B: 'bless' },
   // 아래부터는 캐릭터 가챠로 얻는다
   arc: { name: '궁수', rare: 2, w: 'rog', choke: 'hide', hp: 80, mp: 45, atk: 26, def: 6, spd: 95, A: 'stab', B: 'ice', An: '저격', Bn: '발목 사격' },
   lan: { name: '창병', rare: 2, w: 'war', choke: 'fury', hp: 115, mp: 40, atk: 24, def: 15, spd: 72, A: 'spin', B: 'taunt', An: '휩쓸기', Bn: '버티기' },
   hex: { name: '주술사', rare: 3, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 82, A: 'fire', B: 'bless', An: '역병', Bn: '피의 의식' },
-  ber: { name: '광전사', rare: 3, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 85, A: 'gale', B: 'spin', An: '광란', Bn: '학살' },
+  ber: { name: '광전사', rare: 3, men: true, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 85, A: 'gale', B: 'spin', An: '광란', Bn: '학살' },
 };
 // cond: 해금 조건. key가 stage면 스테이지 클리어, 나머지는 캐릭터별 누적 횟수
 const SKILLS = {
@@ -78,43 +78,70 @@ const GACHA = {
   gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
 };
 
-const rookie = () => ({ eq: {}, sk: { A: 0, B: 0 }, cnt: { atk: 0, def: 0, kill: 0, dmg: 0 } });
-// 저장 데이터를 현재 캐릭터 목록에 맞춘다 (새 캐릭터 추가, 삭제된 캐릭터 정리)
+// ---- 용병 ---- g.heroes[아이디] = 한 사람. job은 직업(HEROES의 키). 아이디는 계정 안에서 고유하고 은퇴해도 다시 쓰지 않는다 (기본 4명은 직업 이름이 아이디)
+const CAP = 20;
+const MEN = ['찰스', '톰', '네드', '잭', '윌', '로빈', '휴', '월터', '랠프', '사이먼', '피터', '에드', '길버트', '헨리', '조지', '배질', '덩컨', '앨런', '루크', '바트', '샘', '핀', '해럴드', '오언'];
+const NAMES = [...MEN, '마사', '베스', '앨리스', '에마', '메그', '넬', '조앤', '아그네스', '이디스', '로즈', '모드', '애니', '시빌', '틸다', '키티', '헬렌'];
+const rookie = job => ({ job, lv: 1, eq: {}, sk: { A: 0, B: 0 }, cnt: { atk: 0, def: 0, kill: 0, dmg: 0 } });
+const mercs = g => Object.keys(g.heroes).filter(h => HEROES[g.heroes[h].job]);   // 직업이 삭제된 용병은 기록만 남기고 뺀다
+// 안 쓰는 이름부터 고른다. 다 쓰면 겹칠 수 있다
+function pickName(g, job, rnd) { const all = HEROES[job].men ? MEN : NAMES, used = Object.values(g.heroes).map(H => H.name), free = all.filter(n => !used.includes(n)); return any(free.length ? free : all, rnd); }
+function recruit(g, job, rnd = Math.random) {
+  if (!HEROES[job] || mercs(g).length >= CAP) return null;
+  const id = 'm' + (g.seq = (g.seq || 0) + 1), H = rookie(job); H.name = pickName(g, job, rnd); g.heroes[id] = H;
+  return id;
+}
+// 저장 데이터를 현재 캐릭터 목록에 맞춘다
 function sync(g) {
-  for (const h in HEROES) g.heroes[h] ||= rookie();
-  for (const h in g.heroes) if (!HEROES[h]) g.heroes[h].eq = {};
-  // 보유 캐릭터와 별 등급. 예전 저장에는 없으므로, 기본 4명과 이미 쓰던 캐릭터를 보유한 것으로 본다
-  if (!g.own) { g.own = {}; for (const h in g.heroes) { const H = g.heroes[h]; if (PARTY.includes(h) || g.party?.includes(h) || H.sk.A || H.sk.B || Object.keys(H.eq).length || H.cnt.atk || H.cnt.def) g.own[h] = 1; } }
+  // 직업마다 한 명이던 예전 저장: 보유한 직업을 한 사람으로 옮긴다. own도 없던 더 예전 저장은 쓰던 흔적으로 판단한다
+  for (const h in g.heroes) { const H = g.heroes[h]; if (H.job) continue;
+    const lv = g.own ? g.own[h] : PARTY.includes(h) || g.party?.includes(h) || H.sk.A || H.sk.B || Object.keys(H.eq).length || H.cnt.atk || H.cnt.def ? 1 : 0;
+    if (lv) Object.assign(H, { job: h, lv }); else delete g.heroes[h]; }
+  delete g.own;
+  for (const h in g.heroes) { const H = g.heroes[h]; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
+  for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
   g.pity ||= { hero: 0, gear: 0 }; g.pity.skill ??= 0;
-  const p = (g.party || PARTY).filter((h, i, a) => HEROES[h] && g.own[h] && a.indexOf(h) === i);
-  g.party = (g.party || PARTY).map(h => p.includes(h) ? h : PARTY.find(x => !p.includes(x) && p.push(x)));
+  const all = mercs(g), p = (g.party || PARTY).filter((h, i, a) => all.includes(h) && a.indexOf(h) === i);
+  g.party = (g.party || PARTY).map(h => p.includes(h) ? h : all.find(x => !p.includes(x) && p.push(x)));
   if (g.battle && !g.battle.over && !g.battle.event) nextEvent(g.battle, EVERY);
-  if (g.battle?.units.some(u => u.side === 'hero' && !HEROES[u.id])) g.battle = null;
+  g.battle?.units.forEach(u => { if (u.side === 'hero' && !u.job) { u.job = u.id; u.name = g.heroes[u.id]?.name || u.name; } });
+  if (g.battle?.units.some(u => u.side === 'hero' && !all.includes(u.id))) g.battle = null;
   return g;
 }
-function place(g, hero, slot) { if (!g.own[hero]) return; const old = g.party.indexOf(hero); if (old >= 0) g.party[old] = g.party[slot]; g.party[slot] = hero; }
+function place(g, id, slot) { if (!mercs(g).includes(id)) return; const old = g.party.indexOf(id); if (old >= 0) g.party[old] = g.party[slot]; g.party[slot] = id; }
+// 은퇴: 같은 직업의 다른 용병에게 강화를 물려준다. 물려줄 사람이 없으면 골드를 받는다
+const busyMerc = (g, id) => g.party.includes(id) || !!(g.battle && !g.battle.over && byId(g.battle, id));
+const heirs = (g, id) => mercs(g).filter(h => h !== id && g.heroes[h].job === g.heroes[id].job && g.heroes[h].lv < MAXLV);
+function retire(g, id, to) {
+  if (!mercs(g).includes(id) || busyMerc(g, id)) return null;
+  const L = heirs(g, id), H = g.heroes[id];
+  if (L.length ? !L.includes(to) : to) return null;
+  if (to) g.heroes[to].lv = Math.min(MAXLV, g.heroes[to].lv + H.lv); else g.gold += GACHA.hero.refund;
+  delete g.heroes[id];
+  return { name: H.name, to, gold: to ? 0 : GACHA.hero.refund };
+}
 const newGame = () => sync({
-  v: 1, gold: 500, cleared: 0, inv: {}, battle: null,
-  heroes: {}, party: null,
+  v: 1, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0,
+  heroes: Object.fromEntries(PARTY.map(h => [h, rookie(h)])), party: null,
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, Math.round(v * (1 + 0.2 * (lv - 1)))]));
 function stats(g, id) {
-  const { hp, mp, atk, def, spd } = HEROES[id], m = 1 + 0.05 * ((g.own[id] || 1) - 1), up = v => Math.round(v * m), s = { hp: up(hp), mp, atk: up(atk), def: up(def), spd };
+  const { hp, mp, atk, def, spd } = HEROES[g.heroes[id].job], m = 1 + 0.05 * (g.heroes[id].lv - 1), up = v => Math.round(v * m), s = { hp: up(hp), mp, atk: up(atk), def: up(def), spd };
   for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] += v;
   return s;
 }
 const wearer = (g, item) => Object.keys(g.heroes).find(h => g.heroes[h].eq[ITEMS[item].slot] === item);
 function equip(g, hero, item) {
   const s = ITEMS[item].slot, w = wearer(g, item);
-  if (!g.inv[item] || (ITEMS[item].who && ITEMS[item].who !== HEROES[hero].w)) return;
+  if (!g.inv[item] || (ITEMS[item].who && ITEMS[item].who !== HEROES[g.heroes[hero].job].w)) return;
   if (w) delete g.heroes[w].eq[s];
   if (w !== hero) g.heroes[hero].eq[s] = item;
 }
-const progress = (g, hero, slot) => { const c = skillOf(hero, slot).cond; return Math.min(c.n, c.key === 'stage' ? g.cleared : g.heroes[hero].cnt[c.key]); };
+const progress = (g, hero, slot) => { const c = skillOf(g.heroes[hero].job, slot).cond; return Math.min(c.n, c.key === 'stage' ? g.cleared : g.heroes[hero].cnt[c.key]); };
 function checkUnlock(g) {
   const out = [];
-  for (const h in HEROES) if (g.own[h]) for (const s of ['A', 'B'])
-    if (!g.heroes[h].sk[s] && progress(g, h, s) >= skillOf(h, s).cond.n) { g.heroes[h].sk[s] = 1; out.push({ hero: h, name: skillOf(h, s).name }); }
+  for (const h of mercs(g)) for (const s of ['A', 'B']) { const H = g.heroes[h], k = skillOf(H.job, s);
+    if (!H.sk[s] && progress(g, h, s) >= k.cond.n) { H.sk[s] = 1; out.push({ hero: h, who: H.name, name: k.name }); } }
   return out;
 }
 const skillPower = (g, h, s) => 1 + 0.1 * Math.max(0, g.heroes[h].sk[s] - 1);   // 스킬 레벨당 효과 +10%
@@ -124,21 +151,19 @@ function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머�
   return rs.find(k => (r -= rate[k]) < 0) || rs[rs.length - 1];
 }
 function pullHero(g, rnd = Math.random) {
-  const G = GACHA.hero, all = Object.keys(HEROES), fresh = all.filter(h => !g.own[h]);
-  if (g.gold < G.cost) return null;
+  const G = GACHA.hero, all = Object.keys(HEROES), have = new Set(mercs(g).map(h => g.heroes[h].job)), fresh = all.filter(j => !have.has(j));
+  if (g.gold < G.cost || mercs(g).length >= CAP) return null;
   g.gold -= G.cost;
-  let id;
-  if (fresh.length && ++g.pity.hero >= G.pity) id = any(fresh, rnd);
-  else { const r = rollRare(G.rate, k => all.some(h => HEROES[h].rare === k), rnd); id = any(all.filter(h => HEROES[h].rare === r), rnd); }
-  const out = { type: 'hero', id, name: HEROES[id].name, rare: HEROES[id].rare, isNew: !g.own[id] };
-  if (out.isNew) { g.own[id] = 1; g.pity.hero = 0; checkUnlock(g); }
-  else if (g.own[id] >= MAXLV) { g.gold += G.refund; out.refund = G.refund; }
-  else g.own[id]++;
-  out.lv = g.own[id];
-  return out;
+  let job;
+  if (fresh.length && ++g.pity.hero >= G.pity) job = any(fresh, rnd);
+  else { const r = rollRare(G.rate, k => all.some(j => HEROES[j].rare === k), rnd); job = any(all.filter(j => HEROES[j].rare === r), rnd); }
+  const isNew = !have.has(job), id = recruit(g, job, rnd);
+  if (isNew) g.pity.hero = 0;
+  checkUnlock(g);
+  return { type: 'hero', id, job, name: g.heroes[id].name, rare: HEROES[job].rare, isNew };
 }
 // 보유한 용병 모두의 스킬 중 아직 최대 레벨이 아닌 것
-const skillPool = g => Object.keys(HEROES).filter(h => g.own[h]).flatMap(h => ['A', 'B'].filter(s => g.heroes[h].sk[s] < MAXLV).map(s => [h, s]));
+const skillPool = g => mercs(g).flatMap(h => ['A', 'B'].filter(s => g.heroes[h].sk[s] < MAXLV).map(s => [h, s]));
 function pullSkill(g, rnd = Math.random) {
   const G = GACHA.skill, pool = skillPool(g);
   if (g.gold < G.cost || !pool.length) return null;
@@ -146,7 +171,7 @@ function pullSkill(g, rnd = Math.random) {
   const sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]), open = pool.filter(([h, s]) => g.heroes[h].sk[s]);
   const [h, s] = any(sealed.length && (!open.length || g.pity.skill >= G.pity || rnd() * 100 < G.rate) ? sealed : open, rnd), lv = ++g.heroes[h].sk[s];
   if (lv === 1) g.pity.skill = 0;
-  return { type: 'skill', hero: h, slot: s, name: skillOf(h, s).name, rare: lv === 1 ? 3 : 2, isNew: lv === 1, lv };
+  return { type: 'skill', hero: h, job: g.heroes[h].job, who: g.heroes[h].name, slot: s, name: skillOf(g.heroes[h].job, s).name, rare: lv === 1 ? 3 : 2, isNew: lv === 1, lv };
 }
 function pullGear(g, rnd = Math.random) {
   const G = GACHA.gear; if (g.gold < G.cost) return null;
@@ -238,7 +263,7 @@ const EVENTS = {
 const EVERY = 10, FIRST = 6, NEED = 9;
 const nextEvent = (b, after) => { b.event = { at: b.acts + after }; };
 // 주사위 눈을 바꾸는 유닛. HEROES나 FOES에 luck: 1처럼 적으면 살아 있는 동안 적용된다 (음수면 부정이 늘어난다)
-const luckOf = u => (u.side === 'hero' ? HEROES[u.id] : FOES[u.kind])?.luck || 0;
+const luckOf = u => (u.side === 'hero' ? HEROES[u.job] : FOES[u.kind])?.luck || 0;
 const luck = b => alive(b).reduce((n, u) => n + luckOf(u), 0);
 const need = b => Math.max(2, Math.min(12, NEED - luck(b)));
 function rollEvent(b, rnd) {
@@ -265,7 +290,7 @@ function fireEvent(b, ev, rnd) {
 }
 function startBattle(g, n, rnd = Math.random) {
   const S = STAGES[n], b = { stage: n, units: [], cur: null, over: null, log: ['전투 시작!'], acts: 0 };
-  for (const id of g.party) { const s = stats(g, id); b.units.push({ id, side: 'hero', row: g.party.indexOf(id) > 1 ? 'back' : 'front', name: HEROES[id].name, ...s, max: s.hp, maxmp: s.mp, mp: s.mp, buffs: [] }); }
+  for (const id of g.party) { const s = stats(g, id); b.units.push({ id, job: g.heroes[id].job, side: 'hero', row: g.party.indexOf(id) > 1 ? 'back' : 'front', name: g.heroes[id].name, ...s, max: s.hp, maxmp: s.mp, mp: s.mp, buffs: [] }); }
   S.foes.forEach((f, i) => {
     const F = FOES[f], hp = Math.round(F.hp * S.pow), dup = S.foes.filter(x => x === f).length > 1;
     b.units.push({ id: 'e' + i, kind: f, side: 'foe', name: F.name + (dup ? ' ' + 'ABC'[S.foes.slice(0, i).filter(x => x === f).length] : ''), hp, max: hp, atk: Math.round(F.atk * S.pow), def: F.def, spd: F.spd, boss: F.boss, buffs: [] });
@@ -304,7 +329,7 @@ function act(g, cmd, rnd = Math.random) {
   const buff = (t, k, m, turns) => { t.buffs = t.buffs.filter(x => x.k !== k); t.buffs.push({ k, m, t: turns, fresh: t === u }); };
   const gain = n => { const m = Math.min(n, u.maxmp - u.mp); u.mp += m; if (m) ev.push({ id: u.id, t: 'mp', n: m }); };
   if (u.side === 'hero' && u.mp <= 0) {
-    choke = HEROES[u.id].choke; ev.push({ id: u.id, t: 'txt', s: CHOKE[choke].name });
+    choke = HEROES[u.job].choke; ev.push({ id: u.id, t: 'txt', s: CHOKE[choke].name });
     msg = `${u.name} 질식, ${CHOKE[choke].name}: ${CHOKE[choke].run({ b, u, hit, ev, rnd })}`; u.mp = Math.round(u.maxmp * 0.4);
   }
   else if (u.side === 'foe') {
@@ -315,7 +340,7 @@ function act(g, cmd, rnd = Math.random) {
   } else {
     let sk = null, pw = 1;
     if (cmd.k === 'A' || cmd.k === 'B') {
-      sk = skillOf(u.id, cmd.k); pw = skillPower(g, u.id, cmd.k);
+      sk = skillOf(u.job, cmd.k); pw = skillPower(g, u.id, cmd.k);
       if (!g.heroes[u.id].sk[cmd.k] || u.mp < sk.cost) return null;
       u.mp -= sk.cost;
     }
@@ -364,10 +389,10 @@ function threat(b, h, by) {
 }
 // 자동 전투 (밸런스 확인에도 사용)
 function auto(g) {
-  const b = g.battle, u = byId(b, b.cur), H = HEROES[u.id], foes = alive(b, 'foe'), hs = alive(b, 'hero');
+  const b = g.battle, u = byId(b, b.cur), H = HEROES[u.job], foes = alive(b, 'foe'), hs = alive(b, 'hero');
   if (u.mp <= 0) return { k: 'def', target: u.id };
   const near = reach(b, 'foe'), weak = near.slice().sort((x, y) => x.hp - y.hp)[0], hurt = hs.slice().sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
-  const has = Object.fromEntries(['A', 'B'].filter(s => g.heroes[u.id].sk[s] && u.mp > skillOf(u.id, s).cost).map(s => [H[s], s]));
+  const has = Object.fromEntries(['A', 'B'].filter(s => g.heroes[u.id].sk[s] && u.mp > skillOf(u.job, s).cost).map(s => [H[s], s]));
   if (has.heal && hurt.hp / hurt.max < 0.6) return { k: has.heal, target: hurt.id };
   if (has.bless && u.mp / u.maxmp > 0.65 && !u.buffs.length) return { k: has.bless };
   if (has.gale && !u.buffs.some(x => x.k === 'spd')) return { k: has.gale, target: weak.id };
@@ -380,5 +405,5 @@ function auto(g) {
   if (risk) return { k: 'def', target: risk.h.id };
   return { k: 'atk', target: weak.id };
 }
-root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, breathOf, BREATH, CHOKE, EVENTS, luckOf, luck, need, rollEvent, EVERY, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
+root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, mercs, recruit, retire, heirs, busyMerc, CAP, byId, damage, breathOf, BREATH, CHOKE, EVENTS, luckOf, luck, need, rollEvent, EVERY, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
 })(typeof window === 'undefined' ? globalThis : window);
