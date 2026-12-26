@@ -79,6 +79,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .gal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.gal button{display:grid;place-items:center;padding:6px}.gal img{height:44px;max-width:100%;object-fit:contain}
 .rng{display:grid;grid-template-columns:48px minmax(0,1fr) 40px;gap:10px;align-items:center}.rng label{margin:0}.rng output{text-align:right}
 .crow{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto auto;gap:8px;align-items:center;margin-top:8px}.err{color:var(--gold);min-height:24px}
+.acct{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--panel);padding:12px 14px;margin:16px 0 10px}.acct span{flex:1 1 240px}
 .slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}.slots button{padding:6px 2px}.slots small{display:block;color:inherit}
 @media(max-width:640px){.crow{grid-template-columns:repeat(3,minmax(0,1fr))}.crow>span:nth-child(2){grid-column:span 2}}
 .gtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 12px}.gtabs button{min-height:52px;font-size:17px;padding:6px 2px}
@@ -91,5 +92,5 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 <header><h1>Still Breathing</h1><span class="gold" id="gold"></span>
 <nav><button data-go="map">전투</button><button data-go="team">용병</button><button data-go="gacha">가챠</button><button data-go="admin" id="adm" hidden>운영</button></nav></header>
 <main id="app"></main><div class="toast" id="toast" role="status" hidden></div>
-<script src="engine.js"></script><script src="art.js"></script><script src="admin.js"></script><script src="ui.js"></script>
+<script src="engine.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="admin.js"></script><script src="ui.js"></script>
 </body></html>

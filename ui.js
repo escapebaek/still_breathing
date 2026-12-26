@@ -1,11 +1,11 @@
 {
-const E = Engine, $ = s => document.querySelector(s), app = $('#app'), KEY = 'merc-proto-1';
+const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' };
 let g, view = 'map', sel = 'war', picking = null, look = null, autoOn = false, fast = false, busy = false, results = [], page = 'hero', last = null, timer = 0, resetAsk = false;
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const state = () => ({ g, view, sel, autoOn, fast, page, ...Admin.state() });
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch {} };
+const save = () => Cloud.write(g);
 const josa = (w, a, b) => w + ((w.charCodeAt(w.length - 1) - 44032) % 28 ? a : b);
 const stTxt = o => Object.entries(o).map(([k, v]) => `${LBL[k]} +${v}`).join(', ');
 let toastT;
@@ -20,7 +20,7 @@ function render() {
 }
 const map = () => `<h2>어디로 갈까요?</h2><p><small>전투마다 체력은 모두 회복됩니다. 골드는 가챠에서 동료, 스킬, 장비를 얻는 데 씁니다.</small></p>
 <div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드</small></button>`).join('')}</div>
-<p style="margin-top:16px"><small>진행 상황은 이 브라우저에만 저장됩니다.</small></p><button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
+${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
 
 function battle() {
   const b = g.battle, foes = b.units.filter(u => u.side === 'foe');
@@ -191,15 +191,19 @@ function changed(why, id) {
   else if (why === 'owner') { $('#adm').hidden = !Admin.owner; if (view === 'admin' && !Admin.owner) go('map'); }
   else if (view === 'admin') render();
 }
+function adopt(x) {
+  g = x?.v === 1 ? x : E.newGame();
+  E.sync(g); if (g.battle) E.setRows(g.battle);
+  if (!g.own[sel] || !E.HEROES[sel]) sel = g.party[0];
+}
 function start(s) {
-  try { g = s?.g || JSON.parse(localStorage.getItem(KEY)); } catch {}
+  const saved = Cloud.read();
   Admin.boot(changed, s);
-  if (g?.v !== 1) g = E.newGame();
-  E.sync(g);
-  if (g.battle) E.setRows(g.battle);
+  adopt(s?.g || saved);
   if (s?.view) ({ view, sel, autoOn, fast, page = 'hero' } = s);
   if (!g.own[sel] || !E.HEROES[sel]) sel = g.party[0];
   render(); step();
+  Cloud.boot({ load: x => { adopt(x); autoOn = false; results = []; look = last = null; go(view === 'admin' ? 'map' : view); }, note: toast, draw: () => { if (view === 'map' && !g.battle) render(); }, auth: Admin.recheck });
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(state);
