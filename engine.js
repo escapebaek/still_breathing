@@ -19,7 +19,7 @@ const SKILLS = {
   gale: { name: '질풍', cost: 16, tgt: 'enemy', mult: 1, desc: '100% 피해를 주고 3턴간 속도 +50%', cond: { key: 'kill', n: 6 } },
   fire: { name: '화염구', cost: 18, tgt: 'all', mult: 1.05, desc: '적 전체에게 공격력 105% 피해', cond: { key: 'dmg', n: 250 } },
   ice: { name: '빙결', cost: 16, tgt: 'enemy', mult: 1.2, desc: '120% 피해를 주고 다음 행동을 크게 늦춘다', cond: { key: 'stage', n: 3 } },
-  heal: { name: '치유', cost: 14, tgt: 'ally', mult: 2.4, desc: '아군 한 명을 공격력 240%만큼 회복', cond: { key: 'def', n: 4 } },
+  heal: { name: '치유', cost: 14, tgt: 'ally', mult: 2.4, desc: '아군 한 명을 공격력 240%만큼 회복하고 숨도 10 회복', cond: { key: 'def', n: 4 } },
   bless: { name: '축복', cost: 20, tgt: 'party', desc: '2턴간 아군 전체 공격력 +30%', cond: { key: 'stage', n: 4 } },
 };
 const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id, name: HEROES[h][s + 'n'] || SKILLS[id].name }; };
@@ -44,7 +44,7 @@ const ITEMS = {
   mag1: it('참나무 지팡이', 'w', 1, { atk: 5 }, 'mag'), mag2: it('수정 지팡이', 'w', 2, { atk: 9, mp: 15 }, 'mag'), mag3: it('별의 지팡이', 'w', 3, { atk: 16, mp: 30 }, 'mag'),
   cle1: it('나무 철퇴', 'w', 1, { atk: 3, hp: 8 }, 'cle'), cle2: it('은빛 홀', 'w', 2, { atk: 7, mp: 15 }, 'cle'), cle3: it('새벽의 성배', 'w', 3, { atk: 12, mp: 25, spd: 8 }, 'cle'),
   arm1: it('가죽 갑옷', 'a', 1, { def: 4, hp: 8 }), arm2: it('사슬 갑옷', 'a', 2, { def: 9, hp: 15 }), arm3: it('수호자의 판금', 'a', 3, { def: 16, hp: 32 }),
-  tri1: it('여행자의 반지', 't', 1, { spd: 5 }), tri2: it('마나 목걸이', 't', 2, { mp: 20, spd: 7 }), tri3: it('질주의 부적', 't', 3, { spd: 18, atk: 5 }),
+  tri1: it('여행자의 반지', 't', 1, { spd: 5 }), tri2: it('고요의 목걸이', 't', 2, { mp: 20, spd: 7 }), tri3: it('질주의 부적', 't', 3, { spd: 18, atk: 5 }),
 };
 const FOES = {
   slime: { name: '슬라임', hp: 62, atk: 15, def: 3, spd: 50, trait: 'wild' },
@@ -67,8 +67,8 @@ const STAGES = [
   { name: '박쥐 굴', foes: ['bat', 'slime', 'bat'], back: [0, 2], pow: 1.45 },
   { name: '골렘의 문', foes: ['golem'], back: [], pow: 1.6 },
   { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.15 },
-  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.27 },
-  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.15 },
+  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.38 },
+  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.25 },
 ];
 const MAXLV = 5, SHIELD_TURNS = 10;
 // 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%)
@@ -88,6 +88,7 @@ function sync(g) {
   g.pity ||= { hero: 0, gear: 0 };
   const p = (g.party || PARTY).filter((h, i, a) => HEROES[h] && g.own[h] && a.indexOf(h) === i);
   g.party = (g.party || PARTY).map(h => p.includes(h) ? h : PARTY.find(x => !p.includes(x) && p.push(x)));
+  if (g.battle && !g.battle.over && !g.battle.event) nextEvent(g.battle, EVERY, Math.random);
   if (g.battle?.units.some(u => u.side === 'hero' && !HEROES[u.id])) g.battle = null;
   return g;
 }
@@ -160,9 +161,18 @@ function pullGear(g, rnd = Math.random) {
 
 // ---- 전투 ----
 const mod = (u, k) => u.buffs.filter(b => b.k === k).reduce((m, b) => m * b.m, 1);
-const spd = u => u.spd * mod(u, 'spd');
+const spd = u => u.spd * mod(u, 'spd') * mood(u).spd;
+// ---- 숨 ---- 스킬의 비용이자 심리 상태 (내부 필드 이름은 mp). 용병에게만 있다
+const BREATH = {
+  calm: { name: '평온', spd: 1, shield: 1, hurt: 1, dmg: 1.15, desc: '집중: 주는 피해 +15%' },
+  pant: { name: '가쁨', spd: 1.15, shield: 0.7, hurt: 1.1, dmg: 1, desc: '속도 +15%, 주는 방어막 -30%, 받는 피해 +10%' },
+  panic: { name: '공황', spd: 1.3, shield: 0.5, hurt: 1.5, dmg: 0.7, desc: '속도 +30%, 주는 방어막 -50%, 주는 피해 -30%, 받는 피해 +50%, 공격 대상이 무작위' },
+  choke: { name: '질식', spd: 1, shield: 0.5, hurt: 1.5, dmg: 1, desc: '받는 피해 +50%, 다음 차례를 잃고 숨을 40% 회복' },
+};
+const breathOf = u => { if (u.side !== 'hero') return 'none'; const r = u.mp / u.maxmp; return r <= 0 ? 'choke' : r < 0.3 ? 'panic' : r < 0.6 ? 'pant' : 'calm'; };
+const mood = u => BREATH[breathOf(u)] || { spd: 1, shield: 1, hurt: 1, dmg: 1 };
 const cycle = u => 1000 / spd(u);          // 속도 100은 50의 절반만 기다린다 = 두 배 자주 행동
-const power = u => u.atk * mod(u, 'atk') * rage(u);
+const power = u => u.atk * mood(u).dmg * mod(u, 'atk') * rage(u);
 const alive = (b, side) => b.units.filter(u => u.hp > 0 && (!side || u.side === side));
 // 단일 공격이 닿는 대상: 전열이 살아 있으면 전열만, 전멸하면 후열까지
 const reach = (b, side) => { const all = alive(b, side), front = all.filter(u => u.row !== 'back'); return front.length ? front : all; };
@@ -170,9 +180,10 @@ const setRows = b => b.units.forEach(u => { u.row ||= (u.side === 'hero' ? PARTY
 const byId = (b, id) => b.units.find(u => u.id === id);
 // 격노: 적은 7번째 행동부터 매번 공격력이 15%씩 오른다 (방어막만으로 버티는 무한 전투 방지)
 const rage = u => u.side === 'foe' ? 1 + 0.15 * Math.max(0, (u.turns || 0) - 6) : 1;
-const damage = (u, t, mult = 1, pierce) => u.atk * rage(u) * mod(u, 'atk') * mult * (pierce ? 1 : 60 / (60 + t.def));
+const damage = (u, t, mult = 1, pierce) => u.atk * rage(u) * mood(u).dmg * mod(u, 'atk') * mult * (pierce ? 1 : 60 / (60 + t.def)) * mood(t).hurt;
 // 방어막: 시전자의 방어력에 비례. 피해를 먼저 흡수하고, 누구든 행동할 때마다 1턴씩 줄어 SHIELD_TURNS턴 뒤 사라진다.
-const shieldPower = u => Math.round(10 + u.def * 0.7);
+const calming = u => Math.round(u.maxmp * 0.35);   // 방어하면서 고르는 숨
+const shieldPower = u => Math.round((10 + u.def * 0.7) * mood(u).shield);
 const shieldLeft = u => Math.max(0, ...(u.shields || []).map(s => s.t));
 const shieldOf = u => (u.shields || []).reduce((n, s) => n + s.n, 0);
 const addShield = (u, t, m = 1) => { const n = Math.round(shieldPower(u) * m); (t.shields ||= []).push({ n, t: SHIELD_TURNS, fresh: true }); return n; };
@@ -202,9 +213,34 @@ function chooseIntent(b, u, rnd) {
   u.intent = u.boss && u.turns % 3 === 0 ? { k: 'all', mult: 0.85 } : w ? { k: 'guard', target: w.id } : { k: 'hit', mult: 1, target: aim(b, u, rnd) };
 }
 function pickIntent(b, u, rnd) { u.turns = (u.turns || 0) + 1; chooseIntent(b, u, rnd); }
+// ---- 턴 이벤트 ---- 미리 예고되고, 대비하면 피하거나 이용할 수 있다
+const EVENTS = {
+  whisper: { name: '속삭임', desc: '방어막이 없는 용병은 숨을 30% 잃는다', tip: '방어막을 두르면 들리지 않는다' },
+  candle: { name: '꺼지는 촛불', desc: '10턴 동안 적의 예고가 보이지 않는다', tip: '어두워지기 전에 적의 성향을 봐 두자' },
+  face: { name: '익숙한 얼굴', desc: '쓰러진 동료가 있으면 전원 숨 25% 감소, 없으면 15% 회복', tip: '그때까지 아무도 잃지 말자' },
+  rock: { name: '낙석', desc: '적과 아군을 통틀어 체력이 가장 낮은 쪽에 떨어진다', tip: '적의 체력을 가장 낮게 만들면 무기가 된다' },
+};
+const EVERY = 10, FIRST = 6;
+function nextEvent(b, after, rnd) {
+  if (!b.deck?.length) b.deck = Object.keys(EVENTS).filter(k => k !== b.event?.k).sort(() => rnd() - 0.5);
+  b.event = { k: b.deck.pop(), at: b.acts + after };
+}
+const rockPower = b => 16 + 7 * b.stage;
+const rockTarget = b => alive(b).reduce((m, u) => u.hp < m.hp ? u : m);
+function fireEvent(b, ev, rnd) {
+  const k = b.event.k, hs = alive(b, 'hero');
+  const breathe = (u, p) => { const n = Math.max(-u.mp, Math.min(u.maxmp - u.mp, Math.round(u.maxmp * p))); u.mp += n; if (n) ev.push({ id: u.id, t: 'mp', n }); };
+  if (k === 'whisper') hs.forEach(u => shieldOf(u) ? ev.push({ id: u.id, t: 'txt', s: '들리지 않는다' }) : breathe(u, -0.3));
+  if (k === 'candle') b.dark = EVERY;
+  if (k === 'face') { const lost = b.units.some(u => u.side === 'hero' && u.hp <= 0); hs.forEach(u => breathe(u, lost ? -0.25 : 0.15)); }
+  if (k === 'rock') { const t = rockTarget(b), n = rockPower(b), block = absorb(t, n); t.hp -= Math.min(t.hp, n - block); ev.push({ id: t.id, t: 'dmg', n: n - block, block }); }
+  b.log.push(`[${EVENTS[k].name}] ${EVENTS[k].desc}`);
+  nextEvent(b, EVERY, rnd);
+  return k;
+}
 function startBattle(g, n, rnd = Math.random) {
   const S = STAGES[n], b = { stage: n, units: [], cur: null, over: null, log: ['전투 시작!'], acts: 0 };
-  for (const id of g.party) { const s = stats(g, id); b.units.push({ id, side: 'hero', row: g.party.indexOf(id) > 1 ? 'back' : 'front', name: HEROES[id].name, ...s, max: s.hp, maxmp: s.mp, mp: Math.round(s.mp * 0.5), buffs: [] }); }
+  for (const id of g.party) { const s = stats(g, id); b.units.push({ id, side: 'hero', row: g.party.indexOf(id) > 1 ? 'back' : 'front', name: HEROES[id].name, ...s, max: s.hp, maxmp: s.mp, mp: s.mp, buffs: [] }); }
   S.foes.forEach((f, i) => {
     const F = FOES[f], hp = Math.round(F.hp * S.pow), dup = S.foes.filter(x => x === f).length > 1;
     b.units.push({ id: 'e' + i, kind: f, side: 'foe', name: F.name + (dup ? ' ' + 'ABC'[S.foes.slice(0, i).filter(x => x === f).length] : ''), hp, max: hp, atk: Math.round(F.atk * S.pow), def: F.def, spd: F.spd, boss: F.boss, buffs: [] });
@@ -212,6 +248,7 @@ function startBattle(g, n, rnd = Math.random) {
   setRows(b);
   b.units.forEach(u => { u.wait = cycle(u); });
   alive(b, 'foe').forEach(u => pickIntent(b, u, rnd));
+  nextEvent(b, FIRST, rnd);
   g.battle = b;
 }
 const order = (x, y) => x.wait - y.wait || y.s - x.s;
@@ -241,7 +278,8 @@ function act(g, cmd, rnd = Math.random) {
   };
   const buff = (t, k, m, turns) => { t.buffs = t.buffs.filter(x => x.k !== k); t.buffs.push({ k, m, t: turns, fresh: t === u }); };
   const gain = n => { const m = Math.min(n, u.maxmp - u.mp); u.mp += m; if (m) ev.push({ id: u.id, t: 'mp', n: m }); };
-  if (u.side === 'foe') {
+  if (u.side === 'hero' && u.mp <= 0) { u.mp = Math.round(u.maxmp * 0.4); ev.push({ id: u.id, t: 'txt', s: '숨을 몰아쉰다' }); msg = `${u.name}, 숨이 막혀 움직이지 못했다`; }
+  else if (u.side === 'foe') {
     const i = u.intent;
     if (i.k === 'all') { foes.forEach(t => hit(t, i.mult)); msg = `${u.name}의 전체 공격!`; }
     else if (i.k === 'guard') { const t = byId(b, i.target), n = addShield(u, t); ev.push({ id: t.id, t: 'txt', s: `방어막 +${n}` }); msg = `${u.name} → ${t.name} 방어막 ${n}`; }
@@ -253,8 +291,8 @@ function act(g, cmd, rnd = Math.random) {
       if (!g.heroes[u.id].sk[cmd.k] || u.mp < sk.cost) return null;
       u.mp -= sk.cost;
     }
-    const t = byId(b, cmd.target) , can = reach(b, 'foe'), foe = can.includes(t) ? t : can[0];
-    if (cmd.k === 'def') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = addShield(u, a); C.def++; ev.push({ id: a.id, t: 'txt', s: `방어막 +${n}` }); gain(12); msg = `${u.name} → ${a === u ? '자신' : a.name} 방어막 ${n}`; }
+    const t = byId(b, cmd.target) , can = reach(b, 'foe'), wild = breathOf(u) === 'panic', foe = wild ? any(can, rnd) : can.includes(t) ? t : can[0];
+    if (cmd.k === 'def') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = addShield(u, a); C.def++; ev.push({ id: a.id, t: 'txt', s: `방어막 +${n}` }); gain(calming(u)); msg = `${u.name} → ${a === u ? '자신' : a.name} 방어막 ${n}`; }
     else if (cmd.k === 'atk') { C.atk++; msg = `${u.name} → ${foe.name} ${hit(foe, 1)} 피해`; gain(4); }
     else {
       const id = sk.id; msg = `${u.name}의 ${sk.name}!`;
@@ -263,7 +301,7 @@ function act(g, cmd, rnd = Math.random) {
       if (id === 'taunt') { u.taunt = true; addShield(u, u, pw); foes.forEach(f => { if (f.intent && f.intent.k === 'hit') f.intent.target = u.id; }); ev.push({ id: u.id, t: 'txt', s: '도발' }); }
       if (id === 'gale') buff(u, 'spd', 1.5, 3);
       if (id === 'ice' && foe.hp > 0) { foe.wait += cycle(foe) * 0.7; ev.push({ id: foe.id, t: 'txt', s: '빙결' }); }
-      if (id === 'heal') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = Math.min(a.max - a.hp, Math.round(u.atk * mod(u, 'atk') * sk.mult * pw)); a.hp += n; ev.push({ id: a.id, t: 'heal', n }); }
+      if (id === 'heal') { const a = t && t.hp > 0 && t.side === 'hero' ? t : u, n = Math.min(a.max - a.hp, Math.round(u.atk * mod(u, 'atk') * sk.mult * pw)); a.hp += n; a.mp = Math.min(a.maxmp, a.mp + 10); ev.push({ id: a.id, t: 'heal', n }); }
       if (id === 'bless') alive(b, 'hero').forEach(a => { buff(a, 'atk', 1 + 0.3 * pw, 2); ev.push({ id: a.id, t: 'txt', s: '공격↑' }); });
     }
   }
@@ -271,13 +309,16 @@ function act(g, cmd, rnd = Math.random) {
   u.wait += cycle(u);
   b.units.forEach(x => { x.shields = (x.shields || []).filter(s => { if (s.fresh) { s.fresh = false; return true; } s.t = (s.t ?? SHIELD_TURNS) - 1; return s.t > 0; }); });
   b.cur = null; b.acts++; b.log.push(msg);
+  if (b.dark) b.dark--;
+  let event = null;
+  if (b.event && b.acts >= b.event.at && alive(b, 'foe').length && alive(b, 'hero').length) event = fireEvent(b, ev, rnd);
   const unlocked = checkUnlock(g);
   if (!alive(b, 'foe').length || !alive(b, 'hero').length) unlocked.push(...finish(g));
   else if (u.side === 'foe') pickIntent(b, u, rnd);
   // 노리던 대상이 쓰러졌으면 예고를 바로 새 대상으로 바꾼다
   if (!b.over) alive(b, 'foe').forEach(f => { if (f.intent.target && byId(b, f.intent.target).hp <= 0) chooseIntent(b, f, rnd); });
   b.log = b.log.slice(-4);
-  return { ev, unlocked, actor: u.id };
+  return { ev, unlocked, event, actor: u.id };
 }
 const reward = (stage, first) => 160 + 60 * stage + (first ? 240 : 0);
 function finish(g) {
@@ -295,18 +336,20 @@ function threat(b, h, by) {
 // 자동 전투 (밸런스 확인에도 사용)
 function auto(g) {
   const b = g.battle, u = byId(b, b.cur), H = HEROES[u.id], foes = alive(b, 'foe'), hs = alive(b, 'hero');
+  if (u.mp <= 0) return { k: 'def', target: u.id };
   const near = reach(b, 'foe'), weak = near.slice().sort((x, y) => x.hp - y.hp)[0], hurt = hs.slice().sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
-  const has = Object.fromEntries(['A', 'B'].filter(s => g.heroes[u.id].sk[s] && u.mp >= skillOf(u.id, s).cost).map(s => [H[s], s]));
+  const has = Object.fromEntries(['A', 'B'].filter(s => g.heroes[u.id].sk[s] && u.mp > skillOf(u.id, s).cost).map(s => [H[s], s]));
   if (has.heal && hurt.hp / hurt.max < 0.6) return { k: has.heal, target: hurt.id };
-  if (has.bless && u.mp > 38 && !u.buffs.length) return { k: has.bless };
+  if (has.bless && u.mp / u.maxmp > 0.65 && !u.buffs.length) return { k: has.bless };
   if (has.gale && !u.buffs.some(x => x.k === 'spd')) return { k: has.gale, target: weak.id };
   if (has.stab) return { k: has.stab, target: weak.id };
   if (foes.length > 1 && (has.fire || has.spin)) return { k: has.fire || has.spin };
   if (has.ice) return { k: has.ice, target: near.find(f => f.boss)?.id || weak.id };
   if (has.taunt && hurt.hp / hurt.max < 0.45 && hurt !== u) return { k: has.taunt };
+  if (breathOf(u) === 'panic') return { k: 'def', target: hurt.id };
   const risk = hs.map(h => ({ h, d: threat(b, h, u) })).filter(x => x.d > 0 && x.h.hp / x.h.max < 0.4).sort((x, y) => x.h.hp - y.h.hp)[0];
   if (risk) return { k: 'def', target: risk.h.id };
   return { k: 'atk', target: weak.id };
 }
-root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
+root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, byId, damage, breathOf, BREATH, EVENTS, EVERY, rockTarget, rockPower, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
 })(typeof window === 'undefined' ? globalThis : window);

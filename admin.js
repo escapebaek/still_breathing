@@ -2,7 +2,7 @@
 const Admin = (() => {
 const E = Engine, BASE = Object.keys(E.HEROES), CK = 'merc-roster-1', $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const F = { hp: ['체력', 130], mp: ['마나', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['속도', 100] };
+const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['속도', 100] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }, del = null, msg = '';
 const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', A: 'stab', B: 'heal', An: '', Bn: '', img: '' });
