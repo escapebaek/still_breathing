@@ -22,6 +22,8 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   for(const h of E.mercs(g))assert.deepEqual(g.heroes[h].sk,{A:5,B:5});assert.deepEqual(g.heroes.cgone1.sk,{A:0,B:0});                       // 보유한 용병의 스킬만, 모두 최대가 되면 끝
   let run=0,left=8;for(const x of s){run=x.isNew?0:run+1;left-=x.isNew;assert(!left||run<3)}                                                    // 봉인된 스킬은 3회 안에 확정
   { const o=E.newGame();delete o.pity.skill;o.gold=150;E.sync(o);assert.equal(o.pity.skill,0);const x=E.pullSkill(o);assert(x.isNew&&o.gold===0);assert.equal(E.pullSkill(o),null); }  // 예전 저장, 첫 뽑기 해금, 골드 부족
+  { let n=0;for(let i=0;i<4000;i++){const o=E.newGame();for(let k=0;k<6;k++)E.recruit(o,'war');o.gold=150;n+=o.party.includes(E.pullSkill(o).hero)}assert(Math.abs(n/40-70)<4);          // 출전 중인 4명이 70%
+    const o=E.newGame(),x=E.recruit(o,'ber');for(const h of o.party)o.heroes[h].sk={A:5,B:5};o.gold=150;assert.equal(E.pullSkill(o).hero,x); }                                                     // 4명이 모두 최대면 나머지에서
   g.gold=1000;const q=[];for(let i=0;i<10;i++)q.push(E.pullGear(g,lo));assert.equal(q[9].rare,3);
   let n={1:0,2:0,3:0};g.gold=1e9;for(let i=0;i<40000;i++){g.pity.gear=0;n[E.pullGear(g).rare]++}for(const k in n)assert(Math.abs(n[k]/400-E.GACHA.gear.rate[k])<1.5);
   { // 예전 저장: 직업마다 한 명. 스킬, 장비, 강화, 진행 중인 전투가 그대로 이어지고 이름만 새로 받는다
