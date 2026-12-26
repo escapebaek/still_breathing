@@ -58,7 +58,7 @@ const html = () => `<div class="two"><section class="box"><h2>${d.id ? '캐릭�
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
 ${['A', 'B'].map(s => `<h3>스킬 ${s}</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
-<h3>등급</h3><label for="arare">캐릭터 가챠에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '일반'], [2, '희귀'], [3, '전설']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
+<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '일반'], [2, '희귀'], [3, '전설']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
 <h2>추가한 캐릭터</h2><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><div id="clist">${list()}</div></section></div>`;
@@ -112,7 +112,7 @@ async function save() {
   const id = d.id || 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), h = E.cleanHero({ ...d, id });
   if (!h) return err('이름이나 그림을 다시 확인해 주세요.');
   const b = $('#asave'); b.disabled = true; err('저장하는 중...');
-  try { await db.set(id, h); const n = h.name; d = blank(); src = null; onChange('saved'); err(`${n} 저장 완료. 캐릭터 가챠에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
+  try { await db.set(id, h); const n = h.name; d = blank(); src = null; onChange('saved'); err(`${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {

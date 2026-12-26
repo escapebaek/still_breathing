@@ -7,8 +7,11 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   const g=E.newGame(),lo=()=>0;assert.deepEqual(Object.keys(g.own),['war','rog','mag','cle']);
   g.gold=199;assert.equal(E.pullHero(g),null);g.gold=2000;const r=[];for(let i=0;i<10;i++)r.push(E.pullHero(g,lo));
   assert.equal(r.filter(x=>x.isNew).length,1);assert(r[9].isNew);assert.equal(g.own.war,5);assert.equal(g.gold,5*80);
-  assert.equal(E.stats(g,'war').hp,Math.round(130*1.2));assert.equal(E.pullSkill(g,'ber'),null);
-  g.gold=9999;const s=[];for(let x;x=E.pullSkill(g,'war');)s.push(x);assert.equal(s.length,10);assert.equal(s.filter(x=>x.isNew).length,2);assert(s.findIndex((x,i)=>i&&x.isNew)<=3);assert.deepEqual(g.heroes.war.sk,{A:5,B:5});
+  assert.equal(E.stats(g,'war').hp,Math.round(130*1.2));
+  g.gold=99999;g.own={war:1,rog:1,ber:1,gone:1};const s=[];for(let x;x=E.pullSkill(g);)s.push(x);assert.equal(s.length,30);assert.equal(s.filter(x=>x.isNew).length,6);
+  for(const h of ['war','rog','ber'])assert.deepEqual(g.heroes[h].sk,{A:5,B:5});assert.deepEqual(g.heroes.mag.sk,{A:0,B:0});                       // 보유한 용병의 스킬만, 모두 최대가 되면 끝
+  let run=0,left=6;for(const x of s){run=x.isNew?0:run+1;left-=x.isNew;assert(!left||run<3)}                                                    // 봉인된 스킬은 3회 안에 확정
+  { const o=E.newGame();delete o.pity.skill;o.gold=150;E.sync(o);assert.equal(o.pity.skill,0);const x=E.pullSkill(o);assert(x.isNew&&o.gold===0);assert.equal(E.pullSkill(o),null); }  // 예전 저장, 첫 뽑기 해금, 골드 부족
   g.gold=1000;const q=[];for(let i=0;i<10;i++)q.push(E.pullGear(g,lo));assert.equal(q[9].rare,3);
   let n={1:0,2:0,3:0};g.gold=1e9;for(let i=0;i<40000;i++){g.pity.gear=0;n[E.pullGear(g).rare]++}for(const k in n)assert(Math.abs(n[k]/400-E.GACHA.gear.rate[k])<1.5);
   const old=E.newGame();delete old.own;delete old.pity;delete old.heroes.ber;old.heroes.arc.sk.A=1;E.sync(old);assert(old.own.arc&&!old.own.ber&&old.heroes.ber);
@@ -62,7 +65,7 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
 function fight(g,n){E.startBattle(g,n);let c=0;while(!g.battle.over&&c++<1000){const u=E.next(g);E.act(g,u.side==='hero'?E.auto(g):null)}assert(g.battle.over);return g.battle}
 function gear(g){const G=E.GACHA;let k=0;
  for(;;){const need=g.party.filter(h=>!g.heroes[h].sk.A||!g.heroes[h].sk.B),m=k++%3;
-  if(m===0&&need.length){if(!E.pullSkill(g,need[Math.floor(Math.random()*need.length)]))break}else if(m===1&&g.cleared>1){if(!E.pullHero(g))break}else if(!E.pullGear(g))break}
+  if(m===0&&need.length){if(!E.pullSkill(g))break}else if(m===1&&g.cleared>1){if(!E.pullHero(g))break}else if(!E.pullGear(g))break}
  const pow=h=>E.HEROES[h].rare+g.own[h]*.3,front=['ber','lan','war'].filter(h=>g.own[h]).sort((a,b)=>pow(b)-pow(a)).slice(0,1);
  g.party=[front[0],['ber','lan','war','rog'].find(h=>g.own[h]&&h!==front[0]&&h!=='war')||'rog',g.own.hex?'hex':'mag','cle'];
  const ids=g.party;for(const h in g.heroes)g.heroes[h].eq={};
