@@ -71,10 +71,10 @@ const STAGES = [
   { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.22 },
 ];
 const MAXLV = 5, SHIELD_TURNS = 10;
-// 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%)
+// 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%), party는 출전 중인 용병의 스킬일 확률(%)
 const GACHA = {
   hero: { cost: 200, rate: { 1: 60, 2: 30, 3: 10 }, pity: 10, refund: 80 },
-  skill: { cost: 150, rate: 60, pity: 3 },
+  skill: { cost: 150, rate: 60, pity: 3, party: 70 },
   gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
 };
 
@@ -169,7 +169,9 @@ function pullSkill(g, rnd = Math.random) {
   if (g.gold < G.cost || !pool.length) return null;
   g.gold -= G.cost; g.pity.skill++;
   const sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]), open = pool.filter(([h, s]) => g.heroes[h].sk[s]);
-  const [h, s] = any(sealed.length && (!open.length || g.pity.skill >= G.pity || rnd() * 100 < G.rate) ? sealed : open, rnd), lv = ++g.heroes[h].sk[s];
+  const L = sealed.length && (!open.length || g.pity.skill >= G.pity || rnd() * 100 < G.rate) ? sealed : open;
+  const mine = L.filter(([h]) => g.party.includes(h)), rest = L.filter(([h]) => !g.party.includes(h));   // 출전 중인 용병 위주로. 한쪽이 비면 다른 쪽에서
+  const [h, s] = any(mine.length && (!rest.length || rnd() * 100 < G.party) ? mine : rest, rnd), lv = ++g.heroes[h].sk[s];
   if (lv === 1) g.pity.skill = 0;
   return { type: 'skill', hero: h, job: g.heroes[h].job, who: g.heroes[h].name, slot: s, name: skillOf(g.heroes[h].job, s).name, rare: lv === 1 ? 3 : 2, isNew: lv === 1, lv };
 }
