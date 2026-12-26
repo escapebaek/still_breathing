@@ -136,7 +136,8 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .gtabs{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:699px),(max-width:899px) and (min-height:521px){.cdesc{display:none}}
 @media(max-width:640px){.line4 img{height:52px}.line4 .st{display:none}body:not(.home) h1{display:none}#gold{margin-left:auto}.home h1{font-size:20px}header{gap:8px}header button{padding:8px 10px}#who{max-width:92px}#acct{margin-left:auto}#gold{white-space:nowrap}}
-.unit.hid>img{opacity:.35}/* 전투 모션. 시트는 가로 8칸, 세로 5줄. --n은 칸 수, --d는 길이 */
+.unit.hid>img{opacity:.35}.gifts{margin-bottom:12px}.gifts p{overflow-wrap:anywhere;white-space:normal}.gifts .pair{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0}.gifts .pair label{flex:1 1 180px;margin:0}.gifts .pair input{width:100%}
+/* 전투 모션. 시트는 가로 8칸, 세로 5줄. --n은 칸 수, --d는 길이 */
 .ani{display:block;width:91.4%;aspect-ratio:1;margin:-14% 0 -7.6% 2.4%;background-size:800% 500%;background-position:0 0;image-rendering:pixelated;filter:drop-shadow(0 4px 0 #1708106b);--n:4;--d:.8s;--e:42.857%;animation:fr calc(var(--d)*var(--t,1)) steps(var(--n),jump-none) both}
 @keyframes fr{from{background-position-x:0}to{background-position-x:var(--e)}}
 .a-idle{animation-iteration-count:infinite;animation-duration:.8s}.a-attack{--n:6;--d:.6s;--e:71.428%;background-position-y:25%}.a-skill{--n:8;--d:.9s;--e:100%;background-position-y:50%}.a-hurt{--n:2;--d:.3s;--e:14.286%;background-position-y:75%}.a-down{--d:.6s;background-position-y:100%}.a-down.still{animation:none;background-position-x:42.857%}.ani.fall{animation:none;transform:rotate(90deg)}
@@ -162,7 +163,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid
 .ev-face{background:#0a0d1a99;animation:fadein calc(.25s*var(--t))}.ev-face i{width:3px;height:70px;background:linear-gradient(#8fa3d000,#9fb0d8);transform:rotate(18deg);animation:rain calc(.42s*var(--t)) linear 5 both}@keyframes rain{to{translate:-60px 700px}}.ev-face u{inset:0;background:#e6ecff;opacity:0;animation:bolt calc(1.7s*var(--t)) steps(1) both}@keyframes bolt{0%{opacity:0}26%{opacity:.34}33%{opacity:0}72%{opacity:.24}78%{opacity:0}}
 .strike.good{color:#a6f08a}.strike.bad{color:#ff8f7a}.strike small{display:block;font-size:16px;color:var(--ink);padding:0 8px}
 </style></head><body>
-<header><button id="back" data-go="home" hidden>주점으로</button><h1>Still Breathing</h1><span class="gold" id="gold"></span><button data-go="admin" id="adm" hidden>운영</button><span id="acct" hidden><small id="who"></small><button id="lg" data-cloud="in">로그인</button><button id="out" data-cloud="out" hidden>로그아웃</button></span></header>
+<header><button id="back" data-go="home" hidden>주점으로</button><h1>Still Breathing</h1><span class="gold" id="gold"></span><button data-go="admin" id="adm" hidden>운영</button><span id="acct" hidden><small id="sv" class="err" title="서버에 저장하지 못했습니다. 이 브라우저에는 저장되어 있고, 자동으로 다시 시도합니다." hidden>저장 안 됨</small><small id="who"></small><button id="lg" data-cloud="in">로그인</button><button id="out" data-cloud="out" hidden>로그아웃</button></span></header>
 <main id="app"></main><div class="toast" id="toast" role="status" hidden></div>
 <script src="engine.js"></script><script src="art.js"></script><script src="cloud.js"></script><script src="admin.js"></script><script src="ui.js"></script>
 </body></html>

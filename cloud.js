@@ -10,12 +10,12 @@ const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const slot = id => id ? `${GUEST}:${id}` : GUEST, metaKey = id => `merc-meta:${id}`;
 const me = Math.random().toString(36).slice(2, 12);                 // 이 탭의 이름표
 let mail = '', sb = null, uid = on ? ls.get(UID) : null, text = null, rev = 0, dirty = !!(uid && parse(ls.get(metaKey(uid)))?.dirty), live = false, google = false, status = 'wait', timer = 0, chain = Promise.resolve();
-let hook = { load() {}, note() {}, draw() {}, auth() {} };
+let hook = { load() {}, note() {}, draw() {}, auth() {}, gift() {} };
 
 const remember = () => ls.set(metaKey(uid), JSON.stringify({ rev, dirty, w: me }));
 const say = s => { if (status !== s) { status = s; hook.draw(); } };
 const later = ms => { if (!timer) timer = setTimeout(() => { timer = 0; run(live ? push : enter); }, ms); };
-const run = f => chain = chain.then(f).catch(() => { say('wait'); later(RETRY_MS); });   // 서버 작업은 한 번에 하나씩
+const run = f => chain = chain.then(f).catch(() => { say('fail'); later(RETRY_MS); });   // 서버 작업은 한 번에 하나씩
 
 function read() { text = ls.get(slot(uid)); return parse(text); }
 function write(g) {
@@ -28,11 +28,11 @@ function write(g) {
 async function push() {
   if (!live || !dirty || !uid) return;
   const id = uid, s = text;
-  const { data, error } = await sb.from('saves').update({ data: parse(s), writer: me }).eq('user_id', id).eq('rev', rev).select('rev').maybeSingle();
+  const { data, error } = await sb.rpc('put_save', { d: parse(s), r: rev, w: me });   // PATCH를 막는 네트워크가 있어 POST로 저장한다
   if (error) throw error;
   if (uid !== id) return;
   if (!data) { live = false; return enter(); }        // 다른 기기가 먼저 저장했거나, 저장됐는데 응답을 못 받은 경우
-  rev = data.rev; dirty = text !== s; remember(); say('ok');
+  rev = data; dirty = text !== s; remember(); say('ok');
   if (dirty) later(EVERY_MS);
 }
 // 서버 기록과 이 브라우저 기록 중 어느 쪽을 쓸지 정한다
@@ -61,7 +61,14 @@ async function enter() {
     rev = row.rev; dirty = false; live = true; remember();
     ls.set(slot(id), JSON.stringify(row.data)); hook.load(read()); hook.note('계정에 저장된 진행을 불러왔습니다.');
   }
-  status = dirty ? 'wait' : 'ok'; hook.auth(); hook.draw();
+  status = dirty ? 'wait' : 'ok'; hook.auth(); hook.draw(); run(gifts);
+}
+// 운영자가 보낸 골드. 마지막으로 받은 번호(gift)가 저장에 함께 들어가므로 저장이 실패해도 잃거나 두 번 받지 않는다
+async function gifts() {
+  if (!live || !uid) return;
+  const id = uid, { data, error } = await sb.from('gifts').select('id,gold').eq('user_id', id).gt('id', parse(text)?.gift || 0).order('id');
+  if (error) throw error;
+  if (live && uid === id && data.length) hook.gift(data);
 }
 function leave() {
   const id = uid; if (!id) return;
@@ -104,7 +111,8 @@ function boot(h) {
   }
   run(start);
   addEventListener('online', () => run(live ? push : enter));
-  document.addEventListener('visibilitychange', () => run(document.hidden ? push : check));
+  document.addEventListener('visibilitychange', () => { run(document.hidden ? push : check); if (!document.hidden) run(gifts); });
+  setInterval(() => { if (live && !document.hidden) run(gifts); }, 60000);
 }
 const back = () => location.origin + location.pathname;
 async function signIn() {
@@ -151,9 +159,8 @@ async function submit(e) {
   go.disabled = false;
 }
 const signOut = () => run(async () => { try { await push(); } catch {} await sb?.auth.signOut({ scope: 'local' }); leave(); });
-const LINE = { ok: '계정에 저장됩니다. 다른 기기에서도 이어서 할 수 있어요.', wait: '서버에 저장을 기다리는 중입니다. 이 브라우저에는 저장되어 있고, 연결되면 자동으로 올립니다.' };
 const html = () => !on ? '<p style="margin-top:16px"><small>진행 상황은 이 브라우저에만 저장됩니다.</small></p>'
-  : uid ? `<div class="acct"><span><b>로그인됨</b><br><small>${LINE[status]}</small></span><button data-cloud="out">로그아웃</button></div>`
+  : uid ? ''
   : `<div class="acct"><span><b>진행 상황을 계정에 저장하세요</b><br><small>지금은 이 브라우저에만 저장됩니다. 처음 로그인하면 지금 진행이 그대로 계정에 저장됩니다.</small></span><button class="go" data-cloud="in">로그인</button></div>`;
 document.addEventListener('click', e => { const t = e.target.closest('[data-cloud]'); if (!t) return; const a = t.dataset.cloud; if (a === 'google') signIn(); else if (a === 'close') box.close(); else if (a === 'out') { t.disabled = true; signOut(); } else ask(a); });
 
@@ -161,8 +168,10 @@ document.addEventListener('click', e => { const t = e.target.closest('[data-clou
 const chars = {
   async list() { await client(); const { data, error } = await sb.from('chars').select('id,data').order('updated_at'); if (error) throw error; return data.map(r => ({ ...r.data, id: r.id })); },
   async set(id, h) { const { error } = await sb.from('chars').upsert({ id, data: h, updated_at: new Date().toISOString() }); if (error) throw error; },
-  async del(id) { const { data, error } = await sb.from('chars').delete().eq('id', id).select('id'); if (error || !data.length) throw error || new Error('denied'); },
+  async del(id) { const { data, error } = await sb.rpc('del_char', { c: id }); if (error || !data) throw error || new Error('denied'); },
 };
+// who가 없으면 자기 계정에 넣는다. key가 같으면 다시 보내도 한 번만 들어간다
+async function send(gold, key, who) { const { data, error } = await sb.rpc('send_gift', { amount: gold, k: key, ...(who ? { who } : {}) }); if (error) throw error; run(gifts); return data; }
 const isAdmin = async () => { if (!uid || !sb) return false; const { data } = await sb.from('admins').select('user_id').maybeSingle(); return !!data; };
-return { on, boot, read, write, html, ask, chars, isAdmin, get user() { return uid; }, get email() { return mail; } };
+return { on, boot, read, write, html, ask, chars, send, isAdmin, get failing() { return !!uid && status === 'fail'; }, get user() { return uid; }, get email() { return mail; } };
 })();
