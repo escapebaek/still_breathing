@@ -52,12 +52,30 @@ const calmDay=g=>{g.battle.event.at=1e9;return g.battle}; // 이벤트가 끼어
   const mk=(st=0)=>{const g=E.newGame();E.startBattle(g,st);const b=calmDay(g);return{g,b,u:id=>E.byId(b,id)}};
   let {g,b,u}=mk();const w=u('war');assert.equal(w.mp,w.maxmp);
   for(const [r,s,v] of [[1,'calm',60],[.5,'pant',69],[.2,'panic',78],[0,'choke',60]]){w.mp=w.maxmp*r;assert.equal(E.breathOf(w),s);assert.equal(Math.round(E.spd(w)),v)}
-  b.event.at=99;b.cur='war';E.act(g,{k:'atk',target:'e0'});assert.equal(w.mp,16);assert.equal(u('e0').hp,u('e0').max);          // 질식: 행동 못 하고 회복
+  // 질식: 효과가 나오고, 고른 행동은 못 하고, 숨 40% 회복
+  const choke=(id,prep,rnd=()=>.5)=>{const x=mk();prep?.(x);x.u(id).mp=0;x.b.cur=id;x.r=E.act(x.g,{k:'atk',target:'e0'},rnd);assert.equal(x.u(id).mp,Math.round(x.u(id).maxmp*.4));assert.equal(x.r.choke,E.HEROES[id].choke);return x};
+  const hurtBy=x=>x.b.units.filter(v=>v.hp<v.max).map(v=>v.id).join();
+  assert.equal(hurtBy(choke('war',null,()=>0)),'rog');assert.equal(hurtBy(choke('war',null,()=>.99)),'e2');assert.equal(choke('war',null,()=>0).g.heroes.war.cnt.dmg,0); // 격분: 아군도 적도 맞고, 아군 피해는 해금에 안 쌓인다
+  { const x=choke('rog',({b})=>b.units.filter(v=>v.side==='foe').forEach(f=>f.intent={k:'hit',mult:1,target:'rog'}));assert(x.u('rog').hidden);                               // 숨기: 예고가 동료에게 옮겨 간다
+    assert(x.b.units.every(v=>v.side==='hero'||v.intent.target==='war'));x.b.units.forEach(v=>v.wait=v.id==='rog'?0:9);E.next(x.g);assert(!x.u('rog').hidden);
+    const y=choke('rog',({u})=>['war','mag','cle'].forEach(i=>u(i).hp=0));y.b.cur='e0';E.act(y.g,null);assert(y.u('rog').hp<y.u('rog').max); }                                   // 혼자 남으면 숨어도 맞는다
+  assert.equal(hurtBy(choke('mag')),'war,rog,cle,e0,e1,e2');                                                                                                                  // 폭주
+  { const x=choke('cle',({u})=>u('mag').mp=0);assert.equal(x.u('mag').mp,18);assert.equal(x.u('cle').hp,x.u('cle').max-Math.round(x.u('cle').max*.15));                      // 기도
+    assert.equal(choke('cle',({u})=>u('cle').hp=1).u('cle').hp,1); }
+  for(const h in E.HEROES)assert(E.CHOKE[E.HEROES[h].choke]);
+  { const r={id:'cabc123',name:'시험',img:'sprite:war',w:'mag',A:'stab',B:'heal'};for(const [c,v] of [[undefined,'burst'],['constructor','burst'],['pray','pray']])assert.equal(E.cleanHero({...r,choke:c}).choke,v); }                    // 운영자 캐릭터
+  b.event.at=99;
   w.mp=8;b.cur='war';E.act(g,{k:'atk',target:'e0'},()=>.99);assert(u('e1').hp<u('e1').max);                                    // 공황: 무작위 대상
-  const fire=(k,prep,st)=>{const x=mk(st);prep?.(x.u);x.b.event={k,at:1};x.b.cur='rog';const r=E.act(x.g,{k:'def',target:'rog'});assert.equal(r.event,k);assert.equal(x.b.event.at,11);return x};
+  const fire=(k,prep,st)=>{const x=mk(st);prep?.(x.u);x.b.event={k,at:1};x.b.cur='rog';const r=E.act(x.g,{k:'def',target:'rog'});assert.equal(r.event,k);assert.equal(x.b.event.at,11);x.r=r;return x};
   let x=fire('whisper');assert.equal(x.u('rog').mp,40);assert.equal(x.u('war').mp,28);
-  x=fire('face',u=>u('war').mp=20);assert.equal(x.u('war').mp,26);x=fire('face',u=>u('war').hp=0);assert.equal(x.u('mag').mp,45);
-  x=fire('rock',u=>u('e2').hp=5);assert.equal(x.u('e2').hp,0);x=fire('rock',u=>{for(const i of ['e0','e1','e2'])u(i).hp=1;u('e0').hp=u('e1').hp=0});assert(x.b.over.win);
+  x=fire('face');assert.equal(x.u('mag').mp,51);x=fire('face',u=>u('war').hp=0);assert.equal(x.u('mag').mp,45);
+  x=fire('air',u=>u('war').mp=20);assert.equal(x.u('war').mp,30);assert.equal(x.u('mag').mp,60);x=fire('warm',u=>{u('mag').hp=10;u('war').hp=100});assert.equal(x.u('mag').hp,32);assert.equal(x.u('war').hp,100);
+  x=fire('rock');{const d=x.r.ev.filter(e=>e.t==='dmg');assert.equal(d.length,1);assert.equal(x.u(d[0].id).side,'hero')}
+  x=fire('lucky',u=>{u('e0').hp=1;u('e1').hp=u('e2').hp=0});assert(x.b.over.win);
+  { // 이벤트는 그 턴이 되어야 정해지고, 긍정과 부정은 반반. 유닛의 luck이 확률을 바꾼다. 같은 이벤트가 연달아 나오지 않는다
+    const y=mk();assert(!y.b.event.k);assert.equal(E.goodRate(y.b),50);const many=()=>{let n=0,p=null;for(let i=0;i<4000;i++){const k=E.rollEvent(y.b,Math.random);assert(k!==p);p=y.b.lastEv=k;n+=E.EVENTS[k].good?1:0}return n/40};
+    assert(Math.abs(many()-50)<4);E.HEROES.war.luck=15;E.FOES.slime.luck=-10;assert.equal(E.goodRate(y.b),35);assert(Math.abs(many()-35)<4);y.u('war').hp=0;assert.equal(E.goodRate(y.b),20);
+    E.FOES.slime.luck=-60;assert.equal(E.goodRate(y.b),5);delete E.HEROES.war.luck;delete E.FOES.slime.luck; }
   x=fire('candle');assert.equal(x.b.dark,10);for(let i=0;i<10;i++){x.b.event.at=99;x.b.cur='rog';E.act(x.g,{k:'def'})}assert.equal(x.b.dark,0);
   console.log('숨과 이벤트 통과'); }
 { // 방어만 해도 전투는 반드시 끝난다
