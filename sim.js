@@ -152,3 +152,13 @@ tot.sort((a,b)=>a-b);console.log('전체 클리어까지 전투 수: 중앙값',
 
 // 원정 성공률. 기준은 강화하지 않은 1성 4명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%
 for(const [name,sk,gr,n,want] of [['스킬 없음, 1등급 장비',0,1,1500,20],['스킬 있음, 1등급 장비',1,1,1500,33],['스킬 있음, 2등급 장비',1,2,500],['스킬 있음, 장비 없음',1,0,500]]){let w=0;for(let i=0;i<n;i++)w+=trip(squad(sk,gr)).end.how==='won';const p=100*w/n;console.log('원정 성공률',name,p.toFixed(0)+'%');if(want)assert(Math.abs(p-want)<6,'원정 난이도가 목표에서 벗어났다')}
+
+{ // ---- 자동 전투 시험판 ----
+  require('./arena.js');const A=globalThis.Arena,T=[{job:'war',c:3,r:4},{job:'rog',c:5,r:5},{job:'mag',c:2,r:6},{job:'cle',c:4,r:7}];
+  for(let n=0;n<A.ROUNDS.length;n++){const a=A.run(n,T),b=A.run(n,T);assert.deepEqual(a.units,b.units);assert.equal(a.t,b.t);assert(a.t<=60);}                       // 같은 배치는 같은 결과
+  const s=A.start(4,T);while(!s.over){A.tick(s);const L=A.alive(s),at=new Set(L.map(u=>u.c+','+u.r));assert.equal(at.size,L.length);assert(L.every(u=>u.c>=0&&u.c<A.W&&u.r>=0&&u.r<A.H&&(u.side==='foe'||u.br>=0&&u.br<=u.maxbr)))}   // 한 칸에 한 명
+  const k=(kind,near)=>{const s=A.start(0,[{job:kind,c:3,r:7},{job:'lan',c:near?4:0,r:near?7:4}]),u=s.units[0];s.units.filter(x=>x.side==='foe').forEach((x,i)=>{x.c=i;x.r=0;x.rate=.001;x.cd=99;x.step=99});u.br=.01;u.air=0;u.sk=0;const e=s.units.find(x=>x.side==='foe');u.range=9;s.units[1].step=99;A.tick(s);return{s,u,a:s.units[1]}};
+  for(const j of ['mag','rog'])assert.equal(k(j,true).u.chokes,1);                                                                                       // 숨보다 비싼 스킬도 나가고, 대신 질식한다
+  assert(k('mag',true).a.hp<k('mag',false).a.hp);                                                                                                                     // 폭주는 가까운 아군만 다친다
+  const v=k('mag',true);v.s.units[0].stun=0;assert(A.run(1,T.map(m=>({...m,save:true}))).over);
+  console.log('자동 전투 시험판 통과'); }

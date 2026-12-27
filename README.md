@@ -11,6 +11,7 @@
 | `cloud.js` | 저장, 로그인(이메일, 구글), Supabase 연결 |
 | `admin.js` | 운영자용 캐릭터 추가 화면과 도트 그림 처리 |
 | `art.js` | 임시 도트 그림, 배경, 아이콘 |
+| `arena.html`, `arena.js` | 자동 전투 시험판. 본 게임과 연결되어 있지 않고 저장도 따로 한다. 규칙은 `arena.js`, 화면은 `arena.html` |
 | `sim.js` | 규칙 테스트와 자동 전투 밸런스 확인 |
 | `supabase/migrations` | 데이터베이스 테이블과 권한 규칙 |
 

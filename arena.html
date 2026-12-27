@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>Still Breathing 자동 전투 시험판</title>
+<meta name="claude:search" content="A Korean pixel-art auto battler prototype for Still Breathing. The player places four mercenaries on a dark hex board, then watches them fight monsters on their own. Skills spend breath, and a mercenary who runs out of breath chokes and can hurt allies. Similar to auto chess and Teamfight Tactics.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root{color-scheme:dark;--bg:#2a121b;--panel:#3b1b27;--up:#54293a;--ink:#fff0dc;--dim:#d9b3a6;--aqua:#5fe0cf;--gold:#ffd166;--line:#170810;--bad:#ff8f7a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Galmuri11,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;overflow-x:clip;word-break:keep-all}
+main{max-width:1180px;margin:auto;padding:10px 14px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 4px}h3{font-size:15px;margin:10px 0 2px}p{margin:4px 0}small{font-size:13px;color:var(--dim)}
+button{font:inherit;color:var(--ink);background:var(--up);border:0;min-height:44px;padding:6px 14px;cursor:pointer;box-shadow:inset 0 -4px 0 #0005,inset 0 2px 0 #fff2}
+button:hover:not(:disabled){filter:brightness(1.18)}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.go,button[aria-pressed=true]{background:var(--aqua);color:#10231f}
+.bar1{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.bar1 h1{flex:1 1 auto}
+.rounds{display:flex;gap:4px;margin-bottom:8px}.rounds [aria-pressed=true] small{color:inherit}.rounds button{flex:1;padding:2px;font-size:13px;line-height:1.2}
+.wrap{position:relative;width:min(100%,calc((100dvh - 250px)*1.36));min-width:min(100%,320px);margin:auto}
+#board{position:relative;width:100%;aspect-ratio:7.7/5.65;background-size:cover;background-position:bottom;image-rendering:pixelated;border:4px solid var(--line);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#board::before{content:"";position:absolute;inset:0;background:#0b0408a8}
+.cell{position:absolute;width:12.75%;min-height:0;padding:0;box-shadow:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#d8483a26;pointer-events:none}
+.cell.my{background:#5fe0cf2e}.prep .cell.my{pointer-events:auto;cursor:pointer}.cell.my.on,.prep .cell.my:hover{background:#5fe0cf80}.cell.zap{animation:zap .45s}@keyframes zap{0%{background:#ffb347}100%{background:#ffb34700}}.cell.boom{animation:boom .6s}@keyframes boom{0%{background:#ff4a4a}100%{background:#ff4a4a00}}
+.u{position:absolute;width:12.4%;transform:translate(-50%,-86%);transition:left .36s linear,top .36s linear;pointer-events:none;text-align:center;font-size:12px;line-height:1.1}
+.prep .u.hero{pointer-events:auto;cursor:grab}.prep .u.foe{pointer-events:auto;cursor:pointer}.u img{width:82%;margin:auto;display:block;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #0008)}.u.boss{width:24%}.u.flip img{transform:scaleX(-1)}
+.u.sel img{filter:drop-shadow(0 0 0 #000) drop-shadow(0 0 5px var(--gold))}
+.b{display:block;height:6px;background:var(--line);padding:1px;margin-top:1px}.b i{display:block;height:100%;background:#ef5b5b}.foe .b i{background:#f0785a}.b.br i{background:#58b7ff}.b.br.low i{background:#ffb347}.sh{outline:2px solid #cfe6ff}
+.u.mad{z-index:60!important}.u.mad img{animation:sh .16s steps(2) infinite;filter:sepia(1) saturate(6) hue-rotate(-50deg)}.u.mad .b.br i{background:#c22f3a}@keyframes sh{50%{translate:3px 0}}
+.u.hid img{opacity:.35}.u.dead{opacity:0;transition:opacity .5s}.u.hit img{animation:lunge .22s}@keyframes lunge{50%{translate:0 -14%}}.u.foe.hit img{animation-name:lungeF}@keyframes lungeF{50%{translate:0 14%}}.u.ow img{filter:brightness(2.6)}
+.tag{position:absolute;left:50%;top:-16px;transform:translateX(-50%);background:#c22f3a;color:#fff;padding:1px 5px;white-space:nowrap}
+.pop{position:absolute;transform:translate(-50%,-100%);font-size:15px;text-shadow:1px 1px 0 #000,-1px -1px 0 #000;white-space:nowrap;pointer-events:none;z-index:80;animation:up .75s forwards}.pop.own{color:#ff6a5a;font-size:18px}.pop.heal{color:#a6f08a}.pop.cast{color:var(--gold)}@keyframes up{to{margin-top:-30px;opacity:0}}
+.shot{position:absolute;width:8px;height:8px;margin:-4px;background:var(--gold);z-index:70;pointer-events:none;transition:left .18s linear,top .18s linear}
+.ghost{position:fixed;width:56px;z-index:99;pointer-events:none;transform:translate(-50%,-70%);image-rendering:pixelated}
+.bench{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:8px}.bench button{padding:4px 2px;font-size:13px;line-height:1.2;touch-action:none}.bench img{height:38px;margin:0 auto 2px;display:block;image-rendering:pixelated;pointer-events:none}.bench .in{opacity:.5}.bench .sel{outline:3px solid var(--gold);outline-offset:-3px}
+.box{background:var(--panel);padding:12px;margin-bottom:10px}.stat{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}.stat b{color:var(--gold)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.kin{display:block;color:var(--dim);font-size:14px}.kin.on{color:var(--aqua)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:4px;text-align:right;font-weight:400}th{color:var(--dim)}td:first-child,th:first-child{text-align:left}.bad{color:var(--bad)}.gold{color:var(--gold)}
+.big{width:100%;min-height:54px;font-size:18px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:8px}.wrap{width:100%}.bench{grid-template-columns:repeat(4,minmax(0,1fr))}.rounds small{display:none}h1{font-size:17px}.u{font-size:11px}.b{height:5px}}
+@media(prefers-reduced-motion:reduce){.u,.shot{transition:none}.u img,.cell{animation:none!important}}
+</style></head><body>
+<main><section><div class="bar1"><h1>자동 전투 시험판</h1><button id="fast" aria-pressed="false">2배속</button></div><div class="rounds" id="rounds"></div>
+<div class="wrap"><div id="board"></div></div><div class="bench" id="bench"></div></section><aside id="side"></aside></main>
+<script src="engine.js"></script><script src="art.js"></script><script src="arena.js"></script>
+<script>
+{
+const A = Arena, E = Engine, $ = q => document.querySelector(q), board = $('#board'), KEY = 'sb-arena-1';
+const JOBS = Object.keys(A.KIT);
+let n = 0, top = 0, team = [{ job: 'war', c: 3, r: 4 }, { job: 'rog', c: 5, r: 5 }, { job: 'mag', c: 2, r: 6 }, { job: 'cle', c: 4, r: 7 }], sel = 'war', foe = null, s = null, fast = false, raf = 0, els = {};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ n, top, team, fast })); } catch {} };
+const load = x => { if (!x || !Array.isArray(x.team)) return; n = Math.min(4, +x.n || 0); top = Math.min(4, +x.top || 0); fast = !!x.fast; const t = x.team.filter(m => A.KIT[m.job] && m.c >= 0 && m.c < A.W && m.r >= 4 && m.r < A.H).slice(0, A.SLOTS); if (t.length) team = t; };
+const X = (c, r) => (c + .5 + (r & 1 ? .5 : 0) + .1) / 7.7 * 100, Y = r => (r * .66 + .5) / 5.65 * 100, foot = r => Y(r) + 4;
+const mate = j => team.find(m => m.job === j), J = j => E.HEROES[j];
+const img = k => `<img src="${Art.sprite(k)}" alt="" draggable="false">`;
+const cells = () => { let h = ''; for (let r = 0; r < A.H; r++) for (let c = 0; c < A.W; c++) { const my = r > 3, m = team.find(m => m.c === c && m.r === r); h += `<${my ? 'button' : 'i'} class="cell ${my ? 'my' : ''}" data-c="${c}" data-r="${r}" ${my ? `aria-label="${r - 3}번째 줄 ${c + 1}번째 칸${m ? ', ' + J(m.job).name : ''}"` : ''} style="left:${X(c, r)}%;top:${Y(r)}%;height:16.4%;transform:translate(-50%,-50%)"></${my ? 'button' : 'i'}>`; } return h; };
+function draw() {
+  cancelAnimationFrame(raf); const R = A.ROUNDS[n];
+  $('#fast').setAttribute('aria-pressed', fast);
+  $('#rounds').innerHTML = A.ROUNDS.map((x, i) => `<button data-n="${i}" aria-pressed="${i === n}" ${i > top || s && !s.over ? 'disabled' : ''}>${i + 1}<small><br>${x.name}</small></button>`).join('');
+  board.className = s ? '' : 'prep'; board.style.backgroundImage = `url(${Art.scene(R.scene)})`;
+  const v = s || A.start(n, team);
+  board.innerHTML = cells() + v.units.map(u => `<div class="u ${u.side} ${u.boss ? 'boss' : ''} ${!s && (u.side === 'hero' ? !foe && sel === u.kind : foe === u.id) ? 'sel' : ''}" id="${u.id}" ${u.side === 'hero' ? `data-m="${u.kind}"` : `data-f="${u.id}"`} style="left:${X(u.c, u.r)}%;top:${foot(u.r)}%;z-index:${10 + u.r}">${img(u.kind)}<span class="b"><i></i></span>${u.side === 'hero' ? '<span class="b br"><i></i></span>' : ''}</div>`).join('');
+  els = Object.fromEntries(v.units.map(u => [u.id, $('#' + u.id)])); if (s) paint();
+  $('#bench').innerHTML = JOBS.map(j => `<button data-m="${j}" class="${mate(j) ? 'in' : ''} ${sel === j && !foe ? 'sel' : ''}" ${s ? 'disabled' : ''}>${img(j)}${J(j).name}<br><small>${mate(j) ? '출전' : '★'.repeat(J(j).rare)}</small></button>`).join('');
+  side(v);
+}
+function side(v) {
+  if (s) { $('#side').innerHTML = s.over ? result() : `<div class="box"><h2>${n + 1}. ${A.ROUNDS[n].name}</h2><p>스스로 싸우는 중입니다. 붉게 떨리는 용병은 숨이 막힌 상태입니다.</p><button data-stop>멈추고 다시 배치</button></div>` + live(); return; }
+  const on = A.kins(team.map(m => m.job)), m = mate(sel), h = J(sel), K = A.KIT[sel], C = A.CHOKE[h.choke], f = foe && v.units.find(u => u.id === foe);
+  $('#side').innerHTML = `<div class="box"><h2>${n + 1}. ${A.ROUNDS[n].name}</h2><p>${A.ROUNDS[n].tip}</p><button class="go big" data-start ${team.length ? '' : 'disabled'}>전투 시작 (${team.length}/${A.SLOTS}명)</button></div>
+  ${f ? `<div class="box"><h2>${f.name}</h2><p class="stat"><span>체력 <b>${f.max}</b></span><span>공격 <b>${Math.round(f.atk)}</b></span><span>방어 <b>${f.def}</b></span><span>사거리 <b>${f.range}</b></span></p><p>${{ wild: '가장 가까운 용병을 공격합니다.', fly: '유닛을 넘어 날아가 가장 뒤의 용병을 공격합니다.', hunt: '체력이 가장 적은 용병을 쫓습니다.', guard: '가장 가까운 용병을 공격합니다. 방어가 높습니다.', boss: '6초마다 대상과 그 옆 칸을 함께 공격합니다.' }[E.FOES[f.kind].trait]}</p></div>`
+  : `<div class="box"><h2>${h.name}</h2><p class="stat"><span>체력 <b>${h.hp * 4}</b></span><span>공격 <b>${h.atk}</b></span><span>방어 <b>${h.def}</b></span><span>속도 <b>${h.spd}</b></span><span>사거리 <b>${K.range}</b></span><span>숨 <b>${h.mp}</b></span></p>
+  <h3>${K.name} <small>숨 ${K.cost}</small></h3><p>${K.desc}</p><h3 class="bad">숨이 다하면: ${C.name}</h3><p>${C.desc}</p>
+  ${m ? `<h3>숨 쓰는 법</h3><div class="seg"><button data-save="" aria-pressed="${!m.save}">끝까지 쓰기</button><button data-save="1" aria-pressed="${!!m.save}">아껴 쓰기</button></div><p><small>${m.save ? '스킬로는 숨이 바닥나지 않습니다. 대신 스킬을 덜 씁니다.' : '숨이 조금이라도 있으면 스킬을 씁니다. 바닥나면 질식하고, 그동안 받는 피해가 50% 늘어납니다.'}</small></p><button data-out>대기석으로</button>` : `<p><small>${team.length >= A.SLOTS ? '네 명이 모두 섰습니다. 판 위의 용병을 누르면 교체됩니다.' : '아래쪽 푸른 칸에 놓으세요.'}</small></p>`}</div>`}
+  <div class="box"><h2>동료 효과</h2>${Object.entries(A.KIN).map(([k, v]) => `<span class="kin ${on.includes(k) ? 'on' : ''}"><b>${v.name}</b> ${v.desc}<br><small>${v.who}</small></span>`).join('')}</div>`;
+}
+const live = () => `<div class="box" id="live"></div>`;
+const table = () => `<table><tr><th>용병</th><th>준 피해</th><th>질식</th><th>아군 피해</th></tr>${s.units.filter(u => u.side === 'hero').map(u => `<tr><td>${u.name}${u.hp <= 0 ? ' <small>쓰러짐</small>' : ''}</td><td>${u.dealt}${u.healed ? `<br><small>치유 ${u.healed}</small>` : ''}</td><td class="${u.chokes ? 'bad' : ''}">${u.chokes}</td><td class="${u.oops ? 'bad' : ''}">${u.oops}</td></tr>`).join('')}</table>`;
+function result() {
+  const w = s.over.win, last = n === A.ROUNDS.length - 1;
+  return `<div class="box" role="status"><h2 class="${w ? 'gold' : 'bad'}">${w ? last ? '모두 이겼습니다!' : '승리!' : '전멸했습니다'}</h2><p><small>${Math.round(s.t)}초. 같은 배치는 늘 같은 결과가 나옵니다. ${w ? '' : '자리나 숨 쓰는 법을 바꿔 보세요.'}</small></p>${table()}<div class="seg" style="margin-top:10px">${w && !last ? '<button class="go" data-next>다음 전투</button>' : ''}<button class="${w && !last ? '' : 'go'}" data-stop>다시 배치</button></div></div>`;
+}
+// ---- 전투 화면 ----
+function paint() {
+  for (const u of s.units) { const e = els[u.id], mad = u.stun > s.t; e.style.left = X(u.c, u.r) + '%'; e.style.top = foot(u.r) + '%'; e.style.zIndex = 10 + u.r;
+    e.classList.toggle('dead', u.hp <= 0); e.classList.toggle('mad', mad && u.hp > 0); e.classList.toggle('hid', !!u.hidden);
+    const b = e.querySelectorAll('.b'); b[0].firstChild.style.width = 100 * u.hp / u.max + '%'; b[0].classList.toggle('sh', u.sh > 0);
+    if (b[1]) { b[1].firstChild.style.width = (mad ? 100 : 100 * u.br / u.maxbr) + '%'; b[1].classList.toggle('low', u.br < u.maxbr * .3); }
+    const g = s.units.find(x => x.id === u.goal); if (g) e.classList.toggle('flip', X(g.c, g.r) < X(u.c, u.r)); 
+    const t = e.querySelector('.tag'); if (mad && !t) e.insertAdjacentHTML('beforeend', `<span class="tag">${A.CHOKE[u.choke].name}</span>`); else if (!mad && t) t.remove(); }
+}
+const put = (cls, u, txt, dx = 0) => { const p = document.createElement('span'); p.className = 'pop ' + cls; p.textContent = txt; p.style.left = `calc(${X(u.c, u.r)}% + ${dx}px)`; p.style.top = foot(u.r) - 11 + '%'; board.append(p); setTimeout(() => p.remove(), 760); };
+const flash = (e, c, ms) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); setTimeout(() => e.classList.remove(c), ms); };
+const ring = (u, d, c) => board.querySelectorAll('.cell').forEach(e => { if (A.dist(u, { c: +e.dataset.c, r: +e.dataset.r }) <= d) flash(e, c, 600); });
+function show(e) {
+  const u = s.units.find(x => x.id === e.id), t = s.units.find(x => x.id === e.to);
+  if (e.k === 'dmg') { put(e.own ? 'own' : '', u, e.n ? `${e.own ? '아군 ' : ''}-${e.n}` : '막음', Math.random() * 24 - 12); flash(els[u.id], 'ow', 90); }
+  if (e.k === 'heal' && e.n) put('heal', u, `+${e.n}`);
+  if (e.k === 'cast') { put('cast', u, e.s); if (e.fx === 'fire' || e.fx === 'plague') ring(t, 1, 'zap'); if (e.fx === 'spin' || e.fx === 'taunt') ring(u, 2, 'zap'); }
+  if (e.k === 'choke' && u.choke === 'burst') ring(u, 2, 'boom');
+  if (e.k === 'hit') { flash(els[u.id], 'hit', 230); if (u.range > 1) { const p = document.createElement('i'); p.className = 'shot'; p.style.cssText = `left:${X(u.c, u.r)}%;top:${Y(u.r) - 5}%`; board.append(p); requestAnimationFrame(() => { p.style.left = X(t.c, t.r) + '%'; p.style.top = Y(t.r) - 5 + '%'; }); setTimeout(() => p.remove(), 190); } }
+}
+function fight() {
+  s = A.start(n, team); draw(); let at = performance.now(), acc = 0, k = 0;
+  const loop = now => {
+    acc += Math.min(.25, (now - at) / 1000) * (fast ? 2 : 1); at = now; let moved = false;
+    while (acc >= A.DT && !s.over) { acc -= A.DT; A.tick(s); s.ev.forEach(show); moved = true; }
+    if (moved) { paint(); if (k++ % 5 === 0) $('#live').innerHTML = table(); }
+    if (s.over) { if (s.over.win) top = Math.max(top, Math.min(A.ROUNDS.length - 1, n + 1)); save(); raf = setTimeout(() => { const y = s; if (y) { side(y); $('#rounds').querySelectorAll('button').forEach((b, i) => b.disabled = i > top); if (innerWidth < 861) $('#side').scrollIntoView({ block: 'nearest' }); } }, 700); return; }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+}
+const stop = () => { cancelAnimationFrame(raf); clearTimeout(raf); s = null; };
+// ---- 배치 ---- 끌어다 놓거나, 용병을 누르고 칸을 누른다
+function place(j, c, r) {
+  const m = mate(j), o = team.find(x => x.c === c && x.r === r); if (o && o.job === j) return;
+  if (m) { if (o) [o.c, o.r] = [m.c, m.r]; [m.c, m.r] = [c, r]; }
+  else if (o) team[team.indexOf(o)] = { job: j, c, r };
+  else if (team.length < A.SLOTS) team.push({ job: j, c, r });
+  sel = j; foe = null;
+}
+let drag = null, skip = false;
+document.addEventListener('pointerdown', e => { const t = e.target.closest('[data-m]'); if (!t || s) return; drag = { j: t.dataset.m, x: e.clientX, y: e.clientY, g: null }; });
+document.addEventListener('pointermove', e => { if (!drag) return; if (!drag.g) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.g = Object.assign(new Image(), { className: 'ghost', src: Art.sprite(drag.j) }); document.body.append(drag.g); }
+  drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px'; const c = spot(e); board.querySelectorAll('.on').forEach(x => x !== c && x.classList.remove('on')); c?.classList.add('on'); });
+const spot = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches('.cell.my'));
+document.addEventListener('pointerup', e => { const d = drag; drag = null; if (!d?.g) return; d.g.remove(); skip = true; setTimeout(() => skip = false, 50); const c = spot(e); if (c) place(d.j, +c.dataset.c, +c.dataset.r); else if (e.target.closest?.('#bench') || document.elementFromPoint(e.clientX, e.clientY)?.closest('#bench')) team = team.filter(m => m.job !== d.j); sel = d.j; foe = null; save(); draw(); });
+document.addEventListener('pointercancel', () => { drag?.g?.remove(); drag = null; });
+document.addEventListener('click', e => {
+  if (skip) { skip = false; return; } const t = e.target.closest('button,[data-m],[data-f]'); if (!t) return; const d = t.dataset;
+  if (t.id === 'fast') { fast = !fast; t.setAttribute('aria-pressed', fast); save(); return; }
+  if ('start' in d) { save(); if (innerWidth < 861) scrollTo(0, 0); return fight(); }
+  if ('stop' in d) stop(); else if ('next' in d) { stop(); n++; } else if (d.n) { stop(); n = +d.n; foe = null; }
+  else if (s) return;
+  else if (d.m) { const m = mate(d.m); if (m && !mate(sel) && !foe && team.length >= A.SLOTS && t.closest('#board')) place(sel, m.c, m.r); else { sel = d.m; foe = null; } }
+  else if (d.f) foe = foe === d.f ? null : d.f;
+  else if (d.c) { const o = team.find(m => m.c === +d.c && m.r === +d.r); if (o && mate(sel)) sel = o.job; else place(sel, +d.c, +d.r); }
+  else if ('save' in d) mate(sel).save = !!d.save;
+  else if ('out' in d) team = team.filter(m => m.job !== sel);
+  save(); draw();
+});
+let old; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
+const boot = x => { load(x?.team ? x : old); draw(); };
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ n, top, team, fast })); hot?.ready ? hot.ready(boot) : boot(hot?.data);
+}
+</script></body></html>
