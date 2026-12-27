@@ -1,7 +1,7 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' }, HN = { 1: '1성', 2: '2성', 3: '3성' };   // 장비 등급, 용병 등급
-let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, pos = null, put = null, bare = false, sim = null;   // look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
+let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null;   // adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const gear = i => `<img class="gi" src="${Art.item(i)}" alt="">`;
@@ -49,12 +49,12 @@ function home() {
 // ---- 원정 ---- 길, 전리품, 야영지, 사건, 결과 화면
 const KIND = { fight: ['싸운다', '이기면 전리품 1개'], elite: ['강적과 싸운다', '이기면 전리품 2개'], boss: ['보스와 싸운다', '이기면 전리품 2개'], event: ['샛길로 들어간다', '무슨 일이 있을지 모른다'], camp: ['불을 피운다', '쉬거나 짐을 뒤진다'] };
 const track = r => `<ol class="track">${E.ROAD.map((c, i) => { const n = i + 1, on = n === r.n, k = c.kinds.length > 1 ? '갈림길' : { fight: '전투', boss: '보스', camp: '야영' }[c.kinds[0]]; return `<li class="${n < r.n || r.end?.how === 'won' ? 'past' : on ? 'on' : ''} k-${c.kinds[0]}" ${on ? 'aria-current="step"' : ''}><b>${n}</b><small>${k}</small></li>`; }).join('')}</ol>`;
-const mates4 = (r, L, tap) => `<div class="squad">${L.map(h => { const s = r.st[h], S = E.runStats(g, h), hp = Math.max(1, Math.round(S.hp * s.hp)), mp = Math.round(S.mp * s.mp), k = s.mp < .3 ? 'panic' : s.mp < .6 ? 'pant' : ''; return `<${tap ? `button data-relay="${h}" aria-pressed="${look === h}"` : 'div'}>${face(h)}<span><b>${M(h).name} <small class="jb">${J(h).name}</small></b>${xpBar(h)}<span class="mini"><i style="width:${100 * s.hp}%"></i><b>${hp}/${S.hp}</b></span><span class="mini mp ${k}"><i style="width:${100 * s.mp}%"></i><b>${mp}/${S.mp}</b></span><span class="sks">${['A'].map(x => `<i class="${r.sk[h][x] ? 'on' : ''}">${E.skillOf(M(h).job, x).name}${r.sk[h][x] > 1 ? ` ${r.sk[h][x]}` : r.sk[h][x] ? '' : ' 없음'}</i>`).join('')}</span></span></${tap ? 'button' : 'div'}>`; }).join('')}</div>`;
-// 전투와 전투 사이에 다음에 나갈 네 명을 고른다. 위아래에서 한 명씩 누르면 바뀐다
+const mates4 = (r, L, tap) => `<div class="squad">${L.map(h => { const s = r.st[h], S = E.runStats(g, h), hp = Math.max(1, Math.round(S.hp * s.hp)), mp = Math.round(S.mp * s.mp), k = s.mp < .3 ? 'panic' : s.mp < .6 ? 'pant' : ''; return `<${tap ? `button data-relay="${h}" aria-pressed="${look === h}"` : 'div'}>${face(h)}<span><b>${M(h).name} <small class="jb">${J(h).name}</small></b>${xpBar(h)}<span class="mini"><i style="width:${100 * s.hp}%"></i><b>${hp}/${S.hp}</b></span><span class="mini mp ${k}"><i style="width:${100 * s.mp}%"></i><b>${mp}/${S.mp}</b></span><span class="sks">${['A'].map(x => `<i class="${r.sk[h][x] ? 'on' : ''}">${E.skillOf(M(h).job, x).name}${r.sk[h][x] ? '' : ' 봉인'}</i>`).join('')}</span></span></${tap ? 'button' : 'div'}>`; }).join('')}</div>`;
+// 전투와 전투 사이에 다음에 나갈 용병을 고른다. 위아래에서 한 명씩 누르면 바뀐다
 function squad(r) {
-  if (r.party.length <= E.FIELD || r.phase === 'end') return mates4(r, r.party, false);
+  if (r.party.length <= E.slots(g) || r.phase === 'end') return mates4(r, r.party, false);
   const L = E.lineup(g, r.party), rest = r.party.filter(h => !L.includes(h)), on = look && r.party.includes(look);
-  return `<section class="relay"><h3>다음 전투에 나갈 ${E.FIELD}명 <small>${on ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 ${L.includes(look) ? '대기석' : '위'}에서 누르세요` : '바꿀 용병을 누르세요'}</small></h3>${mates4(r, r.party.filter(h => L.includes(h)), true)}<h3>대기석 <small>이길 때마다 체력과 숨을 회복하고 경험치를 절반 얻습니다</small></h3>${mates4(r, rest, true)}</section>`;
+  return `<section class="relay"><h3>다음 전투에 나갈 ${E.slots(g)}명 <small>${on ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 ${L.includes(look) ? '대기석' : '위'}에서 누르세요` : '바꿀 용병을 누르세요'}</small></h3>${mates4(r, r.party.filter(h => L.includes(h)), true)}<h3>대기석 <small>이길 때마다 체력과 숨을 회복하고 경험치를 절반 얻습니다</small></h3>${mates4(r, rest, true)}</section>`;
 }
 const lives = r => `<span class="lives" title="전멸하면 하나를 잃고, 같은 전투에 다시 도전할 수 있습니다">남은 기회 ${Array.from({ length: E.RUN.lives }, (_, i) => `<i class="${i < r.lives ? 'on' : ''}"></i>`).join('')}<b>${r.lives}</b></span>`;
 const bag = r => Object.keys(r.bag).length ? `<div class="bag">${Object.entries(r.bag).map(([k, n]) => `<span title="${E.BOONS[k].desc}">${ico(E.BOONS[k].ic)}${E.BOONS[k].name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '';
@@ -74,7 +74,7 @@ function road() {
 // 파티 고르기. 고른 파티가 원정과 연습 전투에 나간다
 const partyOf = i => i === g.cur ? g.party : g.teams[i];
 const ptabs = () => `<div class="ptabs" role="group" aria-label="파티">${g.teams.map((_, i) => `<button data-team="${i}" aria-pressed="${i === g.cur}">${i + 1}파티 <small>${partyOf(i).length}/${E.SIZE}</small></button>`).join('')}</div>`;
-const map = () => `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고, 전투가 끝날 때마다 다음에 나갈 용병을 바꿀 수 있습니다. 대신 파티가 네 명보다 크면 적도 강해집니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${g.party.length ? `${g.party.map(h => M(h).name).join(', ')}. 파티와 장비는 출발할 때의 것이 끝까지 갑니다.${g.party.length > E.FIELD ? ` <b class="bad">${g.party.length}명이 떠나면 적이 ${Math.round((E.crowd(g.party.length) - 1) * 100)}% 강해집니다.</b>` : ''}` : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}</small></p></div><button class="go" data-run ${g.party.length ? '' : 'disabled'}>원정 떠나기</button></section>
+const map = () => `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고(<b class="gold">${E.WIDE}번째 칸부터는 다섯 명</b>), 전투가 끝날 때마다 다음에 나갈 용병을 바꿀 수 있습니다. 대신 파티가 네 명보다 크면 적도 강해집니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${g.party.length ? `<span class="chips">${g.party.map(h => `<span>${face(h)}<em>Lv.${lvl(h)}</em></span>`).join('')}</span>파티와 장비는 출발할 때의 것이 끝까지 갑니다.${g.party.length > E.FIELD ? ` <b class="bad">${g.party.length}명이 떠나면 적이 ${Math.round((E.crowd(g.party.length) - 1) * 100)}% 강해지고, ${E.WIDE}번째 칸부터는 한 명이 더 서는 만큼 더 강해집니다.</b>` : ''}` : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}</small></p></div><button class="go" data-run ${g.party.length ? '' : 'disabled'}>원정 떠나기</button></section>
 <h2 class="prac">연습 전투</h2><p><small>전투마다 체력은 모두 회복되고, 져도 용병이 죽지 않습니다. 이기면 경험치도 얻습니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
 <div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared || !g.party.length ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드, 경험치 ${E.stageXp(i)}</small></button>`).join('')}</div>
 ${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
@@ -108,7 +108,7 @@ const kinList = jobs => { const on = E.kins(jobs); return `<p class="kins">${Obj
 const calmTxt = `주는 피해 +${100 * E.CALM.hit}%, 받는 피해 -${100 * E.CALM.guard}%`;
 // 스킬이 실제로 내는 값. 계산은 arena.js와 같다
 function power(k, u, lv) {
-  const pw = E.skillPower(lv || 1), x = pw > 1 ? ` × ${r2(pw)}` : '', a = Math.round(u.atk);
+  const pw = E.skillPower(lv || 1), x = pw > 1 ? ` × ${r2(pw)}(레벨 ${lv})` : '', a = Math.round(u.atk);
   return k.shield ? `<br><small class="calc">방어막 = (${k.shield[0]} + 방어 ${u.def} × ${k.shield[1]})${x} = <b>${Math.round((k.shield[0] + u.def * k.shield[1]) * pw)}</b></small>`
     : k.mult ? `<br><small class="calc">${k.id === 'heal' ? '치유' : '피해'} = 공격 ${a} × ${k.mult}${x} = <b>${Math.round(u.atk * k.mult * pw)}</b>${k.id === 'heal' ? '' : k.pierce ? ' (방어 무시)' : ' (상대 방어만큼 감소)'}</small>` : '';
 }
@@ -121,7 +121,7 @@ function about(u) {
   const top = `<div class="top"><h3>${u.name}${u.side === 'hero' ? ` <small class="jb">${E.HEROES[u.kind].name}${rest ? ', 대기석' : ''}</small>` : ''}</h3></div>${u.side === 'hero' ? xpBar(u.id) : ''}<p class="sts">${st('hp', '체력', `${R(u.hp)}/${u.max}`, u.sh ? `방어막 ${R(u.sh)}` : '')}${u.side === 'hero' ? st('mp', '숨', `${R(u.br)}/${u.maxbr}`) : ''}${st('atk', '공격', R(u.atk))}${st('spd', '공격 속도', `1초에 ${r2(u.rate * now)}번`)}${st('def', '방어', R(u.def), `받는 피해 ${R(100 - 100 * Arena.soak(u.def))}% 감소`)}${st('', '사거리', `${u.range}칸`)}</p>`;
   if (u.side === 'foe') { const T = E.TRAITS[E.FOES[u.kind].trait]; return `${top}<p><b class="gold">${T.name}</b> ${T.desc}</p>`; }
   const h = rest ? E.unit(g, u.id, g.battle.run) : g.battle.heroes.find(x => x.id === u.id), C = E.CHOKE[E.HEROES[u.kind].choke];
-  return `${top}${['A'].map(s => { const k = E.skillOf(u.kind, s), lv = h.sk[s]; return `<p class="${lv ? '' : 'no'}"><b>${k.name}</b> <small>${lv ? `숨 ${k.cost}${lv > 1 ? `, 레벨 ${lv}` : ''}` : '봉인됨. 스킬 가챠에서 얻는다'}</small><br>${k.desc}${power(k, u, lv)}</p>`; }).join('')}<p class="${Arena.calm(sim || { t: 0 }, u) ? '' : 'no'}"><b class="good">고른 숨</b> <small>숨 ${100 * E.CALM.at}% 이상일 때</small><br>${calmTxt}</p><p><b class="bad">숨이 다하면 ${C.name}</b><br>${C.desc}</p>
+  return `${top}${['A'].map(s => { const k = E.skillOf(u.kind, s), lv = h.sk[s]; return `<p class="${lv ? '' : 'no'}"><b>${k.name}</b> <small>${lv ? `숨 ${k.cost}` : '봉인됨. 스킬 가챠에서 얻는다'}</small><br>${k.desc}${power(k, u, lvl(u.id))}</p>`; }).join('')}<p class="${Arena.calm(sim || { t: 0 }, u) ? '' : 'no'}"><b class="good">고른 숨</b> <small>숨 ${100 * E.CALM.at}% 이상일 때</small><br>${calmTxt}</p><p><b class="bad">숨이 다하면 ${C.name}</b><br>${C.desc}</p>
   ${g.battle.go || rest ? '' : `<div class="seg"><button data-pace="" aria-pressed="${!h.save}">숨을 끝까지 쓰기</button><button data-pace="1" aria-pressed="${h.save}">아껴 쓰기</button></div><p><small>${h.save ? '스킬로는 숨이 바닥나지 않습니다. 대신 스킬을 덜 씁니다.' : '숨이 조금이라도 있으면 스킬을 씁니다. 바닥나면 질식하고, 그동안 받는 피해가 50% 늘어납니다.'}</small></p>`}`;
 }
 const score = b => `<table class="score"><tr><th>용병</th><th>레벨</th><th>준 피해</th><th>질식</th><th>아군 피해</th></tr>${(sim ? sim.units.filter(u => u.side === 'hero').map(u => ({ ...u, hp: u.hp / u.max })) : b.rep || []).map(u => `<tr><td>${b.heroes.find(h => h.id === u.id).name}${u.hp <= 0 ? ' <small>쓰러짐</small>' : ''}</td><td>${M(u.id) ? lvl(u.id) : ''}</td><td>${u.dealt}${u.healed ? ` <small>치유 ${u.healed}</small>` : ''}</td><td class="${u.chokes ? 'bad' : ''}">${u.chokes}</td><td class="${u.oops ? 'bad' : ''}">${u.oops}</td></tr>`).join('')}</table>`;
@@ -132,7 +132,7 @@ function panel() {
   return `<button class="go start" data-begin>전투 시작</button>${b.run && g.run.lives === 1 ? '<p class="last">마지막 기회입니다. 여기서 전멸하면 싸운 용병이 모두 영구 사망합니다.</p>' : ''}${bench(b)}${u ? about(u) : `<h3>자리를 정하세요</h3><p>용병을 끌어다 놓거나, 용병을 누르고 푸른 칸을 누르세요. 적을 누르면 성향을 볼 수 있습니다.</p>${kinList(b.heroes.map(h => h.job))}`}`;
 }
 // 대기석. 용병을 누르고 판의 용병이나 빈 칸을 누르면 교체된다
-const bench = b => b.bench.length || b.heroes.length < E.FIELD ? `<div class="bench"><h3>대기석 <small>출전 ${b.heroes.length}/${E.FIELD}명</small></h3><p><small>${b.bench.includes(look) ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 판에서 누르세요.` : look && b.heroes.some(h => h.id === look) && b.bench.length ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 여기서 누르세요.` : '용병을 누르고 판의 용병을 누르면 바뀝니다. 대기석도 경험치를 절반 얻습니다.'}</small></p><div>${b.bench.map(h => { const u = E.unit(g, h, b.run); return `<button data-b="${h}" aria-pressed="${look === h}">${face(h)}<b>${M(h).name}</b><small>${J(h).name} Lv.${lvl(h)}</small><span class="thin"><i style="width:${100 * u.hp / u.max}%"></i></span><span class="thin br"><i style="width:${100 * u.br / u.mp}%"></i></span></button>`; }).join('')}${look && b.heroes.length > 1 && b.heroes.some(h => h.id === look) ? '<button data-down>대기석으로 내리기</button>' : ''}</div></div>` : '';
+const bench = b => b.bench.length || b.heroes.length < Math.min(E.slots(g), b.heroes.length + b.bench.length) ? `<div class="bench"><h3>대기석 <small>출전 ${b.heroes.length}/${E.slots(g)}명</small></h3><p><small>${b.bench.includes(look) ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 판에서 누르세요.` : look && b.heroes.some(h => h.id === look) && b.bench.length ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 여기서 누르세요.` : '용병을 누르고 판의 용병을 누르면 바뀝니다. 대기석도 경험치를 절반 얻습니다.'}</small></p><div>${b.bench.map(h => { const u = E.unit(g, h, b.run); return `<button data-b="${h}" aria-pressed="${look === h}">${face(h)}<b>${M(h).name}</b><small>${J(h).name}</small><em class="lvt">Lv.${lvl(h)}</em><span class="thin"><i style="width:${100 * u.hp / u.max}%"></i></span><span class="thin br"><i style="width:${100 * u.br / u.mp}%"></i></span></button>`; }).join('')}${look && b.heroes.length > 1 && b.heroes.some(h => h.id === look) ? '<button data-down>대기석으로 내리기</button>' : ''}</div></div>` : '';
 function over(b) {
   const w = b.over, end = b.run && g.run.phase === 'end';
   const btn = b.run ? w.win ? `<button class="go" data-on>${end ? '원정 결과 보기' : '전리품 고르기'}</button>` : end ? '<button class="go" data-on>원정 결과 보기</button>' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'
@@ -149,16 +149,18 @@ const crew = () => [...g.party, ...E.mercs(g).filter(h => !g.party.includes(h))]
 const plus = h => M(h).lv > 1 ? ` +${M(h).lv - 1}` : '';
 // ---- 편성 ---- 파티 3개, 한 파티에 10명까지. 파티 용병과 대기 용병을 하나씩 누르면 나란히 비교하고 바로 바꾼다
 const worn = h => `<span class="worn3">${Object.keys(E.SLOTS).map(k => { const i = M(h).eq[k]; return i ? `<span class="r${E.ITEMS[i].rare}" title="${E.ITEMS[i].name}">${gear(i)}</span>` : `<span title="${E.SLOTS[k]} 없음"></span>`; }).join('')}</span>`;
-const mate = h => { const s = E.stats(g, h); return `<button class="mate" data-sel="${h}" aria-pressed="${h === pos || h === put}"><span class="lv">${lvl(h)}</span>${M(h).sk.A ? `<span class="skn" title="${E.skillOf(M(h).job, 'A').name}">스킬 ${M(h).sk.A}</span>` : ''}${face(h)}<b>${M(h).name}${plus(h)}</b><small>${J(h).name}</small><span class="lx"><i style="width:${(V => V.need ? 100 * V.x / V.need : 100)(E.level(M(h)))}%"></i></span><span class="nums"><span>${ico('hp')}${s.hp}</span><span>${ico('atk')}${s.atk}</span></span>${worn(h)}</button>`; };
+const mate = h => { const s = E.stats(g, h), V = E.level(M(h)), inn = g.party.includes(h), k = E.skillOf(M(h).job, 'A').name, full = g.party.length >= E.SIZE;
+  return `<div class="mate ${h === pos || h === put ? 'on' : ''}" data-id="${h}"><button data-sel="${h}" aria-pressed="${h === pos || h === put}"><em class="lvt">Lv.${V.L}</em>${face(h)}<b>${M(h).name}${plus(h)}</b><small>${J(h).name}</small><span class="xp"><span><i style="width:${V.need ? 100 * V.x / V.need : 100}%"></i><b>${V.need ? `${V.x}/${V.need}` : '최대'}</b></span></span><span class="nums"><span>${ico('hp')}${s.hp}</span><span>${ico('atk')}${s.atk}</span></span><small class="skn ${M(h).sk.A ? 'has' : ''}">${M(h).sk.A ? k : '스킬 봉인'}</small>${worn(h)}</button>
+  <button class="act" data-${inn ? 'drop' : 'add'}="${h}" ${!inn && full ? 'disabled' : ''} aria-label="${M(h).name} ${inn ? '빼기' : '넣기'}">${inn ? '빼기' : full ? '가득 참' : '넣기'}</button></div>`; };
 function board() {
-  const rest = E.mercs(g).filter(h => !g.party.includes(h)), busy = g.run && g.run.phase !== 'end' ? '원정 중에 바꾼 파티와 장비는 다음 원정부터 적용됩니다.' : g.battle && !g.battle.over ? '전투 중에 바꾼 파티와 장비는 다음 전투부터 적용됩니다.' : '';
-  return `<section class="box form"><div class="top"><h2>파티 편성</h2>${ptabs()}</div><p><small>여기서 고른 파티가 전투에 나갑니다. 전투마다 ${E.FIELD}명이 싸우고 나머지는 대기석에 앉습니다. ${busy}</small></p>
-  <div class="mates">${g.party.map(mate).join('')}${g.party.length < E.SIZE ? `<div class="mate empty">빈자리 ${E.SIZE - g.party.length}</div>` : ''}</div>${kinList(g.party.map(h => M(h).job))}
-  <h3>파티에 없는 용병 <small>용병단 ${E.mercs(g).length}/${E.CAP}명, 스킬 해금 ${opened()}/${E.mercs(g).length}</small></h3>
-  ${rest.length ? `<div class="mates">${rest.map(mate).join('')}</div>` : '<p><small>모두 파티에 있습니다. 주점의 용병 구하기에서 새 용병을 얻을 수 있습니다.</small></p>'}</section>`;
+  const rest = E.mercs(g).filter(h => !g.party.includes(h)), room = E.SIZE - g.party.length, busy = g.run && g.run.phase !== 'end' ? '원정 중에 바꾼 파티와 장비는 다음 원정부터 적용됩니다.' : g.battle && !g.battle.over ? '전투 중에 바꾼 파티와 장비는 다음 전투부터 적용됩니다.' : '';
+  return `<section class="box form"><div class="top"><h2>파티 편성</h2>${ptabs()}</div><p><small>전투마다 ${E.FIELD}명(원정 ${E.WIDE}번째 칸부터 ${E.FIELD + 1}명)이 싸우고 나머지는 대기석에 앉습니다. ${busy}</small></p>
+  <div class="mates in">${g.party.map(mate).join('')}${Array.from({ length: room }, () => `<button class="mate empty" data-empty aria-label="빈자리에 용병 넣기" ${rest.length ? '' : 'disabled'}><span>+</span></button>`).join('')}</div>${kinList(g.party.map(h => M(h).job))}
+  <div class="top wait"><h3>${adding ? '<span class="gold">넣을 용병을 누르세요</span>' : '파티에 없는 용병'} <small>용병단 ${E.mercs(g).length}/${E.CAP}명, 스킬 해금 ${opened()}/${E.mercs(g).length}</small></h3>${adding ? '<button data-unadd>다 골랐어요</button>' : room && rest.length ? '<button data-fill>레벨 높은 순으로 채우기</button>' : ''}</div>
+  ${rest.length ? `<div class="mates out ${adding ? 'adding' : ''}">${rest.map(mate).join('')}</div>` : '<div class="mates out"><p><small>모두 파티에 있습니다. 주점의 용병 구하기에서 새 용병을 얻을 수 있습니다.</small></p></div>'}</section>`;
 }
 // 스킬 표시. 스킬은 가챠로만 얻는다
-const skills = h => `<span class="sks">${['A'].map(x => { const n = M(h).sk[x], k = E.skillOf(M(h).job, x); return n ? `<i class="on">${k.name} ${n}</i>` : `<i title="${k.name}, 봉인됨" style="--p:0%">${k.name} 봉인</i>`; }).join('')}</span>`;
+const skills = h => `<span class="sks">${['A'].map(x => { const n = M(h).sk[x], k = E.skillOf(M(h).job, x); return n ? `<i class="on">${k.name}</i>` : `<i title="${k.name}, 봉인됨" style="--p:0%">${k.name} 봉인</i>`; }).join('')}</span>`;
 const opened = () => E.mercs(g).reduce((n, h) => n + !!M(h).sk.A, 0);
 // 능력치 막대. 용병단에서 가장 높은 값을 가득 찬 막대로 본다. 밝은 부분은 장비로 오른 만큼이다
 const tops = () => Object.fromEntries(Object.keys(LBL).map(k => [k, Math.max(...E.mercs(g).map(h => E.stats(g, h)[k]))]));
@@ -183,10 +185,10 @@ function team() {
   const items = Object.keys(g.inv).filter(i => !E.ITEMS[i].who || E.ITEMS[i].who === base.w), one = (t, d) => `<p><b>${t}</b><br>${d}</p>`;
   // 지금 낀 장비와 바꿨을 때 달라지는 값
   const gain = i => { const now = H.eq[E.ITEMS[i].slot], a = E.itemStats(i, g.inv[i]), c = now ? E.itemStats(now, g.inv[now]) : {}; return Object.keys(LBL).map(x => [x, r2((a[x] || 0) - (c[x] || 0))]).filter(x => x[1]).map(([x, n]) => `<em class="${n > 0 ? 'up' : 'dn'}">${LBL[x]} ${n > 0 ? `▲${n}` : `▼${-n}`}</em>`).join(' '); };
-  return `${board()}${pos && put ? compare() : ''}<div class="two"><section class="box one"><div class="me">${face(sel)}<div><h2>${H.name}${plus(sel)} <small class="jb">${base.name}</small> <span class="gold">${rank(H.job)}</span></h2>${xpBar(sel)}<p><small>이기면 싸운 용병은 경험치를 모두, 대기석은 절반을 얻습니다. 레벨마다 체력, 공격, 방어가 ${Math.round(E.GROW * 100)}%씩 오릅니다.</small></p></div></div>
+  return `${board()}${pos && put ? compare() : ''}<div class="two"><section class="box one"><div class="me">${face(sel)}<div><h2>${H.name}${plus(sel)} <small class="jb">${base.name}</small> <span class="gold">${rank(H.job)}</span></h2>${xpBar(sel)}<p><small>이기면 싸운 용병은 경험치를 모두, 대기석은 절반을 얻습니다. 레벨마다 체력, 공격, 방어가 ${Math.round(E.GROW * 100)}%, 스킬 효과가 ${Math.round((E.skillPower(2) - 1) * 100)}%씩 오릅니다.</small></p></div></div>
   ${on ? `<button class="wide" data-out>파티에서 빼기</button>` : `<button class="go wide" data-in ${g.party.length >= E.SIZE ? 'disabled' : ''}>${g.party.length >= E.SIZE ? '파티가 가득 찼습니다. 바꿀 용병을 누르세요' : `${g.cur + 1}파티에 넣기`}</button>`}
   <div class="rows solo">${Object.keys(LBL).map(x => `<div><span class="lb">${ico(x)}${LBL[x]}</span>${meter(sel, x, T)}<b>${r2(s[x])}</b><em class="up">${s[x] > b0[x] ? `장비 +${r2(s[x] - b0[x])}` : ''}</em></div>`).join('')}</div>
-  <div class="sk"><h3>${k.name} <small>${H.sk.A ? `레벨 ${H.sk.A}, 숨 ${k.cost}` : '봉인됨. 스킬 가챠에서 얻습니다'}</small></h3><p>${k.desc}${power(k, s, H.sk.A)}</p></div>
+  <div class="sk"><h3>${k.name} <small>${H.sk.A ? `숨 ${k.cost}` : '봉인됨. 스킬 가챠에서 얻습니다'}</small></h3><p>${k.desc}${power(k, s, lvl(sel))}</p></div>
   <details><summary>사거리, 동료 효과, 숨 효과</summary>${one(`사거리 ${E.rangeOf(H.job)}칸, ${K.name}`, `${K.name} 2명 이상이 함께 싸우면 싸우는 모두 ${K.desc}`)}${one(`숨이 ${100 * E.CALM.at}% 이상이면 고른 숨`, calmTxt)}${one(`숨이 다하면 ${C.name}`, C.desc)}${base.luck ? one(`이벤트 주사위 ${base.luck > 0 ? '+' : ''}${base.luck}`, `함께 싸우면 ${base.luck > 0 ? '긍정' : '부정'} 이벤트가 더 자주 나옵니다.`) : ''}</details>${farewell()}</section>
   <section class="box"><h2>${H.name}의 장비</h2>${Object.entries(E.SLOTS).map(([sl, nm]) => { const L = items.filter(i => E.ITEMS[i].slot === sl).sort((a, b) => (E.wearer(g, b) === sel) - (E.wearer(g, a) === sel) || E.ITEMS[b].rare - E.ITEMS[a].rare); return `<h3 style="margin-top:12px">${nm} <small>${H.eq[sl] ? '' : '비어 있음'}</small></h3>${L.map(i => { const w = E.wearer(g, i), mine = w === sel; return `<button class="item" data-eq="${i}" aria-pressed="${mine}">${gear(i)}<span>${E.ITEMS[i].name} +${g.inv[i] - 1} <small class="r${E.ITEMS[i].rare}">${RN[E.ITEMS[i].rare]}</small><br><small style="color:inherit">${mine ? stTxt(E.itemStats(i, g.inv[i])) : gain(i) || '지금과 같음'}</small></span><small style="color:inherit">${mine ? '장착 중, 누르면 뺌' : w ? M(w).name + ' 장착 중' : '장착'}</small></button>`; }).join('') || '<small>아직 없습니다. 장비 가챠에서 얻을 수 있어요.</small>'}`; }).join('')}</section></div>${graves()}`;
 }
@@ -196,7 +198,7 @@ const pullBtns = (kind, off, room = 99) => { const c = E.GACHA[kind].cost; retur
 const odds = (r, N) => `<div class="odds">${[3, 2, 1].map(k => `<span class="r${k}">${N[k]} ${r[k]}%</span>`).join('')}</div>`;
 const card = (x, i) => {
   const face = x.type === 'gear' ? gear(x.id) : pic(x.job);
-  const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? '새로운 직업!' : '용병단에 합류') : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `레벨 ${x.lv}로 강화`) : x.isNew ? `새 ${E.SLOTS[E.ITEMS[x.id].slot]}` : `+${x.lv - 1} 강화`;
+  const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? '새로운 직업!' : '용병단에 합류') : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `경험치 +${x.xp}, Lv.${x.lv}`) : x.isNew ? `새 ${E.SLOTS[E.ITEMS[x.id].slot]}` : `+${x.lv - 1} 강화`;
   return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}${x.job ? `<small>${x.type === 'skill' ? `${x.who}, ` : ''}${E.HEROES[x.job].name}</small><br>` : ''}<b class="r${x.rare}">${x.name}</b><br><small>${note}</small></div>`;
 };
 const resBox = () => `<div class="res" aria-live="polite">${results.map(card).join('')}</div>`;
@@ -215,9 +217,9 @@ function hire() {
 }
 function skillPage(G) {
   const pool = E.skillPool(g), sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]).length, mine = crew(), any = mine.some(h => g.heroes[h].sk.A);
-  return `<section class="box"><h2>스킬 두루마리</h2><p>보유한 용병 ${mine.length}명의 스킬 중 하나가 무작위로 나옵니다. <b>${G.party}%는 지금 파티에 있는 용병</b>의 스킬입니다. 봉인된 스킬이면 해금되고, 이미 배운 스킬이면 레벨이 올라 효과가 10%씩 강해집니다.</p>
-  <p class="gold">${!pool.length ? '모든 스킬이 최대 레벨입니다.' : !any ? '첫 뽑기는 반드시 스킬이 해금됩니다.' : sealed ? `봉인된 스킬 확률 ${G.rate}%, 확정까지 ${Math.max(1, G.pity - g.pity.skill)}회` : '모두 해금했습니다. 이제 강화만 나옵니다.'}</p>${pullBtns('skill', !pool.length)}</section>${resBox()}
-  <div class="skl">${mine.map(h => `<div>${face(h)}<b>${M(h).name} <small class="jb">${J(h).name}${g.party.includes(h) ? ', 파티' : ''}</small></b>${['A'].map(s => { const k = E.skillOf(M(h).job, s), lv = g.heroes[h].sk[s]; return `<span class="${lv ? '' : 'no'}" title="${k.desc}">${k.name}<small class="${lv ? 'r2' : ''}">${lv ? lv >= E.MAXLV ? '최대' : `Lv.${lv}` : '봉인'}</small></span>`; }).join('')}</div>`).join('')}</div>`;
+  return `<section class="box"><h2>스킬 두루마리</h2><p>보유한 용병 ${mine.length}명의 스킬 중 하나가 무작위로 나옵니다. <b>${G.party}%는 지금 파티에 있는 용병</b>의 스킬입니다. 봉인된 스킬이면 해금되고, 이미 배운 스킬이면 그 용병이 <b>경험치 ${E.SCROLL}</b>을 얻습니다. 스킬 효과는 용병 레벨을 따라 강해집니다.</p>
+  <p class="gold">${!pool.length ? '모두 스킬을 배웠고 최대 레벨입니다.' : !any ? '첫 뽑기는 반드시 스킬이 해금됩니다.' : sealed ? `봉인된 스킬 확률 ${G.rate}%, 확정까지 ${Math.max(1, G.pity - g.pity.skill)}회` : '모두 해금했습니다. 이제 경험치만 나옵니다.'}</p>${pullBtns('skill', !pool.length)}</section>${resBox()}
+  <div class="skl">${mine.map(h => `<div>${face(h)}<b>${M(h).name} <small class="jb">${J(h).name}${g.party.includes(h) ? ', 파티' : ''}</small></b>${xpBar(h)}${['A'].map(s => { const k = E.skillOf(M(h).job, s), lv = g.heroes[h].sk[s]; return `<span class="${lv ? '' : 'no'}" title="${k.desc}">${k.name}<small class="${lv ? 'r2' : ''}">${lv ? '해금' : '봉인'}</small></span>`; }).join('')}</div>`).join('')}</div>`;
 }
 function gearPage(G) {
   const by = Object.keys(E.ITEMS), who = { war: '검', rog: '단검', mag: '지팡이', cle: '철퇴와 홀' };
@@ -292,16 +294,27 @@ function play() {
 // ---- 자리 옮기기 ---- 시작 전에 용병을 끌어다 놓는다
 let drag = null, dragged = false;
 const cellAt = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches('.prep .hx.my'));
-document.addEventListener('pointerdown', e => { dragged = false; const t = e.target.closest?.('.prep .hero [data-u],.bench [data-b]'); if (t && g.battle && !g.battle.go) drag = { id: t.dataset.u || t.dataset.b, x: e.clientX, y: e.clientY, el: null }; });
+// 편성 화면에서도 끌어다 놓는다. 손가락은 화면을 밀어야 하므로 마우스만
+const zone = e => document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches('.mate')) || document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches('.mates'));
+function settleTeam(h, e) {
+  const z = e && zone(e), to = z?.dataset.id, P = g.party, from = P.indexOf(h); if (!z || to === h) return;
+  const inn = !!z.closest('.mates.in');
+  if (inn) { if (to) E.place(g, h, P.indexOf(to)); else if (from < 0) E.place(g, h); }
+  else if (from >= 0) { if (to) E.place(g, to, from); else E.leave(g, h); }
+  sel = h; pos = put = null; save(); render();
+}
+document.addEventListener('dragstart', e => { if (e.target.closest?.('.mates')) e.preventDefault(); });
+document.addEventListener('pointerdown', e => { dragged = false; const m = e.pointerType === 'mouse' && e.target.closest?.('.mates [data-sel]'); if (m) { drag = { id: m.dataset.sel, x: e.clientX, y: e.clientY, el: null, team: true }; return; } const t = e.target.closest?.('.prep .hero [data-u],.bench [data-b]'); if (t && g.battle && !g.battle.go) drag = { id: t.dataset.u || t.dataset.b, x: e.clientX, y: e.clientY, el: null }; });
 document.addEventListener('pointermove', e => {
   if (!drag) return;
   if (!drag.el) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return; drag.el = document.createElement('div'); drag.el.className = 'ghost'; drag.el.innerHTML = pic(M(drag.id).job); document.body.append(drag.el); el(drag.id)?.classList.add('lift'); }
   drag.el.style.left = e.clientX + 'px'; drag.el.style.top = e.clientY + 'px';
+  if (drag.team) { const z = zone(e); app.querySelectorAll('.over').forEach(x => x !== z && x.classList.remove('over')); z?.classList.add('over'); return; }
   const c = cellAt(e); app.querySelectorAll('.hx.on').forEach(x => x !== c && x.classList.remove('on')); c?.classList.add('on');
 });
-const drop = e => { const d = drag; drag = null; if (!d?.el) return; d.el.remove(); dragged = true; setTimeout(() => { dragged = false; }, 60); const c = e && cellAt(e); const b = g.battle, sit = b.bench.includes(d.id), on = c && b.heroes.find(x => x.c === +c.dataset.c && x.r === +c.dataset.r);
+const drop = e => { const d = drag; drag = null; if (!d?.el) return; d.el.remove(); dragged = true; setTimeout(() => { dragged = false; }, 60); if (d.team) { app.querySelectorAll('.over').forEach(x => x.classList.remove('over')); return settleTeam(d.id, e); } const c = e && cellAt(e); const b = g.battle, sit = b.bench.includes(d.id), on = c && b.heroes.find(x => x.c === +c.dataset.c && x.r === +c.dataset.r);
   const ok = sit ? c && E.swap(g, d.id, on?.id, +c.dataset.c, +c.dataset.r) : c ? E.stand(g, d.id, +c.dataset.c, +c.dataset.r) : e && document.elementFromPoint(e.clientX, e.clientY)?.closest('.bench') && E.swap(g, null, d.id);
-  if (ok) save(); else if (sit && c) toast(`한 전투에는 ${E.FIELD}명까지 싸웁니다. 바꿀 용병 위에 놓으세요.`); look = ok && !b.bench.includes(d.id) ? d.id : null; render(); };
+  if (ok) save(); else if (sit && c) toast(`이 전투에는 ${E.slots(g)}명까지 싸웁니다. 바꿀 용병 위에 놓으세요.`); look = ok && !b.bench.includes(d.id) ? d.id : null; render(); };
 document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', () => drop());
 // ---- 이벤트 연출 ---- 전투 중 그 시간이 되면 싸움을 멈추고 주사위를 굴린 뒤 효과가 나온다. 판 위에 따로 띄운다
 let fx = null, rolling = 0;
@@ -334,14 +347,16 @@ function strike(k, u) {
   setTimeout(() => { if (fx === box) clearFx(); }, 2000 * (fast ? .5 : 1));
 }
 
-const go = v => { stop(); scrollTo(0, 0); pos = put = null; resetAsk = false; view = v; render(); play(); };
+// 파티에 넣는다. 빈자리를 채우는 중이면 가득 찰 때까지 이어서 고른다
+function join(h) { if (!E.place(g, h)) toast('파티가 가득 찼습니다. 먼저 한 명을 빼 주세요.'); sel = h; pos = put = null; if (g.party.length >= E.SIZE || g.party.length === E.mercs(g).length) adding = false; render(); }
+const go = v => { stop(); scrollTo(0, 0); pos = put = null; adding = false; resetAsk = false; view = v; render(); play(); };
 document.addEventListener('click', ev => {
   if (dragged) { dragged = false; return; }
   const t = ev.target.closest('button'); if (!t) return; const d = t.dataset, b = g.battle, prep = b && !b.go;
   if (!d.bye) bye = null;
   if (!('home' in d)) homeAsk = false;
   if (d.go) { if (d.go === 'map' && view === 'map' && b && !b.over) return; if (b && b.over) g.battle = null; results = []; go(d.go); }
-  else if (d.team) { E.team(g, +d.team); pos = put = null; if (view === 'team') sel = g.party[0] || E.mercs(g)[0]; render(); }
+  else if (d.team) { E.team(g, +d.team); pos = put = null; adding = false; if (view === 'team') sel = g.party[0] || E.mercs(g)[0]; render(); }
   else if (d.relay) { const r = g.run, L = E.lineup(g, r.party), a = look, b2 = d.relay; if (a && r.party.includes(a) && L.includes(a) !== L.includes(b2)) { E.relay(g, L.includes(a) ? a : b2, L.includes(a) ? b2 : a); look = null; } else look = a === b2 ? null : b2; render(); }
   else if (d.stage) { if (g.run || !g.party.length) return; E.startBattle(g, +d.stage); look = null; go('map'); }
   else if ('quit' in d && b && !b.over && !quitAsk && (b.run || b.go)) { quitAsk = true; t.textContent = b.run ? '골드 절반만' : '정말 후퇴'; setTimeout(() => { quitAsk = false; const q = $('[data-quit]'); if (q && g.battle && !g.battle.over) q.textContent = '후퇴'; }, 3000); }
@@ -360,7 +375,7 @@ document.addEventListener('click', ev => {
   else if (d.b) { if (!prep) return; const h = b.heroes.some(x => x.id === look) && look; if (h) { E.swap(g, d.b, h); look = null; render(); } else { look = look === d.b ? null : d.b; mark(); } }
   else if ('down' in d) { if (prep && E.swap(g, null, look)) { look = null; render(); } }
   else if (d.u) { if (b?.over) return; if (prep && b.bench.includes(look) && E.swap(g, look, d.u)) { look = null; render(); } else { look = look === d.u ? null : d.u; mark(); } }
-  else if (d.c) { const h = prep && b.heroes.find(x => x.id === look), o = prep && b.heroes.find(x => x.c === +d.c && x.r === +d.r); if (prep && b.bench.includes(look)) { if (E.swap(g, look, o?.id, +d.c, +d.r)) { look = null; render(); } else toast(`한 전투에는 ${E.FIELD}명까지 싸웁니다. 바꿀 용병을 누르세요.`); } else if (h) { E.stand(g, look, +d.c, +d.r); look = null; render(); } else if (o) { look = o.id; mark(); } }
+  else if (d.c) { const h = prep && b.heroes.find(x => x.id === look), o = prep && b.heroes.find(x => x.c === +d.c && x.r === +d.r); if (prep && b.bench.includes(look)) { if (E.swap(g, look, o?.id, +d.c, +d.r)) { look = null; render(); } else toast(`이 전투에는 ${E.slots(g)}명까지 싸웁니다. 바꿀 용병을 누르세요.`); } else if (h) { E.stand(g, look, +d.c, +d.r); look = null; render(); } else if (o) { look = o.id; mark(); } }
   else if ('pace' in d) { E.pace(g, look, !!d.pace); mark(); }
   else if ('trade' in d) { const h = put; if (E.place(g, h, g.party.indexOf(pos))) { sel = pos = h; put = null; } render(); }
   else if ('in' in d) { E.place(g, sel); pos = put = null; render(); }
@@ -368,6 +383,12 @@ document.addEventListener('click', ev => {
   else if ('bare' in d) { bare = !!d.bare; render(); }
   else if ('unpos' in d) { pos = put = null; render(); }
   else if (d.page) { page = d.page; results = []; render(); }
+  else if ('empty' in d) { if (put) { join(put); put = null; } else { adding = !adding; render(); $('.wait')?.scrollIntoView({ block: 'nearest' }); } }
+  else if (d.add) join(d.add);
+  else if (d.drop) { E.leave(g, d.drop); if (pos === d.drop) pos = null; render(); }
+  else if ('unadd' in d) { adding = false; render(); }
+  else if ('fill' in d) { const L = E.mercs(g).filter(h => !g.party.includes(h)).sort((a, b) => (M(b).xp || 0) - (M(a).xp || 0)); L.slice(0, E.SIZE - g.party.length).forEach(h => E.place(g, h)); pos = put = null; render(); }
+  else if (d.sel && adding && !g.party.includes(d.sel)) join(d.sel);
   else if (d.sel) { sel = d.sel; if (g.party.includes(sel)) pos = sel; else put = sel; results = []; render(); if (pos && put) $('.vs')?.scrollIntoView({ block: 'nearest' }); }
   else if (d.bye) {
     if (bye !== d.bye) bye = d.bye;
