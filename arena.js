@@ -10,7 +10,7 @@ function start(b) {
   const s = { t: 0, units: [], ev: [], over: null, event: b.event?.k || null }, K = E.kins(b.heroes.map(h => h.job));
   const add = o => s.units.push({ cd: 0.4, sk: 1, step: 0, stun: 0, sh: 0, buffs: {}, hits: 0, struck: 0, kills: 0, dealt: 0, healed: 0, chokes: 0, oops: 0, i: s.units.length, ...o });
   for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, save: h.save, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: pace(h.spd) * (K.includes('rog') ? 1.15 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR * (K.includes('mag') ? 1.4 : 1), sh: h.sh || 0, choke: E.HEROES[h.job].choke,
-    skills: ['A', 'B'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: S.cost, mult: S.mult || 1, pw: E.skillPower(h.sk[k]) }; }) });
+    skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: S.cost, mult: S.mult || 1, pw: E.skillPower(h.sk[k]) }; }) });
   for (const f of b.foes) add({ ...f, side: 'foe', rate: pace(f.spd), range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
   return s;
 }
@@ -21,7 +21,7 @@ const best = (L, f) => L.reduce((m, x) => { const v = f(x); return !m || v < m.v
 const mad = (s, u) => u.side === 'hero' && u.stun > s.t;
 function hurt(s, u, t, mult, pierce) {
   if (t.hp <= 0) return;
-  const n = Math.max(1, Math.round(u.atk * mult * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : 60 / (60 + t.def)) * (mad(s, t) ? 1.5 : 1)));
+  const n = Math.max(1, Math.round(u.atk * mult * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : 60 / (60 + t.def)) * (mad(s, t) ? 1.5 : 1)));
   const own = u.side === t.side, d = drop(s, t, n, u.id, own);
   if (own) u.oops += d; else { u.dealt += d; if (t.hp <= 0) u.kills++; }
   if (t.hp > 0 && !own) t.struck++;
@@ -69,6 +69,9 @@ function path(s, u, t) {
 const round = (L, t) => L.filter(x => dist(x, t) <= 1);
 const CAST = {
   taunt: { ok: (s, u, t, L) => L.some(x => dist(u, x) <= 2), run: (s, u, t, L, K) => { u.sh += Math.round((40 + u.def * 3) * K.pw); L.filter(x => dist(u, x) <= 2).forEach(x => { x.buffs.taunted = s.t + 3; x.tauntBy = u.id; }); } },
+  guard: { ok: (s, u, t, L) => !u.sh && L.some(x => dist(u, x) <= 3), run: (s, u, t, L, K) => { K.hit = alive(s, 'hero').filter(x => dist(x, u) <= 1); K.hit.forEach(x => { x.sh += Math.round((35 + u.def * 2) * K.pw); }); } },
+  snipe: { run: (s, u, t, L, K) => hurt(s, u, best(L.filter(x => dist(u, x) <= u.range), x => x.hp), K.mult * K.pw, true) },
+  plague: { run: (s, u, t, L, K) => round(L, t).forEach(x => { x.buffs.weak = s.t + 4; hurt(s, u, x, K.mult * K.pw); }) },
   spin: { ok: (s, u, t, L) => L.some(x => dist(u, x) <= 2), run: (s, u, t, L, K) => L.filter(x => dist(u, x) <= 2).forEach(x => hurt(s, u, x, K.mult * K.pw)) },
   stab: { run: (s, u, t, L, K) => hurt(s, u, t, K.mult * K.pw, true) },
   gale: { ok: (s, u, t) => dist(u, t) <= u.range && !has(s, u, 'fast'), run: (s, u, t, L, K) => { hurt(s, u, t, K.mult * K.pw); u.buffs.fast = s.t + 4; } },
@@ -80,15 +83,14 @@ const CAST = {
 function mend(s, a, n, by) { n = Math.min(a.max - a.hp, n); a.hp += n; if (by) by.healed += n; s.ev.push({ k: 'heal', id: a.id, n }); }
 function cast(s, u, t, K) {
   const L = foesOf(s, u), e = { k: 'cast', id: u.id, to: t.id, s: K.name, fx: K.id, slot: K.slot }, at = s.ev.push(e);
-  u.sk = 3; u.last = K.slot; u.cd = Math.max(u.cd, 0.3);
+  u.sk = 3; u.cd = Math.max(u.cd, 0.3);
   CAST[K.id].run(s, u, t, L, K);
-  e.hit = [...new Set(s.ev.slice(at).map(x => x.id))]; if (!e.hit.length) e.hit = K.id === 'bless' ? alive(s, 'hero').map(x => x.id) : [u.id];
+  e.hit = [...new Set(s.ev.slice(at).map(x => x.id))]; if (!e.hit.length) e.hit = K.id === 'bless' ? alive(s, 'hero').map(x => x.id) : K.id === 'guard' ? K.hit.map(x => x.id) : [u.id]; delete K.hit;
   gasp(s, u, K.cost);
 }
-// 배운 스킬 중 쓸 만한 것. 두 가지가 다 되면 번갈아 쓴다. '아껴 쓰기'면 숨이 바닥날 스킬은 참는다
+// 배운 스킬을 지금 쓸 만한지. '아껴 쓰기'면 숨이 바닥날 스킬은 참는다
 function choose(s, u, t) {
-  const L = foesOf(s, u), ok = u.skills.filter(K => (CAST[K.id].ok ? CAST[K.id].ok(s, u, t, L) : dist(u, t) <= u.range) && (!u.save || u.br - K.cost >= u.maxbr * 0.1));
-  return ok.find(K => K.slot !== u.last) || ok[0];
+  const L = foesOf(s, u); return u.skills.find(K => (CAST[K.id].ok ? CAST[K.id].ok(s, u, t, L) : dist(u, t) <= u.range) && (!u.save || u.br - K.cost >= u.maxbr * 0.1));
 }
 // 운명의 주사위가 정한 일
 function fate(s, k) {

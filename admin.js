@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['속도', 100] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', B: 'heal', An: '', Bn: '', img: '', sheet: '', rows: '', fxA: '', fxB: '' });
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
 let d = blank();
 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
@@ -26,7 +26,7 @@ const loaded = () => first ||= Cloud.chars.list().then(got, e => { first = null;
 function got(rows) {
   ready = true; apply(rows);
   // 큰 그림까지 넣으면 게임 저장 공간을 밀어낼 수 있어 뺀다
-  try { localStorage.setItem(CK, JSON.stringify(raw().map(({ sheet, rows, fxA, fxB, ...h }) => h))); } catch {}
+  try { localStorage.setItem(CK, JSON.stringify(raw().map(({ sheet, rows, fxA, ...h }) => h))); } catch {}
   onChange('roster'); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
 }
 const recheck = () => Cloud.isAdmin().then(v => { owner = v; onChange('owner'); }, () => {});
@@ -75,7 +75,7 @@ const html = () => `${golds()}<div class="two"><section class="box"><h2>${d.id ?
 <h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 사거리는 무기로 정해집니다 (검과 단검 1칸, 지팡이와 철퇴 3칸).</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
-${['A', 'B'].map(s => `<h3>스킬 ${s}</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
+${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
 <h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '1성'], [2, '2성'], [3, '3성']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과</label>${sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).filter(([, c]) => !c.unique).map(([k, c]) => [k, `${c.name}: ${c.desc}`])), d.choke)}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
@@ -87,8 +87,8 @@ ${['A', 'B'].map(s => `<h3>스킬 ${s}</h3><label for="a${s}">효과</label>${se
 let note = '';
 const moves = () => `<label for="ash">캐릭터 시트 한 장 (384×240)</label><input id="ash" type="file" data-mo="all" accept="image/png,image/gif,image/webp">
 <p id="amonote" class="gold" role="status">${note}</p><div class="mos">${Art.MOVES.map(([k, n, c], i) => `<div><b>${n}</b>${d.sheet && d.rows[i] === '1' ? `<span class="ani a-${k}" style="background-image:url(${d.sheet})"></span>` : '<small class="none">없음</small>'}<label for="am${i}"><small>${n} 한 줄만 (${c * 48}×48)</small></label><input id="am${i}" type="file" data-mo="${i}" accept="image/png,image/gif,image/webp"></div>`).join('')}
-${['A', 'B'].map(s => `<div><b>스킬 ${s} 효과</b>${d['fx' + s] ? `<i class="fxs" style="background-image:url(${d['fx' + s]})"></i>` : '<small class="none">없음</small>'}<label for="af${s}"><small>8칸 한 줄 (512×64)</small></label><input id="af${s}" type="file" data-mo="fx${s}" accept="image/png,image/gif,image/webp"></div>`).join('')}</div>
-${d.sheet || d.fxA || d.fxB ? '<button data-ad="nomo">모션과 효과 모두 빼기</button>' : ''}`;
+${['A'].map(s => `<div><b>스킬 효과</b>${d['fx' + s] ? `<i class="fxs" style="background-image:url(${d['fx' + s]})"></i>` : '<small class="none">없음</small>'}<label for="af${s}"><small>8칸 한 줄 (512×64)</small></label><input id="af${s}" type="file" data-mo="fx${s}" accept="image/png,image/gif,image/webp"></div>`).join('')}</div>
+${d.sheet || d.fxA ? '<button data-ad="nomo">모션과 효과 모두 빼기</button>' : ''}`;
 // 배경을 지우고 정확한 크기로 줄인다. 확대된 도트는 칸마다 가장 많은 색을 고른다
 function fit(im, W, H) {
   const w = im.width, h = im.height, c = cv(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
@@ -178,7 +178,6 @@ async function save() {
   d.name = d.name.trim();
   if (!d.name) return err('이름을 입력해 주세요.');
   if (!d.img) return err('그림을 올리거나 내장 그림을 골라 주세요.');
-  if (d.A === d.B) return err('스킬 A와 B는 서로 다른 효과로 골라 주세요.');
   if (!d.id && raw().length >= 40) return err('캐릭터는 40명까지 추가할 수 있습니다.');
   const id = d.id || 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), h = E.cleanHero({ ...d, id });
   if (!h) return err('이름이나 그림을 다시 확인해 주세요.');
@@ -188,7 +187,7 @@ async function save() {
 }
 document.addEventListener('input', e => {
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (sure) { sure = false; const b = $('[data-ad=ggive]'); b.textContent = '선물하기'; b.className = ''; $('#agmsg').textContent = gmsg = ''; } return; }
-  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|B|An|Bn|rare)$/.exec(e.target.id); if (!m) return;
+  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (F[k]) $('#o' + k).textContent = d[k];
 });
 document.addEventListener('change', e => {
@@ -204,7 +203,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-ad]'); if (!t) return; const a = t.dataset.ad, id = t.dataset.id;
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
   if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } }
-  if (a === 'nomo') { d.sheet = d.rows = d.fxA = d.fxB = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
+  if (a === 'nomo') { d.sheet = d.rows = d.fxA = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
   if (a === 'gmine') gift(null, gf.mine);
   if (a === 'ggive') gift(gf.who.trim(), gf.gold);
   if (a === 'save') save();
