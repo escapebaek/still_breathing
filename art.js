@@ -92,6 +92,53 @@ function scene(n) {
   }
   return cache[key] = c.toDataURL();
 }
+// 전투 바닥 231x170. 위에서 내려다본 땅이라 하늘도 지평선도 없다. 순서는 scene과 같다. 유닛이 잘 보이게 어둡고 고르게 칠한다
+const FLOOR = [['#24382f', '#1e3029', '#2c4436'], ['#2b2a3b', '#242332', '#353447'], ['#39323e', '#2f2934', '#453d4b'], ['#3a2d2c', '#312625', '#473735'], ['#2c3635', '#252e2e', '#364240'], ['#33201f', '#2a1919', '#402726']];
+function ground(n) {
+  n = Math.min(n, 5); const key = 'gr' + n; if (cache[key]) return cache[key];
+  const W = 231, H = 170, c = cv(W, H), x = c.getContext('2d'), [A, D, L] = FLOOR[n], R = (f, a, b, w = 1, h = 1) => { x.fillStyle = f; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+  let sd = 91 + n * 57; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647, at = () => [rnd() * W, rnd() * H];
+  // 가장자리가 들쭉날쭉한 둥근 얼룩
+  const blob = (f, u, v, w, h) => { for (let j = -h; j <= h; j++) { const q = Math.sqrt(1 - (j / h) ** 2) * w; R(f, u - q - rnd() * 2, v + j, q * 2 + rnd() * 3, 1); } };
+  const many = (k, f) => { for (let i = 0; i < k; i++) f(...at(), i); };
+  // 굽은 금: 용암, 갈라진 땅
+  const crack = (u, v, k, f) => { let d = rnd() * 6.3; for (let i = 0; i < k; i++) { f(u, v); d += rnd() * 1.2 - .6; u += Math.cos(d) * 2; v += Math.sin(d) * 2; } };
+  const stone = (u, v, w, f, l, d) => { blob('#0b081066', u + 1, v + 2, w + 1, w * .7 + 1); blob(d, u, v, w, w * .75); blob(f, u, v - 1, w - 1, w * .6); R(l, u - w * .4, v - w * .5, w * .6, 1); };
+  R(A, 0, 0, W, H);
+  if (n !== 2) { many(26, (u, v) => blob(rnd() > .5 ? D : L, u, v, 8 + rnd() * 18, 5 + rnd() * 10)); many(16, (u, v) => blob(A, u, v, 6 + rnd() * 14, 4 + rnd() * 8)); many(420, (u, v) => R(rnd() > .5 ? D : L, u, v, 1 + rnd() * 2)); }
+  if (n === 0) {        // 숲: 풀밭을 가로지르는 흙길, 풀, 꽃
+    for (let a = -4; a < W; a += 3) blob('#3a3328', a, 92 + Math.sin(a / 34) * 16, 7, 9 + rnd() * 3); for (let a = 0; a < W; a += 5) blob('#443b2d', a, 92 + Math.sin(a / 34) * 16 + rnd() * 6 - 3, 4, 3);
+    many(150, (u, v) => { R('#3f6146', u, v, 1, 3); R('#34523c', u + 2, v + 1, 1, 2); R('#34523c', u - 1, v + 1, 1, 2); });
+    many(16, (u, v) => { const f = rnd() > .5 ? '#a99a5c' : '#8a6f8f'; R(f, u - 1, v, 3, 1); R(f, u, v - 1, 1, 3); }); many(7, (u, v) => stone(u, v, 3 + rnd() * 3, '#4d5a58', '#64726e', '#37423f'));
+  }
+  if (n === 1) {        // 굴: 젖은 바위 바닥, 물웅덩이, 빛나는 버섯
+    many(9, (u, v) => crack(u, v, 16, (a, b) => R('#1b1a27', a, b, 2, 1))); for (const [u, v, w] of [[44, 40, 17], [178, 118, 22], [92, 150, 12]]) { blob('#1b2836', u, v, w, w * .5); blob('#21394a', u, v, w - 3, w * .5 - 2); R('#3f6a78', u - w * .4, v - 2, w * .5, 1); }
+    many(12, (u, v) => stone(u, v, 3 + rnd() * 4, '#444257', '#5a5870', '#2f2d3f')); many(15, (u, v) => { blob('#5fe0cf14', u, v, 7, 6); blob('#3f9c92', u, v, 2, 2); R('#a8efe4', u - 1, v - 1, 2, 1); });
+  }
+  if (n === 2) {        // 석문: 깨진 돌판, 가운데 문양
+    for (let j = 0, q = 0; j < H; j += 17, q++) for (let a = q % 2 ? -14 : 0; a < W; a += 28) { const f = rnd(); R(f < .25 ? D : f > .8 ? L : A, a, j, 28, 17); R('#221d27', a, j, 28, 1); R('#221d27', a, j, 1, 17); R('#4a4151', a + 1, j + 1, 26, 1); if (rnd() < .3) crack(a + 6 + rnd() * 14, j + 5, 6, (u, v) => R('#241f29', u, v, 2, 1)); }
+    for (let i = 0; i < 360; i += 2) { const t = i * Math.PI / 180; for (const r of [40, 34]) R('#5b5163', W / 2 + Math.cos(t) * r * 1.2, H / 2 + Math.sin(t) * r, 2, 1); if (i % 60 === 0) blob('#3f8d86', W / 2 + Math.cos(t) * 44, H / 2 + Math.sin(t) * 37, 2, 2); }
+    many(60, (u, v) => R('#57604f', u, v, 1 + rnd() * 3, 1));
+  }
+  if (n === 3) {        // 야영지: 밟혀 다져진 흙, 꺼진 모닥불, 통나무, 발자국
+    many(40, (u, v) => { R('#2a2020', u, v, 2, 3); R('#2a2020', u + 4, v + 3, 2, 3); }); many(40, (u, v) => { R('#5a5238', u, v, 1, 2); R('#4a442f', u + 1, v + 1, 1, 1); });
+    for (const [u, v] of [[60, 56], [170, 112]]) { blob('#ff9a3c0c', u, v, 26, 20); blob('#1c1516', u, v, 9, 7); for (let i = 0; i < 8; i++) stone(u + Math.cos(i * .785) * 11, v + Math.sin(i * .785) * 8, 2.5, '#5c5251', '#776b68', '#3c3433'); blob('#8a3a22', u, v, 4, 3); R('#d9772f', u - 2, v, 3, 1); R('#ffb347', u + 1, v - 1, 1, 1); }
+    for (const [u, v] of [[106, 34], [132, 142], [28, 122]]) { R('#0b081055', u, v + 6, 30, 2); R('#4a3024', u, v, 30, 6); R('#5f4031', u, v, 30, 2); R('#8a6a4c', u + 28, v, 3, 6); R('#4a3024', u + 29, v + 2, 1, 2); }
+  }
+  if (n === 4) {        // 묘지: 바닥에 누운 묘석과 파헤친 흙
+    many(90, (u, v) => { R('#46574c', u, v, 1, 2); R('#3b4a41', u + 1, v + 1, 1, 1); });
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const u = 10 + i * 38 + (j % 2) * 14 + rnd() * 5, v = 10 + j * 42 + rnd() * 6; if (rnd() < .25) continue; blob('#231f1f', u + 7, v + 20, 8, 11); blob('#2d2726', u + 7, v + 20, 6, 9); R('#14191b', u - 1, v - 1, 16, 10); R('#56625f', u, v, 14, 8); R('#6d7a75', u, v, 14, 1); R('#3c4745', u + 3, v + 3, 8, 1); R('#3c4745', u + 4, v + 5, 6, 1); }
+    many(9, (u, v) => { R('#a49c86', u, v, 6, 1); R('#a49c86', u - 1, v - 1, 2, 3); R('#a49c86', u + 5, v - 1, 2, 3); }); many(12, (u, v) => blob('#b9cdc70a', u, v, 26, 6));
+  }
+  if (n === 5) {        // 둥지: 식은 용암 위로 난 붉은 금, 뼈, 재
+    many(16, (u, v) => crack(u, v, 12, (a, b) => R('#1d1112', a, b, 3, 1))); many(8, (u, v) => crack(u, v, 26, (a, b) => { blob('#ff5a2a0a', a, b, 5, 4); R('#7c2a1c', a - 1, b, 4, 2); R('#d9592a', a, b, 2, 1); }));
+    for (const [u, v, w] of [[14, 18, 15], [216, 152, 17], [212, 24, 11]]) { blob('#5a1f18', u, v, w + 3, w * .7 + 3); blob('#b8431f', u, v, w, w * .7); blob('#e88434', u - 1, v, w * .6, w * .35); }
+    many(10, (u, v) => stone(u, v, 3 + rnd() * 4, '#4a3130', '#634341', '#241516')); many(9, (u, v) => { R('#b3a184', u, v, 7, 1); R('#b3a184', u - 1, v - 1, 2, 3); R('#b3a184', u + 6, v - 1, 2, 3); });
+  }
+  // 가장자리를 어둡게 눌러 가운데로 눈이 가게 한다
+  for (let i = 0; i < 10; i++) { const f = '#0b04080f', m = 20 - i * 2; R(f, 0, 0, W, m); R(f, 0, H - m, W, m); R(f, 0, 0, m, H); R(f, W - m, 0, m, H); }
+  return cache[key] = c.toDataURL();
+}
 // 능력치 아이콘 9x9
 const I = {
  hp:'.kk...kk.|krrk.krrk|krwrkrrrk|krrrrrrrk|krrrrrrrk|.krrrrrk.|..krrrk..|...krk...|....k....',
@@ -229,5 +276,5 @@ function skin(heroes) {
   for (const id in heroes) { const h = heroes[id]; if (!h.sheet && !h.fxA && !h.fxB) continue; skins[id] = h; if (h.sheet) t += `.s-${id}{background-image:url(${h.sheet})}`; for (const k of ['A', 'B']) if (h['fx' + k]) t += `.f${k}-${id}{background-image:url(${h['fx' + k]})}`; }
   css ||= document.head.appendChild(document.createElement('style')); if (css.textContent !== t) css.textContent = t;
 }
-return { MOVES, skins, skin, sprite, scene, icon, item, prop, custom, builtin };
+return { MOVES, skins, skin, sprite, scene, ground, icon, item, prop, custom, builtin };
 })();

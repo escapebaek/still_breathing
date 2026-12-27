@@ -14,7 +14,7 @@ require('./engine.js'); require('./arena.js'); const A = globalThis.Arena, E = g
     const one=E.newGame();one.heroes.war.lv=5;const y=E.recruit(one,'war'),z=E.recruit(one,'war');one.gold=0;E.place(one,z,1);assert.deepEqual(one.party,['war',z,'mag','cle']);
     assert.equal(E.retire(one,y,'war'),null);E.retire(one,y,z);assert.equal(one.heroes[z].lv,2);assert(E.retire(one,'rog'));assert.equal(one.gold,80);assert.equal(E.recruit(one,'war'),'m3');
     E.startBattle(one,0);E.place(one,'m3',1);assert.equal(E.retire(one,z,'m3'),null);assert(one.battle.heroes.find(u=>u.id===z).job==='war');E.sync(one);assert(one.battle);assert.equal(g.gold,G); }
-  const skl=E.newGame();E.recruit(skl,'war');skl.heroes.cgone1={job:'cgone1',lv:1,eq:{},sk:{A:0},cnt:{}};delete skl.heroes.cle;delete skl.heroes.mag;E.recruit(skl,'ber');
+  const skl=E.newGame();E.recruit(skl,'war');skl.heroes.cgone1={job:'cgone1',lv:1,eq:{},sk:{A:0},xp:0};delete skl.heroes.cle;delete skl.heroes.mag;E.recruit(skl,'ber');
   Object.assign(g,skl);g.gold=99999;const s=[];for(let x;x=E.pullSkill(g);)s.push(x);assert.equal(s.length,20);assert.equal(s.filter(x=>x.isNew).length,4);
   for(const h of E.mercs(g))assert.deepEqual(g.heroes[h].sk,{A:5});assert.deepEqual(g.heroes.cgone1.sk,{A:0});                       // 보유한 용병의 스킬만, 모두 최대가 되면 끝
   let run=0,left=4;for(const x of s){run=x.isNew?0:run+1;left-=x.isNew;assert(!left||run<3)}                                                    // 봉인된 스킬은 3회 안에 확정
@@ -50,7 +50,7 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
     const t=A.run(E.sync(clone(x)).battle);assert.deepEqual(t.units,s.units);assert.equal(t.t,s.t);assert(s.t<=A.LIMIT)}
   console.log('배치 통과'); }
 { // 정산: 시작하지 않았거나 두 번이면 아무 일도 없다. 지면 같은 전투를 다시 차린다
-  const g=E.newGame();E.startBattle(g,0);const G=g.gold,s=A.run(g.battle);assert.deepEqual(E.settle(g,s),[]);assert.equal(g.gold,G);g.battle.go=true;s.over.win=true;E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(g.cleared,1);E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(E.again(g),false);
+  const g=E.newGame();E.startBattle(g,0);const G=g.gold,s=A.run(g.battle);assert.equal(E.settle(g,s),undefined);assert.equal(g.gold,G);g.battle.go=true;s.over.win=true;E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(g.cleared,1);E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(E.again(g),false);
   E.startBattle(g,5);const foes=clone(g.battle.foes),ev=clone(g.battle.event);go(g);assert(!g.battle.over.win);assert(E.again(g));assert.deepEqual(clone([g.battle.foes,g.battle.event,g.battle.go,g.battle.over]),[foes,ev,false,null]);
   console.log('정산 통과'); }
 { // 적 성향, 도발
@@ -64,8 +64,9 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   const s=scene({mag:[3,6]},{},[['slime',3,3]]);until(s,()=>{assert(!s.ev.some(e=>e.k==='cast'));return false},100);
   const dmg=lv=>{const s=scene({rog:[3,4]},{rog:{A:lv}},[['slime',3,3]]);until(s,x=>x.ev.some(e=>e.k==='cast'));return s.ev.find(e=>e.k==='dmg'&&e.by==='rog').n};assert(Math.abs(dmg(5)/dmg(1)-1.4)<.03);                         // 레벨당 10%
   E.HEROES.mag.A='ice';const f=scene({mag:[3,6]},{mag:{A:1}},[['slime',3,3]]);E.HEROES.mag.A='fire';until(f,x=>x.ev.some(e=>e.k==='cast'));const at=f.t,h=U(f,'e0').hits;until(f,()=>f.t>at+1.8);assert.equal(U(f,'e0').hits,h);
-  { const f=scene({lan:[3,4],war:[4,4],mag:[0,7]},{},[['slime',3,3]]);assert.equal(f.units.length,3);const l=U(f,'war');l.skills=[{slot:'A',id:'guard',name:'방벽',cost:5,mult:1,pw:1}];l.sk=0;until(f,x=>x.ev.some(e=>e.fx==='guard'));assert(l.sh>0&&!U(f,'mag').sh); }   // 방벽은 옆 칸까지만
+  { const f=scene({lan:[3,4],war:[4,4],mag:[0,7]},{},[['slime',3,3]]);assert.equal(f.units.length,3);const l=U(f,'war');l.skills=[{slot:'A',id:'guard',name:'방벽',cost:5,shield:[35,2],pw:1}];l.sk=0;until(f,x=>x.ev.some(e=>e.fx==='guard'));assert(l.sh>0&&!U(f,'mag').sh); }   // 방벽은 옆 칸까지만
   { const hit=weak=>{const f=scene({war:[3,4]},{},[['slime',3,3]]);if(weak)U(f,'e0').buffs.weak=99;until(f,x=>x.ev.some(e=>e.k==='dmg'&&e.id==='war'));return f.ev.find(e=>e.k==='dmg'&&e.id==='war').n};assert(Math.abs(hit(true)/hit(false)-.6)<.08); }                          // 역병은 공격을 약하게 한다
+  { const hit=br=>{const f=scene({war:[3,4]},{},[['golem',3,3]]);const u=U(f,'war');u.air=0;u.br=br;until(f,()=>u.hits&&u.struck);return[f.units[1].max-U(f,'e0').hp,u.max-u.hp]};const [a,b]=[hit(40),hit(20)];assert(a[0]>b[0]&&a[1]<b[1]); }   // 고른 숨: 숨이 많으면 세게 때리고 덜 다친다
   for(const h in E.HEROES)assert(E.SKILLS[E.HEROES[h].A]&&!('B' in E.HEROES[h]));console.log('스킬 통과'); }
 { // 숨: 비용이 모자라도 나가고 질식한다. 아껴 쓰면 스킬로는 질식하지 않는다
   const low=(id,at,sk,save)=>{const s=scene(at,{[id]:sk},[['slime',3,3]]),u=U(s,id);u.br=3;u.air=0;u.save=save;u.sk=0;until(s,()=>u.chokes>0||s.t>3);return{s,u}};
@@ -108,21 +109,21 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map(j=>E.PAR
 { // 원정 규칙
   const end=(g,win)=>{g.battle.go=true;const s=A.start(g.battle);s.over={win};s.t=5;return{s,done:()=>E.settle(g,s)}};
   let g=E.newGame(),r=E.startRun(g);assert.equal(r.n,1);assert.equal(r.phase,'path');assert.equal(E.startRun(g),null);
-  assert.equal(r.party.flatMap(h=>Object.values(r.sk[h])).filter(Boolean).length,1);assert(E.mercs(g).every(h=>!g.heroes[h].sk.A));   // 깨달음은 원래 스킬을 바꾸지 않는다
+  assert(r.party.every(h=>!r.sk[h].A));                                                                                              // 스킬은 가챠로만 얻는다
   assert.equal(E.enter(g,'boss'),null);r.st.war={hp:.5,mp:.5};r.st.mag.hp=.4;r.bag={hp:1,shield:2,slow:1};E.enter(g,'fight');const W=g.battle.heroes[0];
   assert.equal(W.max,Math.round(520*1.15));assert.equal(W.hp,Math.round(W.max*.5));assert.equal(W.br,20);assert.equal(W.sh,120);assert.deepEqual(g.battle.heroes.map(u=>u.sk),r.party.map(h=>r.sk[h]));   // 상처와 숨, 전리품, 깨달음이 전투로 이어진다
   { const s=A.start(g.battle);until(s,()=>s.t>=1.4);assert(s.units.filter(u=>u.side==='foe').every(u=>!u.hits&&u.r<4)); }                                             // 연막탄
   g=E.sync(clone(g));r=g.run;assert(g.battle.run&&r.phase==='fight');                                                                                                  // 저장했다 불러와도 이어진다
-  g.heroes.rog.cnt.atk=50;const G=g.gold;let x=end(g,true);U(x.s,'cle').hp=0;x.done();assert.equal(r.phase,'loot');assert.equal(g.gold,G);assert.equal(r.gold,130);
-  assert(!g.heroes.rog.sk.A);assert.equal(r.st.cle.hp,0);assert(Math.abs(r.st.war.hp-(.5+E.RUN.heal))<.01);assert.equal(new Set(r.offer).size,3);g.battle=null;       // 골드와 해금은 돌아온 뒤에
-  assert.equal(E.takeLoot(g,'none'),null);E.takeLoot(g,r.offer[0]);assert.equal(r.n,2);{const y=clone(g);y.run.bag={};E.enter(y,'fight');assert.equal(y.battle.heroes[3].hp,1)}                                    // 쓰러졌던 용병은 체력 1로 다음 전투를 시작한다
+  const G=g.gold;let x=end(g,true);U(x.s,'cle').hp=0;x.done();assert.equal(r.phase,'loot');assert.equal(g.gold,G);assert.equal(r.gold,130);
+  assert(!g.heroes.rog.sk.A);assert.equal(r.st.cle.hp,0);assert(Math.abs(r.st.war.hp-(.5+E.RUN.heal))<.01);assert.equal(new Set(r.offer).size,3);g.battle=null;       // 골드는 돌아온 뒤에
+  assert.equal(E.takeLoot(g,'none'),null);assert(r.party.every(h=>g.heroes[h].xp===E.roadXp(1,'fight')&&!g.heroes[h].sk.A));E.takeLoot(g,r.offer[0]);assert.equal(r.n,2);{const y=clone(g);y.run.bag={};E.enter(y,'fight');assert.equal(y.battle.heroes[3].hp,1)}                                    // 쓰러졌던 용병은 체력 1로 다음 전투를 시작한다
   assert.equal(E.retire(g,'war'),null);
-  r.gold=501;E.enter(g,'fight');const foes=clone(g.battle),st=clone(r.st);for(let i=E.RUN.lives-1;i>=0;i--){end(g,false).done();assert.equal(r.lives,i);assert.equal(g.battle.over.left,i);if(i){assert.equal(r.phase,'fight');assert(E.again(g));assert.deepEqual(clone(g.battle.foes),foes.foes);assert.deepEqual(r.st,st)}}   // 기회가 남으면 같은 전투를 다시
+  r.gold=501;g.heroes.rog.sk.A=1;const xp=g.heroes.rog.xp;E.enter(g,'fight');const foes=clone(g.battle),st=clone(r.st);for(let i=E.RUN.lives-1;i>=0;i--){end(g,false).done();assert.equal(r.lives,i);assert.equal(g.battle.over.left,i);if(i){assert.equal(r.phase,'fight');assert(E.again(g));assert.deepEqual(clone(g.battle.foes),foes.foes);assert.deepEqual(r.st,st)}}   // 기회가 남으면 같은 전투를 다시
   assert.equal(E.again(g),false);assert.equal(r.end.how,'lost');assert.equal(g.gold,G+251);
   // 마지막 기회에서 전멸하면 영구 사망: 네 명이 묘비로 가고, 장비는 남고, 신병이 자리를 채운다
-  assert.deepEqual(g.dead.map(x=>x.id),['war','rog','mag','cle']);assert.equal(g.dead[1].sk.A,1);assert.equal(r.end.dead.length,4);assert(!g.heroes.war&&g.battle.over);assert.equal(E.mercs(g).length,4);assert.equal(new Set(g.party).size,4);assert(g.party.every(h=>g.heroes[h]));
+  assert.deepEqual(g.dead.map(x=>x.id),['war','rog','mag','cle']);assert.equal(g.dead[1].sk.A,1);assert.equal(g.dead[1].xp,xp);assert.equal(r.end.dead.length,4);assert(!g.heroes.war&&g.battle.over);assert.equal(E.mercs(g).length,4);assert.equal(new Set(g.party).size,4);assert(g.party.every(h=>g.heroes[h]));
   { const x=E.sync(clone(g));assert(x.run.end.dead&&x.battle===null&&x.dead.length===4);x.run=null;assert(E.startRun(x)); }assert.deepEqual(g.runs,{n:1,won:0,best:1});
-  assert.deepEqual(E.endRun(g,'home'),[]);assert.equal(g.gold,G+251);                                                                                               // 두 번 받지 않는다
+  assert.equal(E.endRun(g,'home'),undefined);assert.equal(g.gold,G+251);                                                                                               // 두 번 받지 않는다
   g=E.newGame();r=E.startRun(g);r.gold=300;E.endRun(g,'home');assert.equal(g.gold,800);
   g=E.newGame();r=E.startRun(g);r.n=6;for(const h of r.party)r.st[h]={hp:.3,mp:.1};E.enter(g,'camp');E.camp(g,'rest');assert.equal(r.n,7);assert(Math.abs(r.st.war.hp-.7)<1e-9);assert.equal(r.st.war.mp,1);
   r.n=8;r.phase='path';E.enter(g,'event');r.st.war.hp=.05;E.search(g,true,()=>.8);assert.equal(r.st.war.hp,.05);assert.equal(r.n,9);                               // 덫으로 죽지 않고, 회복되지도 않는다
@@ -131,6 +132,15 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map(j=>E.PAR
   r.phase='path';delete g.heroes.war;E.sync(g);assert.equal(g.run,null);assert.equal(g.battle,null);
   { const o=E.newGame(),q=E.startRun(o);q.phase='fight';q.n=4;delete q.lives;q.base.war.hp=130;o.battle={run:true,stage:3,units:[]};E.sync(o);assert.equal(o.battle,null);assert.deepEqual([q.phase,q.n,q.lives,q.base.war.hp],['path',4,E.RUN.lives,520]);assert(E.enter(o,E.ROAD[3].kinds[0])); }   // 턴제 때 저장한 원정
   for(const k in E.BOONS){const y=E.newGame(),q=E.startRun(y);q.bag={[k]:2};E.enter(y,'fight');go(y);assert(y.battle.over)}
+  // 경험치와 레벨: 이기면 네 명 모두, 지면 없음. 레벨마다 체력, 공격, 방어 +2%
+  { const y=E.newGame(),H=y.heroes.war,b0=E.stats(y,'war'),L=x=>{H.xp=x;return E.level(H).L};assert.deepEqual([0,49,50,149,150,2249,2250,99999].map(L),[1,1,2,2,3,9,10,10]);
+    H.xp=2250;const b9=E.stats(y,'war');assert.deepEqual([b9.atk,b9.def,b9.hp,b9.spd,b9.mp],[Math.round(22*1.18),Math.round(20*1.18),4*Math.round(130*1.18),b0.spd,b0.mp]);
+    delete H.xp;E.sync(y);assert.equal(E.level(H).L,1);H.xp=49;E.startBattle(y,0);end(y,false).done();assert.equal(H.xp,49);E.again(y);end(y,true).done();assert.equal(H.xp,49+E.stageXp(0));assert.deepEqual(y.battle.over.up,[{name:H.name,L:2}]);
+    const z=E.newGame();z.inv.arm1=1;E.equip(z,'war','arm1');const q=E.startRun(z),was=clone(q.base.war);z.heroes.war.xp=49;E.enter(z,'fight');end(z,true).done();assert.equal(q.base.war.atk,E.stats(z,'war').atk);assert(q.base.war.hp>was.hp&&q.base.war.def>=was.def);assert.deepEqual(q.base.rog,E.stats(z,'rog')); }   // 원정 중에 오른 레벨은 바로 쓴다
+  // 공격 속도: 예전 값(30~200)은 바뀌고, 새 값은 그대로다. 예전 속도로 떠난 원정도 고친다
+  { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:v,w:'rog',A:'stab',img:'sprite:goblin'}).spd;assert.deepEqual([c(80),c(.8),c(0),c(9)],[.55,.8,.2,1.5]);
+    const o=E.newGame(),q=E.startRun(o);q.base.war.spd=60;E.enter(o,'fight');o.battle.v=3;E.sync(o);assert.equal(q.base.war.spd,.45);assert.equal(o.battle,null);assert.equal(q.phase,'path'); }
+  { const s=scene({rog:[3,4]},{},[['golem',3,3]]);const u=U(s,'rog'),f=U(s,'e0');u.hp=u.max=1e6;u.br=20;u.air=0;f.hp=f.max=1e6;f.def=30;until(s,()=>s.t>=20);assert(Math.abs(u.hits/20-.75)<.1,'공격 속도: '+u.hits/20);assert.equal(1e6-f.hp,u.hits*Math.round(21*60/90)); }   // 1초 0.75번, 방어 30이면 피해가 2/3
   console.log('원정 규칙 통과'); }
 const arg=process.argv[2];
 // 원정 성공률. 기준은 강화하지 않은 1성 4명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%
