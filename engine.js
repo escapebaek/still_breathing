@@ -217,7 +217,7 @@ function pullGear(g, rnd = Math.random) {
 const COLS = 7, ROWS = 8, MINE = 4;        // 위 4줄(0~3)이 적, 아래 4줄(4~7)이 아군
 const rangeOf = job => HEROES[job].range || { war: 1, rog: 1, mag: 3, cle: 3 }[HEROES[job].w];
 // 고른 숨: 숨이 at 이상 남아 있는 용병은 주는 피해가 늘고 받는 피해가 준다. 스킬이 없거나 숨을 아끼는 용병이 버티는 힘이다
-const CALM = { at: 0.8, hit: 0.6, guard: 0.5 };
+const CALM = { at: 0.8, hit: 0.45, guard: 0.45 };
 // 숨이 0이 되면 나오는 질식 효과. 1~3성은 이 공용 4종을 나눠 쓴다
 const CHOKE = {
   fury: { name: '격분', desc: '4초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
@@ -274,10 +274,14 @@ function unit(g, id, run) {
   if (run) { const r = g.run; u.hp = Math.max(1, Math.round(u.max * r.st[id].hp)); u.br = u.mp * r.st[id].mp; u.sh = 60 * (r.bag.shield || 0); }
   return u;
 }
+// 다음 전투에 설 네 명. 지난번에 싸웠거나 골라 둔 용병부터
+const lineup = (g, party) => { const last = g.line || []; return [...party.filter(h => last.includes(h)), ...party.filter(h => !last.includes(h))].slice(0, FIELD); };
+// 원정 길 위에서 다음 전투에 설 용병을 바꾼다
+function relay(g, out, inn) { const r = g.run; if (!r || r.phase === 'fight' || r.phase === 'end') return false; const L = lineup(g, r.party), i = L.indexOf(out); if (i < 0 || !r.party.includes(inn) || L.includes(inn)) return false; L[i] = inn; g.line = L; return true; }
 // S: { foes, pow }, stage: 배경 번호, run: 원정인가. 파티에서 네 명만 판에 서고 나머지는 대기석에 앉는다. 지난번에 싸운 용병부터 세운다
 function spawn(g, S, stage, party, run, rnd) {
   if (!party.length) return null;
-  const last = g.line || [], line = [...party.filter(h => last.includes(h)), ...party.filter(h => !last.includes(h))].slice(0, FIELD), at = seats(g, line);
+  const line = lineup(g, party), at = seats(g, line);
   return g.battle = {
     v: 4, stage, go: false, over: null, hold: 0,
     event: null,
@@ -346,7 +350,7 @@ const ROAD = [
   cell('마지막 모닥불', 3, ['camp']),
   cell('용의 둥지', 5, ['boss'], 1.92, [['dragon', 'bat', 'bat', 'bat']]),
 ];
-const RUN = { pow: 1, lives: 3, heal: 0.12, air: 0.3, camp: 0.4, keep: 0.5 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
+const RUN = { pow: 1, lives: 3, heal: 0.12, air: 0.3, camp: 0.4, keep: 0.5, crowd: 0.018 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
 const BOONS = {
   atk: { name: '핏빛 숫돌', ic: 'atk', desc: '공격 +12%' },
   hp: { name: '곰 가죽', ic: 'hp', desc: '최대 체력 +15%' },
@@ -357,6 +361,8 @@ const BOONS = {
   shield: { name: '뼈 부적', ic: 'def', desc: '방어막 60을 두르고 전투 시작' },
   slow: { name: '연막탄', ic: 'ev', desc: '적이 처음 1.5초 동안 움직이지 못한다' },
 };
+// 파티가 크면 지친 용병을 바꿔 가며 싸울 수 있으므로 적도 강해진다
+const crowd = n => 1 + RUN.crowd * Math.max(0, n - FIELD);
 const clamp = v => Math.max(0, Math.min(1, v));
 const each = (r, f) => r.party.forEach(h => f(r.st[h], h));
 const runStats = (g, h) => { const r = g.run, s = r.base[h], n = k => r.bag[k] || 0;
@@ -377,7 +383,7 @@ function enter(g, kind, rnd = Math.random) {
   r.news = []; r.kind = kind;
   if (kind === 'camp' || kind === 'event') { r.phase = kind; return r; }
   r.phase = 'fight';
-  const b = spawn(g, { foes: r.foes, pow: C.pow * RUN.pow }, C.scene, r.party, true, rnd);
+  const b = spawn(g, { foes: r.foes, pow: C.pow * RUN.pow * crowd(r.party.length) }, C.scene, r.party, true, rnd);
   Object.assign(b, { run: true, title: `${r.n}/${ROAD.length} ${C.name}`, hold: 1.5 * (r.bag.slow || 0) });
   return r;
 }
@@ -437,5 +443,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
