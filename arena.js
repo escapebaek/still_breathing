@@ -5,23 +5,25 @@ const CHOKE_T = 4, REST = 0.4, AIR = 1.6, STEP = 0.4, LIMIT = 60;   // 질식 �
 const cube = (c, r) => [c - (r - (r & 1)) / 2, r];
 function dist(a, b) { const [q, r] = cube(a.c, a.r), [s, t] = cube(b.c, b.r), x = q - s, y = r - t; return (Math.abs(x) + Math.abs(y) + Math.abs(x + y)) / 2; }
 const near = (c, r) => (r & 1 ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]] : [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]]).map(([x, y]) => [c + x, r + y]).filter(([x, y]) => x >= 0 && x < W && y >= 0 && y < H);
-const pace = spd => 0.55 * (spd / 80) ** 0.7;      // 1초에 공격하는 횟수
 function start(b) {
   const s = { t: 0, units: [], ev: [], over: null, event: b.event?.k || null }, K = E.kins(b.heroes.map(h => h.job));
   const add = o => s.units.push({ cd: 0.4, sk: 1, step: 0, stun: 0, sh: 0, buffs: {}, hits: 0, struck: 0, kills: 0, dealt: 0, healed: 0, chokes: 0, oops: 0, i: s.units.length, ...o });
-  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, save: h.save, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: pace(h.spd) * (K.includes('rog') ? 1.15 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR * (K.includes('mag') ? 1.4 : 1), sh: h.sh || 0, choke: E.HEROES[h.job].choke,
-    skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: S.cost, mult: S.mult || 1, pw: E.skillPower(h.sk[k]) }; }) });
-  for (const f of b.foes) add({ ...f, side: 'foe', rate: pace(f.spd), range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
+  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, save: h.save, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: h.spd * (K.includes('rog') ? 1.15 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR * (K.includes('mag') ? 1.4 : 1), sh: h.sh || 0, choke: E.HEROES[h.job].choke,
+    skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: S.cost, mult: S.mult || 1, shield: S.shield, pw: E.skillPower(h.sk[k]) }; }) });
+  for (const f of b.foes) add({ ...f, side: 'foe', rate: f.spd, range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
   return s;
 }
 const alive = (s, side) => s.units.filter(u => u.hp > 0 && (!side || u.side === side));
 const foesOf = (s, u) => { const L = alive(s, u.side === 'hero' ? 'foe' : 'hero'), seen = L.filter(x => !x.hidden); return seen; };
 const has = (s, u, k) => (u.buffs[k] || 0) > s.t;
 const best = (L, f) => L.reduce((m, x) => { const v = f(x); return !m || v < m.v || v === m.v && x.i < m.x.i ? { x, v } : m; }, null)?.x;
+const soak = def => 60 / (60 + def);   // 방어로 줄고 남는 피해의 비율. 방어 20이면 75%, 60이면 50%
 const mad = (s, u) => u.side === 'hero' && u.stun > s.t;
+const calm = (s, u) => u.side === 'hero' && !mad(s, u) && u.br >= u.maxbr * E.CALM.at;
+// 피해 = 공격 × 배수 × 60 ÷ (60 + 상대 방어). pierce면 방어를 무시한다. 방어막이 먼저 깎이고 남은 만큼 체력이 준다
 function hurt(s, u, t, mult, pierce) {
   if (t.hp <= 0) return;
-  const n = Math.max(1, Math.round(u.atk * mult * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : 60 / (60 + t.def)) * (mad(s, t) ? 1.5 : 1)));
+  const n = Math.max(1, Math.round(u.atk * mult * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : soak(t.def)) * (mad(s, t) ? 1.5 : 1) * (calm(s, u) ? 1 + E.CALM.hit : 1) * (calm(s, t) ? 1 - E.CALM.guard : 1)));
   const own = u.side === t.side, d = drop(s, t, n, u.id, own);
   if (own) u.oops += d; else { u.dealt += d; if (t.hp <= 0) u.kills++; }
   if (t.hp > 0 && !own) t.struck++;
@@ -66,10 +68,11 @@ function path(s, u, t) {
   return k.split(',').map(Number);
 }
 // 스킬마다: ok는 지금 쓸 만한지, run은 효과. L은 닿을 수 있는 적, t는 노리는 적
+const wall = (u, K) => Math.round((K.shield[0] + u.def * K.shield[1]) * K.pw);
 const round = (L, t) => L.filter(x => dist(x, t) <= 1);
 const CAST = {
-  taunt: { ok: (s, u, t, L) => L.some(x => dist(u, x) <= 2), run: (s, u, t, L, K) => { u.sh += Math.round((40 + u.def * 3) * K.pw); L.filter(x => dist(u, x) <= 2).forEach(x => { x.buffs.taunted = s.t + 3; x.tauntBy = u.id; }); } },
-  guard: { ok: (s, u, t, L) => !u.sh && L.some(x => dist(u, x) <= 3), run: (s, u, t, L, K) => { K.hit = alive(s, 'hero').filter(x => dist(x, u) <= 1); K.hit.forEach(x => { x.sh += Math.round((35 + u.def * 2) * K.pw); }); } },
+  taunt: { ok: (s, u, t, L) => L.some(x => dist(u, x) <= 2), run: (s, u, t, L, K) => { u.sh += wall(u, K); L.filter(x => dist(u, x) <= 2).forEach(x => { x.buffs.taunted = s.t + 3; x.tauntBy = u.id; }); } },
+  guard: { ok: (s, u, t, L) => !u.sh && L.some(x => dist(u, x) <= 3), run: (s, u, t, L, K) => { K.hit = alive(s, 'hero').filter(x => dist(x, u) <= 1); K.hit.forEach(x => { x.sh += wall(u, K); }); } },
   snipe: { run: (s, u, t, L, K) => hurt(s, u, best(L.filter(x => dist(u, x) <= u.range), x => x.hp), K.mult * K.pw, true) },
   plague: { run: (s, u, t, L, K) => round(L, t).forEach(x => { x.buffs.weak = s.t + 4; hurt(s, u, x, K.mult * K.pw); }) },
   spin: { ok: (s, u, t, L) => L.some(x => dist(u, x) <= 2), run: (s, u, t, L, K) => L.filter(x => dist(u, x) <= 2).forEach(x => hurt(s, u, x, K.mult * K.pw)) },
@@ -137,5 +140,5 @@ function tick(s) {
   return s;
 }
 function run(b) { const s = start(b); while (!s.over) tick(s); return s; }
-root.Arena = { DT, LIMIT, CAST, dist, start, tick, run, alive };
+root.Arena = { DT, LIMIT, CAST, soak, calm, dist, start, tick, run, alive };
 })(typeof window === 'undefined' ? globalThis : window);
