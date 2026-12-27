@@ -49,7 +49,13 @@ function home() {
 // ---- 원정 ---- 길, 전리품, 야영지, 사건, 결과 화면
 const KIND = { fight: ['싸운다', '이기면 전리품 1개'], elite: ['강적과 싸운다', '이기면 전리품 2개'], boss: ['보스와 싸운다', '이기면 전리품 2개'], event: ['샛길로 들어간다', '무슨 일이 있을지 모른다'], camp: ['불을 피운다', '쉬거나 짐을 뒤진다'] };
 const track = r => `<ol class="track">${E.ROAD.map((c, i) => { const n = i + 1, on = n === r.n, k = c.kinds.length > 1 ? '갈림길' : { fight: '전투', boss: '보스', camp: '야영' }[c.kinds[0]]; return `<li class="${n < r.n || r.end?.how === 'won' ? 'past' : on ? 'on' : ''} k-${c.kinds[0]}" ${on ? 'aria-current="step"' : ''}><b>${n}</b><small>${k}</small></li>`; }).join('')}</ol>`;
-const squad = r => `<div class="squad">${r.party.map(h => { const s = r.st[h], S = E.runStats(g, h), hp = Math.max(1, Math.round(S.hp * s.hp)), mp = Math.round(S.mp * s.mp), k = s.mp < .3 ? 'panic' : s.mp < .6 ? 'pant' : ''; return `<div>${face(h)}<span><b>${M(h).name} <small class="jb">${J(h).name}</small></b>${xpBar(h)}<span class="mini"><i style="width:${100 * s.hp}%"></i><b>${hp}/${S.hp}</b></span><span class="mini mp ${k}"><i style="width:${100 * s.mp}%"></i><b>${mp}/${S.mp}</b></span><span class="sks">${['A'].map(x => `<i class="${r.sk[h][x] ? 'on' : ''}">${E.skillOf(M(h).job, x).name}${r.sk[h][x] > 1 ? ` ${r.sk[h][x]}` : r.sk[h][x] ? '' : ' 없음'}</i>`).join('')}</span></span></div>`; }).join('')}</div>`;
+const mates4 = (r, L, tap) => `<div class="squad">${L.map(h => { const s = r.st[h], S = E.runStats(g, h), hp = Math.max(1, Math.round(S.hp * s.hp)), mp = Math.round(S.mp * s.mp), k = s.mp < .3 ? 'panic' : s.mp < .6 ? 'pant' : ''; return `<${tap ? `button data-relay="${h}" aria-pressed="${look === h}"` : 'div'}>${face(h)}<span><b>${M(h).name} <small class="jb">${J(h).name}</small></b>${xpBar(h)}<span class="mini"><i style="width:${100 * s.hp}%"></i><b>${hp}/${S.hp}</b></span><span class="mini mp ${k}"><i style="width:${100 * s.mp}%"></i><b>${mp}/${S.mp}</b></span><span class="sks">${['A'].map(x => `<i class="${r.sk[h][x] ? 'on' : ''}">${E.skillOf(M(h).job, x).name}${r.sk[h][x] > 1 ? ` ${r.sk[h][x]}` : r.sk[h][x] ? '' : ' 없음'}</i>`).join('')}</span></span></${tap ? 'button' : 'div'}>`; }).join('')}</div>`;
+// 전투와 전투 사이에 다음에 나갈 네 명을 고른다. 위아래에서 한 명씩 누르면 바뀐다
+function squad(r) {
+  if (r.party.length <= E.FIELD || r.phase === 'end') return mates4(r, r.party, false);
+  const L = E.lineup(g, r.party), rest = r.party.filter(h => !L.includes(h)), on = look && r.party.includes(look);
+  return `<section class="relay"><h3>다음 전투에 나갈 ${E.FIELD}명 <small>${on ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 ${L.includes(look) ? '대기석' : '위'}에서 누르세요` : '바꿀 용병을 누르세요'}</small></h3>${mates4(r, r.party.filter(h => L.includes(h)), true)}<h3>대기석 <small>이길 때마다 체력과 숨을 회복하고 경험치를 절반 얻습니다</small></h3>${mates4(r, rest, true)}</section>`;
+}
 const lives = r => `<span class="lives" title="전멸하면 하나를 잃고, 같은 전투에 다시 도전할 수 있습니다">남은 기회 ${Array.from({ length: E.RUN.lives }, (_, i) => `<i class="${i < r.lives ? 'on' : ''}"></i>`).join('')}<b>${r.lives}</b></span>`;
 const bag = r => Object.keys(r.bag).length ? `<div class="bag">${Object.entries(r.bag).map(([k, n]) => `<span title="${E.BOONS[k].desc}">${ico(E.BOONS[k].ic)}${E.BOONS[k].name}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>` : '';
 function road() {
@@ -68,7 +74,7 @@ function road() {
 // 파티 고르기. 고른 파티가 원정과 연습 전투에 나간다
 const partyOf = i => i === g.cur ? g.party : g.teams[i];
 const ptabs = () => `<div class="ptabs" role="group" aria-label="파티">${g.teams.map((_, i) => `<button data-team="${i}" aria-pressed="${i === g.cur}">${i + 1}파티 <small>${partyOf(i).length}/${E.SIZE}</small></button>`).join('')}</div>`;
-const map = () => `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고, 지친 용병은 대기석에서 쉬게 할 수 있습니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${g.party.length ? `${g.party.map(h => M(h).name).join(', ')}. 파티와 장비는 출발할 때의 것이 끝까지 갑니다.` : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}</small></p></div><button class="go" data-run ${g.party.length ? '' : 'disabled'}>원정 떠나기</button></section>
+const map = () => `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고, 전투가 끝날 때마다 다음에 나갈 용병을 바꿀 수 있습니다. 대신 파티가 네 명보다 크면 적도 강해집니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${g.party.length ? `${g.party.map(h => M(h).name).join(', ')}. 파티와 장비는 출발할 때의 것이 끝까지 갑니다.${g.party.length > E.FIELD ? ` <b class="bad">${g.party.length}명이 떠나면 적이 ${Math.round((E.crowd(g.party.length) - 1) * 100)}% 강해집니다.</b>` : ''}` : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}</small></p></div><button class="go" data-run ${g.party.length ? '' : 'disabled'}>원정 떠나기</button></section>
 <h2 class="prac">연습 전투</h2><p><small>전투마다 체력은 모두 회복되고, 져도 용병이 죽지 않습니다. 이기면 경험치도 얻습니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
 <div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared || !g.party.length ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드, 경험치 ${E.stageXp(i)}</small></button>`).join('')}</div>
 ${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
@@ -89,7 +95,7 @@ function battle() {
   const b = g.battle, prep = !b.go; let cells = '';
   for (let r = 0; r < E.ROWS; r++) for (let c = 0; c < E.COLS; c++) { const my = r >= E.MINE, h = my && b.heroes.find(x => x.c === c && x.r === r), T = my && prep ? 'button' : 'i'; cells += `<${T} class="hx ${my ? 'my' : ''}" data-c="${c}" data-r="${r}" ${T === 'button' ? `aria-label="${r - 3}번째 줄 ${c + 1}번째 칸${h ? `, ${h.name}` : ', 빈 칸'}"` : ''} style="left:${X(c, r)}%;top:${Y(r)}%"></${T}>`; }
   return `<div class="fbar"><h2>${b.title || `${b.stage + 1}. ${E.STAGES[b.stage].name}`}</h2>${b.run ? lives(g.run) : ''}<button data-fast aria-pressed="${fast}">2배속</button><button data-quit ${b.run && b.go ? 'hidden' : ''}>${b.over ? '나가기' : prep && !b.run ? '나가기' : '후퇴'}</button></div>
-  ${omen(b)}<div class="field"><div class="scene hexb ${prep ? 'prep' : ''}" style="background-image:url(${Art.ground(b.stage)})">${cells}${units(b).map(u => `<div class="hu ${u.side} ${u.boss ? 'boss' : ''} ${Art.custom[u.kind]?.startsWith('data:') ? 'cu' : ''}" data-id="${u.id}" style="${at(u)}"><span class="hb"><i></i><b></b></span>${u.side === 'hero' ? `<span class="hb br"><i></i><b></b></span>${rankTag(u.id)}` : ''}${body(u.kind)}<button data-u="${u.id}" aria-label="${u.name}"></button></div>`).join('')}</div></div>
+  ${omen(b)}<div class="field"><div class="scene hexb ${prep ? 'prep' : ''}" style="background-image:url(${Art.ground(b.stage)})">${cells}${units(b).map(u => `<div class="hu ${u.side} ${u.boss ? 'boss' : ''} ${Art.big(u.kind) ? 'cu' : ''}" data-id="${u.id}" style="${at(u)}"><span class="hb"><i></i><b></b></span>${u.side === 'hero' ? `<span class="hb br"><i></i><b></b></span>${rankTag(u.id)}` : ''}${body(u.kind)}<button data-u="${u.id}" aria-label="${u.name}"></button></div>`).join('')}</div></div>
   <div class="cmd" id="cmd"></div>`;
 }
 // 운명의 주사위 띠. 굴리기 전에는 긍정이 나올 눈만, 굴린 뒤에는 결과를 보여 준다
@@ -336,10 +342,11 @@ document.addEventListener('click', ev => {
   if (!('home' in d)) homeAsk = false;
   if (d.go) { if (d.go === 'map' && view === 'map' && b && !b.over) return; if (b && b.over) g.battle = null; results = []; go(d.go); }
   else if (d.team) { E.team(g, +d.team); pos = put = null; if (view === 'team') sel = g.party[0] || E.mercs(g)[0]; render(); }
+  else if (d.relay) { const r = g.run, L = E.lineup(g, r.party), a = look, b2 = d.relay; if (a && r.party.includes(a) && L.includes(a) !== L.includes(b2)) { E.relay(g, L.includes(a) ? a : b2, L.includes(a) ? b2 : a); look = null; } else look = a === b2 ? null : b2; render(); }
   else if (d.stage) { if (g.run || !g.party.length) return; E.startBattle(g, +d.stage); look = null; go('map'); }
   else if ('quit' in d && b && !b.over && !quitAsk && (b.run || b.go)) { quitAsk = true; t.textContent = b.run ? '골드 절반만' : '정말 후퇴'; setTimeout(() => { quitAsk = false; const q = $('[data-quit]'); if (q && g.battle && !g.battle.over) q.textContent = '후퇴'; }, 3000); }
   else if ('leave' in d || 'quit' in d) { quitAsk = false; if (b?.run && !b.over?.win && g.run.phase !== 'end') E.endRun(g, 'fled'); g.battle = null; go('map'); }
-  else if ('on' in d) { g.battle = null; go('map'); }
+  else if ('on' in d) { g.battle = null; look = null; go('map'); }
   else if ('run' in d) { g.battle = null; look = null; E.startRun(g); go('map'); }
   else if (d.enter) { look = null; E.enter(g, d.enter); go('map'); }
   else if (d.loot) { E.takeLoot(g, d.loot); go('map'); }

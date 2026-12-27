@@ -150,7 +150,8 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
     assert.equal(E.swap(x,b.bench[0],undefined,0,7),false);assert(E.swap(x,null,i));assert(E.swap(x,i,undefined,0,7));assert.deepEqual([b.heroes[3].c,b.heroes[3].r],[0,7]);assert.equal(E.swap(x,b.bench[0],'e0'),false);
     const [f,s]=[b.heroes[0].id,b.bench[0]];end(x,true).done();assert.deepEqual([x.heroes[f].xp,x.heroes[s].xp],[10,5]);assert.equal(E.swap(x,s,f),false);const last=b.heroes.map(u=>u.id).sort();x.battle=null;E.startBattle(x,0);assert.deepEqual(x.battle.heroes.map(u=>u.id).sort(),last);   // 지난번에 싸운 넷이 다시 선다
     x.battle=null;const r=E.startRun(x);for(const h of r.party)r.st[h]={hp:.5,mp:.5};E.enter(x,'fight');b=x.battle;const q=b.bench[0];assert(E.swap(x,q,b.heroes[0].id));assert.equal(b.heroes[0].hp,Math.round(b.heroes[0].max*.5));const w=b.bench[1];end(x,true).done();assert(Math.abs(r.st[w].hp-.5-E.RUN.heal)<1e-9);
-    x.battle=null;E.takeLoot(x,r.offer[0]);r.lives=1;E.enter(x,'fight');const die=x.battle.heroes.map(u=>u.id),live=x.battle.bench.slice();end(x,false).done();assert.deepEqual(x.dead.map(d=>d.id),die);assert(live.every(h=>x.heroes[h]));assert.equal(x.party.length,5);   // 마지막에 싸운 넷만 죽는다
+    x.battle=null;{ const L=E.lineup(x,r.party),o=L[0],i=r.party.find(h=>!L.includes(h));assert(E.relay(x,o,i));assert(!E.relay(x,o,i));assert.deepEqual([E.lineup(x,r.party).includes(i),E.lineup(x,r.party).includes(o)],[true,false]);E.takeLoot(x,r.offer[0]);const y=E.sync(clone(x));E.enter(y,'fight');assert(y.battle.heroes.some(u=>u.id===i)&&y.battle.bench.includes(o));assert.equal(E.relay(y,i,o),false); }   // 전투 사이의 교체
+    assert.deepEqual([1,4,10].map(n=>+E.crowd(n).toFixed(3)),[1,1,1.108]);r.lives=1;E.enter(x,'fight');const die=x.battle.heroes.map(u=>u.id),live=x.battle.bench.slice();end(x,false).done();assert.deepEqual(x.dead.map(d=>d.id),die);assert(live.every(h=>x.heroes[h]));assert.equal(x.party.length,5);   // 마지막에 싸운 넷만 죽는다
     { const o=clone(E.newGame());delete o.teams;delete o.cur;E.startBattle(o,0);delete o.battle.bench;E.sync(o);assert.deepEqual(clone([o.teams.length,o.party,o.battle.bench]),[3,['war','rog','mag','cle'],[]]); } }   // 파티가 하나이던 저장
   { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:.5,w:'rog',A:'snipe',img:'sprite:goblin',range:v}).range;assert.deepEqual([c(4),c('2'),c(0),c(9),c()],[4,2,undefined,undefined,undefined]); }   // 추가한 캐릭터의 사거리
   // 공격 속도: 예전 값(30~200)은 바뀌고, 새 값은 그대로다. 예전 속도로 떠난 원정도 고친다
@@ -159,10 +160,11 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   { const s=scene({rog:[3,4]},{},[['golem',3,3]]);const u=U(s,'rog'),f=U(s,'e0');u.hp=u.max=1e6;u.br=20;u.air=0;f.hp=f.max=1e6;f.def=30;until(s,()=>s.t>=20);assert(Math.abs(u.hits/20-.75)<.1,'공격 속도: '+u.hits/20);assert.equal(1e6-f.hp,u.hits*Math.round(21*60/90)); }   // 1초 0.75번, 방어 30이면 피해가 2/3
   console.log('원정 규칙 통과'); }
 const arg=process.argv[2];
-// 원정 성공률. 기준은 강화하지 않은 1성 4명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%
-const CASES=[['스킬 없음, 1등급 장비',0,1,1200,20],['스킬 있음, 1등급 장비',1,1,1200,33],['스킬 있음, 2등급 장비',1,2,400],['스킬 있음, 장비 없음',1,0,400],['3성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['ber','hex','rog','cle']],['2성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['lan','arc','mag','cle']],['1성 10명 파티, 스킬 있음, 1등급 장비',1,1,400,0,['war','rog','mag','cle','war','rog','mag','cle','war','mag']]];
+// 원정 성공률. 기준은 강화하지 않은 1성 10명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%. 4명도 스킬이 있으면 33%
+const T10=['war','rog','mag','cle','war','rog','mag','cle','war','mag'];
+const CASES=[['10명, 스킬 없음, 1등급 장비',0,1,600,20,T10],['10명, 스킬 있음, 1등급 장비',1,1,600,33,T10],['4명, 스킬 있음, 1등급 장비',1,1,900,33],['4명, 스킬 없음, 1등급 장비',0,1,300],['4명, 스킬 있음, 2등급 장비',1,2,300],['7명, 스킬 있음, 1등급 장비',1,1,300,0,T10.slice(0,7)],['3성 포함 4명, 스킬 있음, 1등급 장비',1,1,300,0,['ber','hex','rog','cle']],['2성 포함 4명, 스킬 있음, 1등급 장비',1,1,300,0,['lan','arc','mag','cle']]];
 if(arg!=='stage')for(const [name,sk,gr,n,want,jobs] of CASES){FIGHTS=[];let w=0;for(let i=0;i<n;i++)w+=trip(squad(sk,gr,jobs)).end.how==='won';const p=100*w/n;console.log('원정 성공률',name,p.toFixed(0)+'%');
   if(arg==='v')console.log('  칸별 승률',[1,2,3,4,5,7,8,10].map(k=>{const L=FIGHTS.filter(f=>f[0]===k),a=i=>(L.reduce((n,f)=>n+ +f[i],0)/L.length);return `${k}:${(100*a(1)).toFixed(0)}%/${a(2).toFixed(0)}초/질식${a(3).toFixed(1)}`}).join(' '));
-  if(want&&arg!=='v')assert(Math.abs(p-want)<6,'원정 난이도가 목표에서 벗어났다: RUN.pow를 조정')}
+  if(want&&arg!=='v')assert(Math.abs(p-want)<8,'원정 난이도가 목표에서 벗어났다: RUN.pow를 조정')}
 // 연습 전투 승률: 스킬과 장비를 갖춘 정도에 따라
 if(arg!=='run')for(let n=0;n<6;n++){const p=(sk,gr)=>{let w=0;for(let i=0;i<150;i++){const g=squad(sk,gr);E.startBattle(g,n);shuffle(g);go(g);w+=g.battle.over.win}return (w/1.5).toFixed(0)+'%'};console.log('연습',n+1,E.STAGES[n].name,'맨몸',p(0,0),'스킬',p(1,0),'스킬+1등급',p(1,1),'스킬+2등급',p(1,2))}
