@@ -4,8 +4,8 @@ const E = Engine, BASE = Object.keys(E.HEROES), CK = 'merc-roster-1', $ = s => d
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['공격 속도', 0.55] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
-let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, w: 'war', choke: 'fury', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
+let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }, bits = 0, del = null, msg = '';
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 0, w: 'war', choke: 'fury', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
 let d = blank();
 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
@@ -72,19 +72,20 @@ const html = () => `${golds()}<div class="two"><section class="box"><h2>${d.id ?
 <div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
 <h3>모션과 스킬 효과 (없어도 됩니다)</h3><div id="amo">${moves()}</div>
-<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 공격하는 횟수입니다. 사거리는 무기로 정해집니다 (검과 단검 1칸, 지팡이와 철퇴 3칸).</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
+<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 공격하는 횟수입니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
 <h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '1성'], [2, '2성'], [3, '3성']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과</label>${sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).filter(([, c]) => !c.unique).map(([k, c]) => [k, `${c.name}: ${c.desc}`])), d.choke)}
+<h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 활처럼 멀리 쏘면 4칸</label>${sel('arange', { 0: '무기에 맞춤 (검, 단검 1칸 / 지팡이, 철퇴 3칸)', 1: '1칸', 2: '2칸 (창)', 3: '3칸', 4: '4칸 (활)' }, String(d.range || 0))}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
 <h2>추가한 캐릭터</h2><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><div id="clist">${list()}</div></section></div>`;
 
 // ---- 모션과 효과 ----
 // 캐릭터 시트 384x240(48칸 가로 8, 세로 5줄), 효과 512x64(64칸 8개). 같은 비율로 확대한 그림도 받아 줄인다
-let note = '';
+let note = '', dot = '';
 const moves = () => `<label for="ash">캐릭터 시트 한 장 (384×240)</label><input id="ash" type="file" data-mo="all" accept="image/png,image/gif,image/webp">
 <p id="amonote" class="gold" role="status">${note}</p><div class="mos">${Art.MOVES.map(([k, n, c], i) => `<div><b>${n}</b>${d.sheet && d.rows[i] === '1' ? `<span class="ani a-${k}" style="background-image:url(${d.sheet})"></span>` : '<small class="none">없음</small>'}<label for="am${i}"><small>${n} 한 줄만 (${c * 48}×48)</small></label><input id="am${i}" type="file" data-mo="${i}" accept="image/png,image/gif,image/webp"></div>`).join('')}
 ${['A'].map(s => `<div><b>스킬 효과</b>${d['fx' + s] ? `<i class="fxs" style="background-image:url(${d['fx' + s]})"></i>` : '<small class="none">없음</small>'}<label for="af${s}"><small>8칸 한 줄 (512×64)</small></label><input id="af${s}" type="file" data-mo="fx${s}" accept="image/png,image/gif,image/webp"></div>`).join('')}</div>
@@ -130,13 +131,13 @@ async function motion(k, f) {
   if (rows[0] !== '1') return say(row > 0 ? '대기 줄을 먼저 올려 주세요.' : '대기 첫 칸이 비어 있습니다. 첫 줄이 대기 동작이어야 합니다.');
   const u = pack(sh, 200000); if (!u) return say('그림이 너무 복잡합니다. 색 수를 줄여 주세요.');
   d.sheet = u; d.rows = rows;
-  if (row <= 0) { const keep = [src, opt]; src = sh; opt = { cell: 48, x: 0, y: 0, bg: false, flip: false }; d.img = make(); [src, opt] = keep; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
+  if (row <= 0) { const keep = [src, opt]; src = sh; opt = { cell: 48, x: 0, y: 0, bg: false, flip: false, lone: false }; d.img = make(); [src, opt] = keep; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
   say(`${row < 0 ? '시트를' : `${Art.MOVES[row][1]} 줄을`} 넣었습니다.${holes.length ? ` 빈 칸이 있습니다: ${holes.join(', ')}.` : ''}${scaled}`);
 }
 
 // ---- 그림 처리 ----
 const tool = () => src ? `<div class="pre"><label for="acell">시트에서 한 칸 고르기</label><select id="acell">${[0, 8, 16, 24, 32, 48, 64].map(n => `<option value="${n}" ${n === opt.cell ? 'selected' : ''}>${n ? `${n}×${n} 칸` : '그림 전체 사용'}</option>`).join('')}</select>
-<label><input type="checkbox" id="abg" ${opt.bg ? 'checked' : ''}> 단색 배경 지우기</label><label><input type="checkbox" id="aflip" ${opt.flip ? 'checked' : ''}> 좌우 뒤집기</label></div>${opt.cell ? '<small>아래 그림에서 쓸 칸을 누르세요.</small>' : ''}<div class="scroll"><canvas id="asheet"></canvas></div>` : '';
+<label><input type="checkbox" id="abg" ${opt.bg ? 'checked' : ''}> 단색 배경 지우기</label><label><input type="checkbox" id="aflip" ${opt.flip ? 'checked' : ''}> 좌우 뒤집기</label>${bits ? `<label><input type="checkbox" id="alone" ${opt.lone ? 'checked' : ''}> 몸에서 떨어진 작은 조각 ${bits}개 빼기</label>` : ''}</div>${dot ? `<p class="gold" role="status">${dot}</p>` : ''}${opt.cell ? '<small>아래 그림에서 쓸 칸을 누르세요.</small>' : ''}<div class="scroll"><canvas id="asheet"></canvas></div>` : '';
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 function drawSheet() {
   const c = $('#asheet'); if (!c || !src) return;
@@ -144,6 +145,23 @@ function drawSheet() {
   const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
   if (opt.cell) { const s = opt.cell * z; x.strokeStyle = '#5fe0cf55'; for (let a = 0; a <= c.width; a += s) x.strokeRect(a, 0, 0, c.height); for (let b = 0; b <= c.height; b += s) x.strokeRect(0, b, c.width, 0); x.strokeStyle = '#ffd166'; x.lineWidth = 3; x.strokeRect(opt.x * s, opt.y * s, s, s); }
   c.dataset.z = z;
+}
+// 크게 저장한 도트 그림에서 도트 한 칸의 크기와 시작 위치를 찾는다. 색이 바뀌는 자리가 일정한 간격에 몰려 있으면 그 간격이 한 칸이다
+function dots(c) {
+  const w = c.width, h = c.height, p = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const edges = (n, m, at) => { const E = new Array(n).fill(0); for (let j = 3; j < m; j += Math.max(1, m >> 7)) for (let i = 1; i < n; i++) { const a = at(i, j) * 4, b = at(i - 1, j) * 4; if (Math.abs(p[a] - p[b]) + Math.abs(p[a + 1] - p[b + 1]) + Math.abs(p[a + 2] - p[b + 2]) + Math.abs(p[a + 3] - p[b + 3]) > 60) E[i]++; } return E; };
+  const X = edges(w, h, (i, j) => j * w + i), Y = edges(h, w, (i, j) => i * w + j);
+  const phase = (E, s) => { const S = new Array(s).fill(0); let all = 0; E.forEach((v, i) => { S[i % s] += v; all += v; }); const V = S.map((v, i) => s < 8 ? v : v + S[(i + 1) % s] + S[(i + s - 1) % s]), k = V.indexOf(Math.max(...V)); return [all ? V[k] / all : 0, k]; };
+  for (let s = Math.min(64, Math.min(w, h) >> 3); s >= 4; s--) { const [a, x] = phase(X, s), [b, y] = phase(Y, s); if (Math.min(a, b) > .65) return { s, x, y }; }
+  return null;
+}
+// 몸에서 떨어져 있는 작은 조각(그림 도구가 남긴 표시, 튄 점)을 지운다. 지운 개수를 돌려준다
+function tidy(im) {
+  const { width: w, height: h, data: p } = im, id = new Int32Array(w * h), L = [];
+  for (let s = 0; s < w * h; s++) { if (id[s] || p[s * 4 + 3] <= 8) continue; const q = [s], n = L.length + 1, all = []; id[s] = n;
+    while (q.length) { const a = q.pop(), x = a % w, y = (a - x) / w; all.push(a); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const u = x + i, v = y + j, b = v * w + u; if (u >= 0 && u < w && v >= 0 && v < h && !id[b] && p[b * 4 + 3] > 8) { id[b] = n; q.push(b); } } }
+    L.push(all); }
+  const top = Math.max(...L.map(x => x.length)), small = L.filter(x => x.length < top * .04); small.flat().forEach(a => { p[a * 4 + 3] = 0; }); return small.length;
 }
 function make() {               // 자르기 → 배경 제거 → 여백 정리 → 정사각형, 최대 64px
   const s = opt.cell, w = s || src.width, h = s || src.height, c = cv(w, h), x = c.getContext('2d', { willReadFrequently: true });
@@ -155,6 +173,7 @@ function make() {               // 자르기 → 배경 제거 → 여백 정리
     while (q.length) { const n = q.pop(), i = n * 4; if (!same(i)) continue; p[i + 3] = 0; const a = n % w; if (a) q.push(n - 1); if (a < w - 1) q.push(n + 1); if (n >= w) q.push(n - w); if (n < w * (h - 1)) q.push(n + w); }
     x.putImageData(im, 0, 0);
   }
+  const copy = new ImageData(new Uint8ClampedArray(p), w, h); bits = tidy(copy); if (opt.lone && bits) { p.set(copy.data); x.putImageData(im, 0, 0); }
   let l = w, t = h, r = -1, b = -1;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (p[(j * w + i) * 4 + 3] > 8) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, j); b = Math.max(b, j); }
   if (r < 0) return '';
@@ -170,8 +189,9 @@ async function load(f) {
   try {
     const u = URL.createObjectURL(f), i = new Image(); i.src = u; await i.decode();
     if (i.width > 4096 || i.height > 4096) { err('그림이 너무 큽니다. 가로세로 4096px 이하로 올려 주세요.'); return; }
-    src = cv(i.width, i.height); src.getContext('2d').drawImage(i, 0, 0); URL.revokeObjectURL(u);
-    opt = { cell: 0, x: 0, y: 0, bg: false, flip: false }; refresh();
+    src = cv(i.width, i.height); src.getContext('2d').drawImage(i, 0, 0); URL.revokeObjectURL(u); dot = '';
+    const D = dots(src); if (D) { const W = Math.floor((src.width - D.x) / D.s), H = Math.floor((src.height - D.y) / D.s), c = cv(W * D.s, H * D.s); c.getContext('2d').drawImage(src, -D.x, -D.y); dot = `도트 한 칸이 ${D.s}픽셀인 그림이라 원래 크기 ${W}×${H}로 되돌렸습니다.`; src = fit(c, W, H); }
+    opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }; refresh();
   } catch { err('그림을 읽지 못했습니다. PNG 파일인지 확인해 주세요.'); }
 }
 async function save() {
@@ -187,7 +207,7 @@ async function save() {
 }
 document.addEventListener('input', e => {
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (sure) { sure = false; const b = $('[data-ad=ggive]'); b.textContent = '선물하기'; b.className = ''; $('#agmsg').textContent = gmsg = ''; } return; }
-  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare)$/.exec(e.target.id); if (!m) return;
+  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (F[k]) $('#o' + k).textContent = d[k];
 });
 document.addEventListener('change', e => {
@@ -196,13 +216,14 @@ document.addEventListener('change', e => {
   if (i === 'afile') load(e.target.files[0]);
   if (i === 'acell') { opt.cell = +e.target.value; opt.x = opt.y = 0; refresh(); }
   if (i === 'abg') { opt.bg = e.target.checked; refresh(); }
+  if (i === 'alone') { opt.lone = e.target.checked; refresh(); }
   if (i === 'aflip') { opt.flip = e.target.checked; refresh(); }
 });
 document.addEventListener('click', e => {
   if (e.target.id === 'asheet' && opt.cell) { const c = e.target, r = c.getBoundingClientRect(), s = opt.cell * c.dataset.z; opt.x = Math.floor((e.clientX - r.left) * c.width / r.width / s); opt.y = Math.floor((e.clientY - r.top) * c.height / r.height / s); refresh(); return; }
   const t = e.target.closest('[data-ad]'); if (!t) return; const a = t.dataset.ad, id = t.dataset.id;
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
-  if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } }
+  if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } d.range = E.HEROES[id].range || 0; $('#arange').value = d.range; }
   if (a === 'nomo') { d.sheet = d.rows = d.fxA = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
   if (a === 'gmine') gift(null, gf.mine);
   if (a === 'ggive') gift(gf.who.trim(), gf.gold);

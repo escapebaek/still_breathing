@@ -96,9 +96,12 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   E.startBattle(g,1);go(g);delete E.HEROES.cabc123;E.sync(g);assert.deepEqual(g.party,['mag','rog','war','cle']);assert.equal(g.battle,null);assert.equal(E.wearer(g,'rog1'),undefined);
   console.log('운영자 캐릭터 통과'); }
 // ---- 원정 ---- 자동 전투로 싸우고 보상은 정해 둔 순서로 고른다
-const avg=r=>r.party.reduce((n,h)=>n+r.st[h].hp,0)/4,BEST=['atk','spd','hp','heal','def','shield','air','slow'],any=a=>a[Math.floor(Math.random()*a.length)];
+const avg=r=>r.party.reduce((n,h)=>n+r.st[h].hp,0)/r.party.length,BEST=['atk','spd','hp','heal','def','shield','air','slow'],any=a=>a[Math.floor(Math.random()*a.length)];
 // 보통 사람처럼 세운다: 붙어 싸우는 용병은 앞 두 줄, 멀리서 싸우는 용병은 뒤 두 줄. 지면 자리와 숨 쓰는 법을 바꿔 본다
-function shuffle(g){for(const u of g.battle.heroes){const far=E.rangeOf(u.job)>2;E.stand(g,u.id,Math.floor(Math.random()*7),(far?6:4)+Math.floor(Math.random()*2));E.pace(g,u.id,Math.random()<.4)}}
+// 대기석이 있으면 덜 지친 용병으로 바꾸되 앞에 설 사람과 뒤에 설 사람을 둘씩 맞춘다
+function rest(g){const b=g.battle,r=g.run;if(!b.run||!b.bench.length)return;const v=h=>Math.max(.01,r.st[h].hp)+.4*r.st[h].mp,far=h=>E.rangeOf(g.heroes[h].job)>2;
+ for(const u of [...b.heroes]){const c=b.bench.filter(h=>far(h)===far(u.id)).sort((x,y)=>v(y)-v(x))[0];if(c&&v(c)>v(u.id)+.05)assert(E.swap(g,c,u.id))}}
+function shuffle(g){rest(g);for(const u of g.battle.heroes){const far=E.rangeOf(u.job)>2;E.stand(g,u.id,Math.floor(Math.random()*7),(far?6:4)+Math.floor(Math.random()*2));E.pace(g,u.id,Math.random()<.4)}}
 let FIGHTS=[];
 function trip(g){const r=E.startRun(g);let c=0;while(r.phase!=='end'){assert(c++<200);
  if(r.phase==='path'){const k=E.ROAD[r.n-1].kinds;E.enter(g,k[1]&&avg(r)<(r.n===3?.65:.75)?k[1]:k[0]);if(g.battle)shuffle(g)}
@@ -106,7 +109,7 @@ function trip(g){const r=E.startRun(g);let c=0;while(r.phase!=='end'){assert(c++
  else if(r.phase==='loot')E.takeLoot(g,BEST.find(k=>r.offer.includes(k)));
  else if(r.phase==='camp')E.camp(g,avg(r)<.75?'rest':'loot');else E.search(g,true)}
  return r}
-function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map(j=>E.PARTY.includes(j)?j:E.recruit(g,j));for(const h of g.party){g.heroes[h].sk={A:sk};if(gr)for(const i of [E.HEROES[g.heroes[h].job].w+gr,'arm'+gr,'tri'+gr]){g.inv[i]=1;g.heroes[h].eq[E.ITEMS[i].slot]=i}}return g}
+function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E.PARTY.includes(j)&&jobs.indexOf(j)===i?j:E.recruit(g,j));for(const h of g.party){g.heroes[h].sk={A:sk};if(gr)for(const i of [E.HEROES[g.heroes[h].job].w+gr,'arm'+gr,'tri'+gr]){g.inv[i]=1;g.heroes[h].eq[E.ITEMS[i].slot]=i}}return g}
 { // 원정 규칙
   const end=(g,win)=>{g.battle.go=true;const s=A.start(g.battle);s.over={win};s.t=5;return{s,done:()=>E.settle(g,s)}};
   let g=E.newGame(),r=E.startRun(g);assert.equal(r.n,1);assert.equal(r.phase,'path');assert.equal(E.startRun(g),null);
@@ -138,6 +141,18 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map(j=>E.PAR
     H.xp=2250;const b9=E.stats(y,'war');assert.deepEqual([b9.atk,b9.def,b9.hp,b9.spd,b9.mp],[Math.round(22*1.18),Math.round(20*1.18),4*Math.round(130*1.18),b0.spd,b0.mp]);
     delete H.xp;E.sync(y);assert.equal(E.level(H).L,1);H.xp=49;E.startBattle(y,0);end(y,false).done();assert.equal(H.xp,49);E.again(y);end(y,true).done();assert.equal(H.xp,49+E.stageXp(0));assert.deepEqual(y.battle.over.up,[{name:H.name,L:2}]);
     const z=E.newGame();z.inv.arm1=1;E.equip(z,'war','arm1');const q=E.startRun(z),was=clone(q.base.war);z.heroes.war.xp=49;E.enter(z,'fight');end(z,true).done();assert.equal(q.base.war.atk,E.stats(z,'war').atk);assert(q.base.war.hp>was.hp&&q.base.war.def>=was.def);assert.deepEqual(q.base.rog,E.stats(z,'rog')); }   // 원정 중에 오른 레벨은 바로 쓴다
+  // 파티 셋, 대기석
+  { const g=E.newGame();assert.deepEqual([g.teams.length,g.cur,g.party.length],[3,0,4]);const a=['ber','arc','lan','hex','war','mag','cle'].map(j=>E.recruit(g,j));a.slice(0,6).forEach(h=>assert(E.place(g,h)));
+    assert.equal(g.party.length,10);assert.equal(E.place(g,a[6]),false);assert(E.place(g,a[6],0));assert.deepEqual([g.party[0],g.party.includes('war'),g.party.length],[a[6],false,10]);
+    assert(E.leave(g,a[5]));E.team(g,1);assert.equal(g.party.length,0);assert.equal(E.startBattle(g,0),null);assert.equal(E.startRun(g),null);assert(E.place(g,a[0]));assert.deepEqual(E.teamsOf(g,a[0]),[0,1]);assert.equal(E.retire(g,a[0]),null);
+    let x=E.sync(clone(g));assert.deepEqual(clone([x.cur,x.party,x.teams[0].length]),[1,[a[0]],9]);E.team(x,0);x=E.sync(clone(x));assert.equal(x.party.length,9);assert.deepEqual(clone(x.teams[1]),[a[0]]);   // 저장해도 파티가 남는다
+    E.startBattle(x,0);let b=x.battle;assert.deepEqual([b.heroes.length,b.bench.length],[4,5]);const [i,o]=[b.bench[0],b.heroes[1]];assert(E.swap(x,i,o.id));assert.deepEqual([b.heroes[1].id,b.heroes[1].c,b.heroes[1].r,b.bench[0]],[i,o.c,o.r,o.id]);
+    assert.equal(E.swap(x,b.bench[0],undefined,0,7),false);assert(E.swap(x,null,i));assert(E.swap(x,i,undefined,0,7));assert.deepEqual([b.heroes[3].c,b.heroes[3].r],[0,7]);assert.equal(E.swap(x,b.bench[0],'e0'),false);
+    const [f,s]=[b.heroes[0].id,b.bench[0]];end(x,true).done();assert.deepEqual([x.heroes[f].xp,x.heroes[s].xp],[10,5]);assert.equal(E.swap(x,s,f),false);const last=b.heroes.map(u=>u.id).sort();x.battle=null;E.startBattle(x,0);assert.deepEqual(x.battle.heroes.map(u=>u.id).sort(),last);   // 지난번에 싸운 넷이 다시 선다
+    x.battle=null;const r=E.startRun(x);for(const h of r.party)r.st[h]={hp:.5,mp:.5};E.enter(x,'fight');b=x.battle;const q=b.bench[0];assert(E.swap(x,q,b.heroes[0].id));assert.equal(b.heroes[0].hp,Math.round(b.heroes[0].max*.5));const w=b.bench[1];end(x,true).done();assert(Math.abs(r.st[w].hp-.5-E.RUN.heal)<1e-9);
+    x.battle=null;E.takeLoot(x,r.offer[0]);r.lives=1;E.enter(x,'fight');const die=x.battle.heroes.map(u=>u.id),live=x.battle.bench.slice();end(x,false).done();assert.deepEqual(x.dead.map(d=>d.id),die);assert(live.every(h=>x.heroes[h]));assert.equal(x.party.length,5);   // 마지막에 싸운 넷만 죽는다
+    { const o=clone(E.newGame());delete o.teams;delete o.cur;E.startBattle(o,0);delete o.battle.bench;E.sync(o);assert.deepEqual(clone([o.teams.length,o.party,o.battle.bench]),[3,['war','rog','mag','cle'],[]]); } }   // 파티가 하나이던 저장
+  { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:.5,w:'rog',A:'snipe',img:'sprite:goblin',range:v}).range;assert.deepEqual([c(4),c('2'),c(0),c(9),c()],[4,2,undefined,undefined,undefined]); }   // 추가한 캐릭터의 사거리
   // 공격 속도: 예전 값(30~200)은 바뀌고, 새 값은 그대로다. 예전 속도로 떠난 원정도 고친다
   { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:v,w:'rog',A:'stab',img:'sprite:goblin'}).spd;assert.deepEqual([c(80),c(.8),c(0),c(9)],[.55,.8,.2,1.5]);
     const o=E.newGame(),q=E.startRun(o);q.base.war.spd=60;E.enter(o,'fight');o.battle.v=3;E.sync(o);assert.equal(q.base.war.spd,.45);assert.equal(o.battle,null);assert.equal(q.phase,'path'); }
@@ -145,7 +160,7 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map(j=>E.PAR
   console.log('원정 규칙 통과'); }
 const arg=process.argv[2];
 // 원정 성공률. 기준은 강화하지 않은 1성 4명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%
-const CASES=[['스킬 없음, 1등급 장비',0,1,1200,20],['스킬 있음, 1등급 장비',1,1,1200,33],['스킬 있음, 2등급 장비',1,2,400],['스킬 있음, 장비 없음',1,0,400],['3성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['ber','hex','rog','cle']],['2성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['lan','arc','mag','cle']]];
+const CASES=[['스킬 없음, 1등급 장비',0,1,1200,20],['스킬 있음, 1등급 장비',1,1,1200,33],['스킬 있음, 2등급 장비',1,2,400],['스킬 있음, 장비 없음',1,0,400],['3성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['ber','hex','rog','cle']],['2성 포함, 스킬 있음, 1등급 장비',1,1,400,0,['lan','arc','mag','cle']],['1성 10명 파티, 스킬 있음, 1등급 장비',1,1,400,0,['war','rog','mag','cle','war','rog','mag','cle','war','mag']]];
 if(arg!=='stage')for(const [name,sk,gr,n,want,jobs] of CASES){FIGHTS=[];let w=0;for(let i=0;i<n;i++)w+=trip(squad(sk,gr,jobs)).end.how==='won';const p=100*w/n;console.log('원정 성공률',name,p.toFixed(0)+'%');
   if(arg==='v')console.log('  칸별 승률',[1,2,3,4,5,7,8,10].map(k=>{const L=FIGHTS.filter(f=>f[0]===k),a=i=>(L.reduce((n,f)=>n+ +f[i],0)/L.length);return `${k}:${(100*a(1)).toFixed(0)}%/${a(2).toFixed(0)}초/질식${a(3).toFixed(1)}`}).join(' '));
   if(want&&arg!=='v')assert(Math.abs(p-want)<6,'원정 난이도가 목표에서 벗어났다: RUN.pow를 조정')}
