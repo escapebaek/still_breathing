@@ -43,12 +43,12 @@ const COND = { def: '방어', kill: '적 처치', atk: '기본 공격', dmg: '�
 const SLOTS = { w: '무기', a: '갑옷', t: '장신구' };
 const it = (name, slot, rare, st, who) => ({ name, slot, rare, st, who });
 const ITEMS = {
-  war1: it('낡은 장검', 'w', 1, { atk: 4 }, 'war'), war2: it('기사의 대검', 'w', 2, { atk: 8, def: 3 }, 'war'), war3: it('용살검', 'w', 3, { atk: 14, hp: 25 }, 'war'),
-  rog1: it('녹슨 단검', 'w', 1, { atk: 3, spd: 4 }, 'rog'), rog2: it('쌍둥이 칼날', 'w', 2, { atk: 7, spd: 10 }, 'rog'), rog3: it('그림자 송곳니', 'w', 3, { atk: 12, spd: 20 }, 'rog'),
-  mag1: it('참나무 지팡이', 'w', 1, { atk: 5 }, 'mag'), mag2: it('수정 지팡이', 'w', 2, { atk: 9, mp: 15 }, 'mag'), mag3: it('별의 지팡이', 'w', 3, { atk: 16, mp: 30 }, 'mag'),
-  cle1: it('나무 철퇴', 'w', 1, { atk: 3, hp: 8 }, 'cle'), cle2: it('은빛 홀', 'w', 2, { atk: 7, mp: 15 }, 'cle'), cle3: it('새벽의 성배', 'w', 3, { atk: 12, mp: 25, spd: 8 }, 'cle'),
-  arm1: it('가죽 갑옷', 'a', 1, { def: 4, hp: 8 }), arm2: it('사슬 갑옷', 'a', 2, { def: 9, hp: 15 }), arm3: it('수호자의 판금', 'a', 3, { def: 16, hp: 32 }),
-  tri1: it('여행자의 반지', 't', 1, { spd: 5 }), tri2: it('고요의 목걸이', 't', 2, { mp: 20, spd: 7 }), tri3: it('질주의 부적', 't', 3, { spd: 18, atk: 5 }),
+  war1: it('낡은 장검', 'w', 1, { atk: 3 }, 'war'), war2: it('기사의 대검', 'w', 2, { atk: 4, def: 2 }, 'war'), war3: it('용살검', 'w', 3, { atk: 6, hp: 10 }, 'war'),
+  rog1: it('녹슨 단검', 'w', 1, { atk: 2, spd: 3 }, 'rog'), rog2: it('쌍둥이 칼날', 'w', 2, { atk: 3, spd: 4 }, 'rog'), rog3: it('그림자 송곳니', 'w', 3, { atk: 5, spd: 8 }, 'rog'),
+  mag1: it('참나무 지팡이', 'w', 1, { atk: 3 }, 'mag'), mag2: it('수정 지팡이', 'w', 2, { atk: 4, mp: 4 }, 'mag'), mag3: it('별의 지팡이', 'w', 3, { atk: 6, mp: 10 }, 'mag'),
+  cle1: it('나무 철퇴', 'w', 1, { atk: 2, hp: 6 }, 'cle'), cle2: it('은빛 홀', 'w', 2, { atk: 3, mp: 5 }, 'cle'), cle3: it('새벽의 성배', 'w', 3, { atk: 4, mp: 10, spd: 4 }, 'cle'),
+  arm1: it('가죽 갑옷', 'a', 1, { def: 3, hp: 6 }), arm2: it('사슬 갑옷', 'a', 2, { def: 4, hp: 8 }), arm3: it('수호자의 판금', 'a', 3, { def: 6, hp: 16 }),
+  tri1: it('여행자의 반지', 't', 1, { spd: 4 }), tri2: it('고요의 목걸이', 't', 2, { mp: 6, spd: 5 }), tri3: it('질주의 부적', 't', 3, { spd: 8, atk: 2 }),
 };
 const FOES = {
   slime: { name: '슬라임', hp: 62, atk: 15, def: 3, spd: 50, trait: 'wild' },
@@ -70,9 +70,9 @@ const STAGES = [
   { name: '숲 어귀', foes: ['slime', 'slime', 'slime'], back: [2], pow: 1.1 },
   { name: '박쥐 굴', foes: ['bat', 'slime', 'bat'], back: [0, 2], pow: 1.45 },
   { name: '골렘의 문', foes: ['golem'], back: [], pow: 1.6 },
-  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.18 },
-  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.42 },
-  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.22 },
+  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'bat'], back: [2], pow: 2.12 },
+  { name: '잊힌 묘지', foes: ['skel', 'goblin', 'skel'], back: [1], pow: 2.22 },
+  { name: '용의 둥지', foes: ['bat', 'dragon', 'bat'], back: [1], pow: 1.06 },
 ];
 const MAXLV = 5, SHIELD_TURNS = 10;
 // 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%), party는 출전 중인 용병의 스킬일 확률(%)
@@ -107,6 +107,8 @@ function sync(g) {
   g.pity ||= { hero: 0, gear: 0 }; g.pity.skill ??= 0;
   const all = mercs(g), p = (g.party || PARTY).filter((h, i, a) => all.includes(h) && a.indexOf(h) === i);
   g.party = (g.party || PARTY).map(h => p.includes(h) ? h : all.find(x => !p.includes(x) && p.push(x)));
+  if (g.run && g.run.party.some(h => !all.includes(h))) g.run = null;
+  if (g.battle?.run && !g.run) g.battle = null;
   if (g.battle && !g.battle.over && !g.battle.event) nextEvent(g.battle, EVERY);
   g.battle?.units.forEach(u => { if (u.side === 'hero' && !u.job) { u.job = u.id; u.name = g.heroes[u.id]?.name || u.name; } });
   if (g.battle?.units.some(u => u.side === 'hero' && !all.includes(u.id))) g.battle = null;
@@ -114,7 +116,7 @@ function sync(g) {
 }
 function place(g, id, slot) { if (!mercs(g).includes(id)) return; const old = g.party.indexOf(id); if (old >= 0) g.party[old] = g.party[slot]; g.party[slot] = id; }
 // 은퇴: 같은 직업의 다른 용병에게 강화를 물려준다. 물려줄 사람이 없으면 골드를 받는다
-const busyMerc = (g, id) => g.party.includes(id) || !!(g.battle && !g.battle.over && byId(g.battle, id));
+const busyMerc = (g, id) => g.party.includes(id) || !!(g.run && g.run.phase !== 'end' && g.run.party.includes(id)) || !!(g.battle && !g.battle.over && byId(g.battle, id));
 const heirs = (g, id) => mercs(g).filter(h => h !== id && g.heroes[h].job === g.heroes[id].job && g.heroes[h].lv < MAXLV);
 function retire(g, id, to) {
   if (!mercs(g).includes(id) || busyMerc(g, id)) return null;
@@ -128,7 +130,7 @@ const newGame = () => sync({
   v: 1, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0,
   heroes: Object.fromEntries(PARTY.map(h => [h, rookie(h)])), party: null,
 });
-const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, Math.round(v * (1 + 0.2 * (lv - 1)))]));
+const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, Math.round(v * (1 + 0.1 * (lv - 1)))]));
 function stats(g, id, bare) {          // bare: 장비를 뺀 능력치
   const { hp, mp, atk, def, spd } = HEROES[g.heroes[id].job], m = 1 + 0.05 * (g.heroes[id].lv - 1), up = v => Math.round(v * m), s = { hp: up(hp), mp, atk: up(atk), def: up(def), spd };
   if (!bare) for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] += v;
@@ -148,7 +150,8 @@ function checkUnlock(g) {
     if (!H.sk[s] && progress(g, h, s) >= k.cond.n) { H.sk[s] = 1; out.push({ hero: h, who: H.name, name: k.name }); } }
   return out;
 }
-const skillPower = (g, h, s) => 1 + 0.1 * Math.max(0, g.heroes[h].sk[s] - 1);   // 스킬 레벨당 효과 +10%
+const learned = (g, h) => g.battle?.run ? g.run.sk[h] : g.heroes[h].sk;   // 원정 중에는 그 원정에서 열린 스킬을 쓴다
+const skillPower = (g, h, s) => 1 + 0.1 * Math.max(0, learned(g, h)[s] - 1);   // 스킬 레벨당 효과 +10%
 const any = (a, rnd) => a[Math.floor(rnd() * a.length)];
 function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머지 확률로 뽑는다
   const rs = [1, 2, 3].filter(has); let r = rnd() * rs.reduce((n, k) => n + rate[k], 0);
@@ -295,17 +298,21 @@ function fireEvent(b, ev, rnd) {
   return r;
 }
 function startBattle(g, n, rnd = Math.random) {
-  const S = STAGES[n], b = { stage: n, units: [], cur: null, over: null, log: ['전투 시작!'], acts: 0 };
-  for (const id of g.party) { const s = stats(g, id); b.units.push({ id, job: g.heroes[id].job, side: 'hero', row: g.party.indexOf(id) > 1 ? 'back' : 'front', name: g.heroes[id].name, ...s, max: s.hp, maxmp: s.mp, mp: s.mp, buffs: [] }); }
+  spawn(g, STAGES[n], n, g.party, id => stats(g, id), rnd);
+}
+// S: { foes, back, pow }, stage: 배경 번호, party: 출전 순서, stat: 용병의 능력치
+function spawn(g, S, stage, party, stat, rnd) {
+  const b = { stage, units: [], cur: null, over: null, log: ['전투 시작!'], acts: 0 };
+  for (const id of party) { const s = stat(id); b.units.push({ id, job: g.heroes[id].job, side: 'hero', row: party.indexOf(id) > 1 ? 'back' : 'front', name: g.heroes[id].name, ...s, max: s.hp, maxmp: s.mp, mp: s.mp, buffs: [] }); }
   S.foes.forEach((f, i) => {
     const F = FOES[f], hp = Math.round(F.hp * S.pow), dup = S.foes.filter(x => x === f).length > 1;
-    b.units.push({ id: 'e' + i, kind: f, side: 'foe', name: F.name + (dup ? ' ' + 'ABC'[S.foes.slice(0, i).filter(x => x === f).length] : ''), hp, max: hp, atk: Math.round(F.atk * S.pow), def: F.def, spd: F.spd, boss: F.boss, buffs: [] });
+    b.units.push({ id: 'e' + i, kind: f, side: 'foe', row: S.back.includes(i) ? 'back' : 'front', name: F.name + (dup ? ' ' + 'ABC'[S.foes.slice(0, i).filter(x => x === f).length] : ''), hp, max: hp, atk: Math.round(F.atk * S.pow), def: F.def, spd: F.spd, boss: F.boss, buffs: [] });
   });
   setRows(b);
   b.units.forEach(u => { u.wait = cycle(u); });
   alive(b, 'foe').forEach(u => pickIntent(b, u, rnd));
   nextEvent(b, FIRST);
-  g.battle = b;
+  return g.battle = b;
 }
 const order = (x, y) => x.wait - y.wait || y.s - x.s;
 function next(g) {
@@ -347,7 +354,7 @@ function act(g, cmd, rnd = Math.random) {
     let sk = null, pw = 1;
     if (cmd.k === 'A' || cmd.k === 'B') {
       sk = skillOf(u.job, cmd.k); pw = skillPower(g, u.id, cmd.k);
-      if (!g.heroes[u.id].sk[cmd.k] || u.mp < sk.cost) return null;
+      if (!learned(g, u.id)[cmd.k] || u.mp < sk.cost) return null;
       u.mp -= sk.cost;
     }
     const t = byId(b, cmd.target) , can = reach(b, 'foe'), wild = breathOf(u) === 'panic', foe = wild ? any(can, rnd) : can.includes(t) ? t : can[0];
@@ -371,7 +378,7 @@ function act(g, cmd, rnd = Math.random) {
   if (b.dark && !--b.dark) b.units.forEach(x => { x.bold = false; });
   let event = null, dice = null, before = null; const evs = [];
   if (b.event && b.acts >= b.event.at && alive(b, 'foe').length && alive(b, 'hero').length) { before = JSON.parse(JSON.stringify(b)); dice = fireEvent(b, evs, rnd); event = dice.k; }
-  const unlocked = checkUnlock(g);
+  const unlocked = b.run ? [] : checkUnlock(g);   // 원정 중에 채운 조건은 돌아온 뒤 해금된다
   if (!alive(b, 'foe').length || !alive(b, 'hero').length) unlocked.push(...finish(g));
   else if (u.side === 'foe') pickIntent(b, u, rnd);
   // 노리던 대상이 쓰러졌으면 예고를 바로 새 대상으로 바꾼다
@@ -382,7 +389,9 @@ function act(g, cmd, rnd = Math.random) {
 }
 const reward = (stage, first) => 160 + 60 * stage + (first ? 240 : 0);
 function finish(g) {
-  const b = g.battle, win = !alive(b, 'foe').length, first = win && b.stage >= g.cleared;
+  const b = g.battle, win = !alive(b, 'foe').length;
+  if (b.run) return afterFight(g, win);
+  const first = win && b.stage >= g.cleared;
   const gold = win ? reward(b.stage, first) : 80;
   g.gold += gold; if (first) g.cleared = b.stage + 1;
   b.over = { win, gold, first };
@@ -398,7 +407,7 @@ function auto(g) {
   const b = g.battle, u = byId(b, b.cur), H = HEROES[u.job], foes = alive(b, 'foe'), hs = alive(b, 'hero');
   if (u.mp <= 0) return { k: 'def', target: u.id };
   const near = reach(b, 'foe'), weak = near.slice().sort((x, y) => x.hp - y.hp)[0], hurt = hs.slice().sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
-  const has = Object.fromEntries(['A', 'B'].filter(s => g.heroes[u.id].sk[s] && u.mp > skillOf(u.job, s).cost).map(s => [H[s], s]));
+  const has = Object.fromEntries(['A', 'B'].filter(s => learned(g, u.id)[s] && u.mp > skillOf(u.job, s).cost).map(s => [H[s], s]));
   if (has.heal && hurt.hp / hurt.max < 0.6) return { k: has.heal, target: hurt.id };
   if (has.bless && u.mp / u.maxmp > 0.65 && !u.buffs.length) return { k: has.bless };
   if (has.gale && !u.buffs.some(x => x.k === 'spd')) return { k: has.gale, target: weak.id };
@@ -411,5 +420,115 @@ function auto(g) {
   if (risk) return { k: 'def', target: risk.h.id };
   return { k: 'atk', target: weak.id };
 }
-root.Engine = { HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, mercs, recruit, retire, heirs, busyMerc, CAP, byId, damage, breathOf, BREATH, CHOKE, EVENTS, luckOf, luck, need, rollEvent, EVERY, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
+// ---- 원정 ---- 10칸을 이어서 간다. 체력과 숨이 다음 칸으로 이어지고, 전리품과 깨달음은 그 원정에서만 쓴다
+// g.run = { n: 지금 칸(1부터), phase: path|fight|loot|camp|event|end, party, base: 출발할 때의 능력치, st: 남은 체력과 숨의 비율, sk: 쓸 수 있는 스킬, bag: 전리품 개수 }
+const cell = (name, scene, kinds, pow, sets) => ({ name, scene, kinds, pow, sets });
+const ROAD = [
+  cell('숲 어귀', 0, ['fight'], 1.3, [['slime', 'slime', 'slime'], ['slime', 'bat', 'slime']]),
+  cell('박쥐 굴', 1, ['fight'], 1.42, [['bat', 'slime', 'bat'], ['goblin', 'slime']]),
+  cell('갈림길', 3, ['fight', 'event'], 1.5, [['goblin', 'bat', 'slime'], ['goblin', 'goblin']]),
+  cell('고블린 야영지', 3, ['fight'], 1.52, [['goblin', 'goblin', 'bat'], ['skel', 'slime', 'bat']]),
+  cell('골렘의 문', 2, ['boss'], 1.7, [['golem']]),
+  cell('꺼져 가는 모닥불', 3, ['camp']),
+  cell('잊힌 묘지', 4, ['fight'], 2.48, [['skel', 'goblin', 'bat'], ['skel', 'skel']]),
+  cell('무너진 예배당', 4, ['elite', 'event'], 2.5, [['skel', 'goblin', 'skel']]),
+  cell('마지막 모닥불', 3, ['camp']),
+  cell('용의 둥지', 5, ['boss'], 1.64, [['bat', 'dragon', 'bat']]),
+];
+const RUN = { pow: 1.25, heal: 0.12, air: 0.3, up: 0.25, camp: 0.4, calm: 0.15, keep: 0.5 };   // pow: 원정 전체 적의 세기, up: 쓰러진 용병이 일어날 때 체력, keep: 전멸했을 때 남는 골드
+const BOONS = {
+  atk: { name: '핏빛 숫돌', ic: 'atk', desc: '공격 +12%' },
+  hp: { name: '곰 가죽', ic: 'hp', desc: '최대 체력 +15%' },
+  def: { name: '덧댄 철판', ic: 'def', desc: '방어 +5' },
+  spd: { name: '가벼운 장화', ic: 'spd', desc: '속도 +8%' },
+  heal: { name: '약초 주머니', ic: 'hp', desc: '승리할 때마다 체력 8% 더 회복' },
+  air: { name: '맑은 향로', ic: 'mp', desc: '승리할 때마다 숨 20% 더 회복' },
+  shield: { name: '뼈 부적', ic: 'def', desc: '방어막 12를 두르고 전투 시작' },
+  slow: { name: '연막탄', ic: 'ev', desc: '적의 첫 행동이 40% 늦어진다' },
+};
+const clamp = v => Math.max(0, Math.min(1, v));
+const each = (r, f) => r.party.forEach(h => f(r.st[h], h));
+const runStats = (g, h) => { const r = g.run, s = r.base[h], n = k => r.bag[k] || 0;
+  return { ...s, hp: Math.round(s.hp * 1.15 ** n('hp')), atk: Math.round(s.atk * 1.12 ** n('atk')), def: s.def + 5 * n('def'), spd: Math.round(s.spd * 1.08 ** n('spd')) }; };
+// 깨달음: 잠긴 스킬 하나가 이 원정 동안 열린다. 모두 열려 있으면 숨을 고른다
+function wake(g, rnd) {
+  const r = g.run, L = r.party.flatMap(h => ['A', 'B'].filter(s => !r.sk[h][s]).map(s => [h, s]));
+  if (!L.length) { each(r, s => { s.mp = clamp(s.mp + RUN.calm); }); r.news.push(`깨달음: 모두 숨을 고른다 (숨 +${Math.round(RUN.calm * 100)}%)`); return; }
+  const [h, s] = any(L, rnd); r.sk[h][s] = 1; r.news.push(`깨달음: ${g.heroes[h].name}, 이번 원정 동안 ${skillOf(g.heroes[h].job, s).name} 사용 가능`);
+}
+function arrive(g, n, rnd) { const r = g.run, C = ROAD[n - 1]; r.n = n; r.phase = 'path'; r.foes = C.sets ? any(C.sets, rnd) : null; }
+function startRun(g, rnd = Math.random) {
+  if (g.run || g.battle) return null;
+  const P = g.party.slice(), all = f => Object.fromEntries(P.map(h => [h, f(h)]));
+  g.run = { party: P, base: all(h => stats(g, h)), st: all(() => ({ hp: 1, mp: 1 })), sk: all(h => ({ ...g.heroes[h].sk })), bag: {}, gold: 0, news: [], left: 0 };
+  arrive(g, 1, rnd); wake(g, rnd);
+  return g.run;
+}
+const runGold = (n, kind) => n === ROAD.length ? 1000 : (100 + 30 * n) * (kind === 'fight' ? 1 : 2);
+function offer(r, n, rnd) { r.phase = 'loot'; r.left = n; r.offer = Object.keys(BOONS).map(k => [rnd(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]); }
+// 갈 곳을 고른다. kind는 그 칸의 kinds 중 하나
+function enter(g, kind, rnd = Math.random) {
+  const r = g.run, C = r && ROAD[r.n - 1]; if (!r || r.phase !== 'path' || !C.kinds.includes(kind)) return null;
+  r.news = []; r.kind = kind;
+  if (kind === 'camp' || kind === 'event') { r.phase = kind; return r; }
+  const F = r.foes, back = F.map((f, i) => f === 'bat' ? i : -1).filter(i => i >= 0);
+  const b = spawn(g, { foes: F, back, pow: C.pow * RUN.pow }, C.scene, r.party, h => runStats(g, h), rnd);
+  Object.assign(b, { run: true, title: `${r.n}/${ROAD.length} ${C.name}` }); r.phase = 'fight';
+  b.units.forEach(u => {
+    if (u.side === 'foe') { u.wait *= 1 + 0.4 * (r.bag.slow || 0); return; }
+    u.hp = Math.max(1, Math.round(u.max * r.st[u.id].hp)); u.mp = Math.round(u.maxmp * r.st[u.id].mp); u.wait = cycle(u);
+    if (r.bag.shield) u.shields = [{ n: 12 * r.bag.shield, t: SHIELD_TURNS }];
+  });
+  return r;
+}
+function afterFight(g, win) {
+  const b = g.battle, r = g.run, gold = win ? runGold(r.n, r.kind) : 0, rnd = Math.random;
+  if (!win) { b.over = { win, gold }; return endRun(g, 'lost'); }
+  r.gold += gold; b.over = { win, gold };
+  b.units.filter(u => u.side === 'hero').forEach(u => { const s = r.st[u.id];
+    if (u.hp <= 0) { s.hp = RUN.up; s.mp = 0.5; r.news.push(`${u.name}: 겨우 다시 일어섰다`); }
+    else { s.hp = clamp(u.hp / u.max + RUN.heal + 0.08 * (r.bag.heal || 0)); s.mp = clamp(u.mp / u.maxmp + RUN.air + 0.2 * (r.bag.air || 0)); } });
+  if (r.n === ROAD.length) return endRun(g, 'won');
+  const n = r.kind === 'fight' ? 1 : 2; for (let i = 0; i < n; i++) wake(g, rnd);
+  offer(r, n, rnd);
+  return [];
+}
+function takeLoot(g, k, rnd = Math.random) {
+  const r = g.run; if (r?.phase !== 'loot' || !r.offer.includes(k)) return null;
+  r.bag[k] = (r.bag[k] || 0) + 1; r.news = [`${BOONS[k].name}: ${BOONS[k].desc}`];
+  if (--r.left > 0) offer(r, r.left, rnd); else arrive(g, r.n + 1, rnd);
+  return r;
+}
+// 야영지: 'rest'는 회복, 'loot'는 전리품. 어느 쪽이든 숨은 가득 찬다
+function camp(g, k, rnd = Math.random) {
+  const r = g.run; if (r?.phase !== 'camp' || !['rest', 'loot'].includes(k)) return null;
+  each(r, s => { s.mp = 1; if (k === 'rest') s.hp = clamp(s.hp + RUN.camp); });
+  if (k === 'loot') offer(r, 1, rnd); else { r.news = ['불가에서 상처를 돌봤다']; arrive(g, r.n + 1, rnd); }
+  return r;
+}
+// 사건: 살펴보면 70%는 좋은 일, 30%는 나쁜 일
+const FINDS = [
+  { p: 0.4, text: '버려진 짐 속에서 쓸 만한 물건을 찾았다', loot: true },
+  { p: 0.3, text: '맑은 샘이다. 모두 체력 25% 회복', hp: 0.25 },
+  { p: 0.15, text: '덫이다! 모두 체력 15% 감소', hp: -0.15 },
+  { p: 0.15, text: '어둠 속에서 흐느끼는 소리가 들린다. 모두 숨 40% 감소', mp: -0.4 },
+];
+function search(g, look, rnd = Math.random) {
+  const r = g.run; if (r?.phase !== 'event') return null;
+  if (!look) { r.news = ['못 본 척 지나쳤다']; arrive(g, r.n + 1, rnd); return r; }
+  let x = rnd(); const F = FINDS.find(f => (x -= f.p) < 0) || FINDS[0];
+  if (F.hp) each(r, s => { s.hp = Math.max(Math.min(s.hp, 0.1), clamp(s.hp + F.hp)); });
+  if (F.mp) each(r, s => { s.mp = Math.max(Math.min(s.mp, 0.2), clamp(s.mp + F.mp)); });
+  r.news = [F.text]; if (F.loot) offer(r, 1, rnd); else arrive(g, r.n + 1, rnd);
+  return r;
+}
+// how: won, home(스스로 돌아옴), lost(전멸), fled(전투 중 후퇴)
+function endRun(g, how) {
+  const r = g.run; if (!r || r.phase === 'end') return [];
+  const gold = Math.round(r.gold * (how === 'won' || how === 'home' ? 1 : RUN.keep)), S = g.runs ||= { n: 0, won: 0, best: 0 };
+  const open = checkUnlock(g); g.gold += gold; S.n++; if (how === 'won') S.won++; S.best = Math.max(S.best, how === 'won' ? ROAD.length : r.n - 1);
+  r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n, open };
+  return open;
+}
+root.Engine = { ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, HEROES, SKILLS, COND, power, SLOTS, ITEMS, FOES, STAGES, TRAITS, traitOf, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, progress, pullHero, pullSkill, pullGear, skillPool, spd, alive, reach, setRows, PARTY, LIMIT, skillOf, cleanHero, sync, place, mercs, recruit, retire, heirs, busyMerc, CAP, byId, damage, breathOf, BREATH, CHOKE, EVENTS, luckOf, luck, need, rollEvent, EVERY, calming, shieldPower, shieldOf, shieldLeft, SHIELD_TURNS, threat, rage, reward, startBattle, next, preview, act, auto };
 })(typeof window === 'undefined' ? globalThis : window);
