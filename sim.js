@@ -33,7 +33,7 @@ require('./engine.js'); require('./arena.js'); const A = globalThis.Arena, E = g
   { const o=E.newGame();o.heroes.war.sk={A:3,B:4};o.heroes.rog.sk={A:0,B:2};o.heroes.mag.sk={A:1,B:0};E.sync(o);assert.deepEqual(['war','rog','mag'].map(h=>o.heroes[h].sk),[{A:5},{A:2},{A:1}]);E.sync(o);assert.deepEqual(o.heroes.rog.sk,{A:2}); }   // 스킬 둘을 하나로 합친다
   console.log('가챠 3종 통과'); }
 // ---- 자동 전투 ----
-const clone=x=>JSON.parse(JSON.stringify(x)),go=g=>{g.battle.go=true;const s=A.run(g.battle);E.settle(g,s);return s};
+const clone=x=>JSON.parse(JSON.stringify(x)),go=g=>{E.begin(g);const s=A.run(g.battle);E.settle(g,s);return s};
 const U=(s,id)=>s.units.find(u=>u.id===id);
 // 원하는 상황을 만든다. at: {용병: [가로, 세로]}, sk: 배운 스킬, foes: [[종류, 가로, 세로]]. 이벤트는 없다
 const scene=(at,sk,foes,ev=null)=>{const g=E.newGame();for(const h in sk)g.heroes[h].sk={A:0,...sk[h]};E.startBattle(g,0);const b=g.battle;b.event={k:ev};b.heroes=b.heroes.filter(h=>at[h.id]);b.heroes.forEach(h=>[h.c,h.r]=at[h.id]);
@@ -51,7 +51,8 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   console.log('배치 통과'); }
 { // 정산: 시작하지 않았거나 두 번이면 아무 일도 없다. 지면 같은 전투를 다시 차린다
   const g=E.newGame();E.startBattle(g,0);const G=g.gold,s=A.run(g.battle);assert.equal(E.settle(g,s),undefined);assert.equal(g.gold,G);g.battle.go=true;s.over.win=true;E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(g.cleared,1);E.settle(g,s);assert.equal(g.gold,G+400);assert.equal(E.again(g),false);
-  E.startBattle(g,5);const foes=clone(g.battle.foes),ev=clone(g.battle.event);go(g);assert(!g.battle.over.win);assert(E.again(g));assert.deepEqual(clone([g.battle.foes,g.battle.event,g.battle.go,g.battle.over]),[foes,ev,false,null]);
+  E.startBattle(g,5);const foes=clone(g.battle.foes);assert.equal(g.battle.event,null);go(g);assert(E.EVENTS[g.battle.event.k]);assert(!g.battle.over.win);assert(E.again(g));assert.deepEqual(clone([g.battle.foes,g.battle.event,g.battle.go,g.battle.over]),[foes,null,false,null]);
+  assert(E.begin(g,()=>.99));const ev=clone(g.battle.event);assert.equal(ev.die,12);assert.equal(ev.need,E.odds(g.battle));assert.equal(E.begin(g,()=>0),false);E.sync(g);assert.deepEqual(clone(g.battle.event),ev);assert(g.battle.go);   // 시작할 때 정한 주사위는 다시 불러와도 그대로
   console.log('정산 통과'); }
 { // 적 성향, 도발
   let s=scene({war:[3,4],mag:[3,7]},{},[['bat',3,1]]);until(s,()=>U(s,'e0').hits>2);assert.equal(U(s,'mag').struck>0,true);assert.equal(U(s,'war').struck,0);

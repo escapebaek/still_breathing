@@ -82,13 +82,14 @@ function battle() {
   const b = g.battle, prep = !b.go; let cells = '';
   for (let r = 0; r < E.ROWS; r++) for (let c = 0; c < E.COLS; c++) { const my = r >= E.MINE, h = my && b.heroes.find(x => x.c === c && x.r === r), T = my && prep ? 'button' : 'i'; cells += `<${T} class="hx ${my ? 'my' : ''}" data-c="${c}" data-r="${r}" ${T === 'button' ? `aria-label="${r - 3}번째 줄 ${c + 1}번째 칸${h ? `, ${h.name}` : ', 빈 칸'}"` : ''} style="left:${X(c, r)}%;top:${Y(r)}%"></${T}>`; }
   return `<div class="fbar"><h2>${b.title || `${b.stage + 1}. ${E.STAGES[b.stage].name}`}</h2>${b.run ? lives(g.run) : ''}<button data-fast aria-pressed="${fast}">2배속</button><button data-quit ${b.run && b.go ? 'hidden' : ''}>${b.over ? '나가기' : prep && !b.run ? '나가기' : '후퇴'}</button></div>
-  ${omen(b)}<div class="field"><div class="scene hexb ${prep ? 'prep' : ''}" style="background-image:url(${Art.ground(b.stage)})">${cells}${units(b).map(u => `<div class="hu ${u.side} ${u.boss ? 'boss' : ''} ${Art.custom[u.kind]?.startsWith('data:') ? 'cu' : ''}" data-id="${u.id}" style="${at(u)}">${body(u.kind)}<span class="hb"><i></i></span>${u.side === 'hero' ? '<span class="hb br"><i></i></span>' : ''}<button data-u="${u.id}" aria-label="${u.name}"></button></div>`).join('')}</div></div>
+  ${omen(b)}<div class="field"><div class="scene hexb ${prep ? 'prep' : ''}" style="background-image:url(${Art.ground(b.stage)})">${cells}${units(b).map(u => `<div class="hu ${u.side} ${u.boss ? 'boss' : ''} ${Art.custom[u.kind]?.startsWith('data:') ? 'cu' : ''}" data-id="${u.id}" style="${at(u)}"><span class="hb"><i></i><b></b></span>${u.side === 'hero' ? '<span class="hb br"><i></i><b></b></span>' : ''}${body(u.kind)}<button data-u="${u.id}" aria-label="${u.name}"></button></div>`).join('')}</div></div>
   <div class="cmd" id="cmd"></div>`;
 }
-// 운명의 주사위가 정한 일. 시작 전에 보고 대비한다
+// 운명의 주사위 띠. 굴리기 전에는 긍정이 나올 눈만, 굴린 뒤에는 결과를 보여 준다
 function omen(b) {
-  const e = b.event, V = E.EVENTS[e.k]; if (!V) return '';
-  return `<div class="omen ${V.good ? 'good' : 'bad'}">${ico('ev')}<div><b>${E.EVENT_AT}초에 ${V.name}</b> <small>주사위 ${e.die}, ${e.need} 이상이면 긍정</small><br><span>${V.desc}</span></div></div>`;
+  const e = b.event, V = e && E.EVENTS[e.k], need = E.odds(b);
+  if (!V || !(sim ? sim.told : b.over && b.sec >= E.EVENT_AT)) return `<div class="omen">${ico('ev')}<div><b>전투 ${E.EVENT_AT}초에 운명의 주사위</b> <br><span>${need} 이상이면 좋은 일 (${Math.round((13 - need) / 12 * 100)}%), 아니면 나쁜 일</span></div></div>`;
+  return `<div class="omen ${V.good ? 'good' : 'bad'}">${ico('ev')}<div><b>${V.name}</b> <small>주사위 ${e.die}, ${e.need} 이상이면 긍정</small><br><span>${V.desc}</span></div></div>`;
 }
 const kinList = jobs => { const on = E.kins(jobs); return `<p class="kins">${Object.entries(E.KIN).map(([k, v]) => { const n = jobs.filter(j => E.kinOf(j) === k).length; return `<span class="${on.includes(k) ? 'on' : ''}">${v.name} ${n}/2 <small>${v.desc}</small></span>`; }).join('')}</p>`; };
 const calmTxt = `주는 피해 +${100 * E.CALM.hit}%, 받는 피해 -${100 * E.CALM.guard}%`;
@@ -120,7 +121,7 @@ function over(b) {
   const w = b.over, end = b.run && g.run.phase === 'end';
   const btn = b.run ? w.win ? `<button class="go" data-on>${end ? '원정 결과 보기' : '전리품 고르기'}</button>` : end ? '<button class="go" data-on>원정 결과 보기</button>' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'
     : `${w.win && b.stage < 5 ? `<button class="go" data-stage="${b.stage + 1}">다음 스테이지</button>` : ''}${w.win ? '' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'}<button data-leave>스테이지 선택</button><button data-go="home">주점으로</button>`;
-  return `<div class="end" role="status"><h2 class="${w.win ? 'gold' : 'bad'}">${w.win ? '승리!' : b.sec >= Arena.LIMIT ? '시간이 다 됐습니다' : '전멸했습니다'}</h2>${w.gold ? `<p class="gold">${w.gold}골드 ${b.run ? '챙김' : '획득'}${w.first ? ' (첫 클리어 보너스 포함)' : ''}</p>` : ''}${w.xp ? `<p>모두 경험치 +${w.xp}</p>` : ''}${w.up?.length ? `<p class="lvup">${w.up.map(x => `${x.name} 레벨 ${x.L}!`).join('<br>')}</p>` : ''}${w.win ? '' : `<p>${b.run ? end ? '마지막 기회를 잃었습니다. 네 명 모두 숨을 거뒀습니다.' : `기회를 하나 잃었습니다. ${w.left}번 더 도전할 수 있습니다.` : ''} ${end ? '' : '같은 배치는 같은 결과가 나옵니다. 자리나 숨 쓰는 법을 바꿔 보세요.'}</p>`}<div>${btn}</div></div>${score(b)}`;
+  return `<div class="end" role="status"><h2 class="${w.win ? 'gold' : 'bad'}">${w.win ? '승리!' : b.sec >= Arena.LIMIT ? '시간이 다 됐습니다' : '전멸했습니다'}</h2>${w.gold ? `<p class="gold">${w.gold}골드 ${b.run ? '챙김' : '획득'}${w.first ? ' (첫 클리어 보너스 포함)' : ''}</p>` : ''}${w.xp ? `<p>모두 경험치 +${w.xp}</p>` : ''}${w.up?.length ? `<p class="lvup">${w.up.map(x => `${x.name} 레벨 ${x.L}!`).join('<br>')}</p>` : ''}${w.win ? '' : `<p>${b.run ? end ? '마지막 기회를 잃었습니다. 네 명 모두 숨을 거뒀습니다.' : `기회를 하나 잃었습니다. ${w.left}번 더 도전할 수 있습니다.` : ''} ${end ? '' : '자리나 숨 쓰는 법을 바꿔 보세요. 운명의 주사위는 다시 굴립니다.'}</p>`}<div>${btn}</div></div>${score(b)}`;
 }
 // 판은 그대로 두고 고른 표시와 설명만 바꾼다
 function mark() {
@@ -216,13 +217,15 @@ function paint() {
   for (const u of units(b)) { const e = el(u.id); if (!e) continue; const mad = u.stun > sim?.t && u.hp > 0;
     e.style.left = X(u.c, u.r) + '%'; e.style.top = foot(u.r) + '%'; e.style.zIndex = 10 + u.r;
     e.classList.toggle('dead', u.hp <= 0); e.classList.toggle('mad', mad); e.classList.toggle('hid', !!u.hidden); e.classList.toggle('ice', u.buffs?.frozen > sim?.t);
-    const [h, m] = e.querySelectorAll('.hb'); h.firstChild.style.width = 100 * u.hp / u.max + '%'; h.classList.toggle('sh', u.sh > 0);
-    if (m) { m.firstChild.style.width = (mad ? 100 : 100 * u.br / u.maxbr) + '%'; m.classList.toggle('low', !mad && u.br < u.maxbr * .3); }
+    const [h, m] = e.querySelectorAll('.hb'); h.firstChild.style.width = 100 * u.hp / u.max + '%'; h.classList.toggle('sh', u.sh > 0); h.lastChild.innerHTML = Math.ceil(u.hp) + (u.sh > 0 ? `<u>+${Math.round(u.sh)}</u>` : '');
+    if (m) { m.firstChild.style.width = (mad ? 100 : 100 * u.br / u.maxbr) + '%'; m.classList.toggle('low', !mad && u.br < u.maxbr * .3); m.lastChild.textContent = mad ? '질식' : Math.floor(u.br); }
     const t = sim?.units.find(x => x.id === u.goal); if (t && t.c !== u.c) e.classList.toggle('flip', X(t.c, t.r) < X(u.c, u.r));
     const tag = e.querySelector('.htag'); if (mad && !tag) e.insertAdjacentHTML('beforeend', `<span class="htag">${E.CHOKE[u.choke].name}</span>`); else if (!mad && tag) tag.remove(); }
 }
 const flash = (e, c, ms) => { if (!e) return; e.classList.remove(c); void e.offsetWidth; e.classList.add(c); setTimeout(() => e.classList.remove(c), ms); };
-function pop(cls, u, txt, dx = 0) { const p = document.createElement('span'), B = $('.hexb'); p.className = 'hpop ' + cls; p.textContent = txt; p.style.left = `calc(${X(u.c, u.r)}% + ${dx}px)`; p.style.top = foot(u.r) - 11 + '%'; B.append(p); setTimeout(() => p.remove(), 760); }
+function pop(cls, u, txt, dx = 0) { const p = document.createElement('span'), B = $('.hexb'); p.className = 'hpop ' + cls; p.textContent = txt; p.style.left = `calc(${X(u.c, u.r)}% + ${dx}px)`; p.style.top = foot(u.r) - 15 + '%';
+  const e = el(u.id), t = performance.now(); if (e) { e.pops = (e.pops || []).filter(x => t - x < 500); p.style.marginTop = -17 * Math.min(3, e.pops.length) + 'px'; e.pops.push(t); }   // 잇달아 뜨면 위로 쌓는다
+  B.append(p); setTimeout(() => p.remove(), 1000); }
 const ring = (u, n, c) => app.querySelectorAll('.hx').forEach(e => { if (Arena.dist(u, { c: +e.dataset.c, r: +e.dataset.r }) <= n) flash(e, c, 600); });
 // 모션 시트가 있는 캐릭터만. 동작이 끝나면 대기로 돌아간다
 function motion(u, m) {
@@ -230,9 +233,12 @@ function motion(u, m) {
   const n = document.createElement('div'); n.innerHTML = body(u.kind, m); const x = n.firstChild; a.replaceWith(x);
   if (m !== 'down') setTimeout(() => { if (x.isConnected) { n.innerHTML = body(u.kind); x.replaceWith(n.firstChild); } }, { attack: 600, skill: 900, hurt: 300 }[m] * (fast ? .5 : 1));
 }
+let strong = false;   // 지금 나오는 피해가 스킬이나 폭주에서 나온 것인가
 function show(e) {
   const by = id => sim.units.find(x => x.id === id), u = by(e.id), t = by(e.to);
-  if (e.k === 'dmg') { pop(e.own ? 'own' : '', u, e.n ? `${e.own ? '아군 ' : ''}-${e.n}` : '막음', Math.random() * 24 - 12); flash(el(u.id), 'ow', 90); }
+  if (['cast', 'hit', 'choke', 'event'].includes(e.k)) strong = e.k !== 'hit';
+  // 흰색: 적이 받은 피해, 붉은색: 용병이 받은 피해, 노란 큰 글씨: 스킬, 파란색: 방어막이 막은 양
+  if (e.k === 'dmg') { const dx = Math.random() * 36 - 18; if (e.n) pop(`${e.own ? 'own' : u.side === 'hero' ? 'in' : ''} ${strong ? 'big' : ''}`, u, `${e.own ? '아군 ' : ''}-${e.n}`, dx); else if (e.block) pop('wall', u, `막음 ${Math.round(e.block)}`, dx); flash(el(u.id), 'ow', 90); }
   if (e.k === 'down') motion(u, 'down');
   if (e.k === 'heal' && e.n) pop('heal', u, `+${e.n}`);
   if (e.k === 'cast') {
@@ -246,16 +252,20 @@ function show(e) {
   }
   if (e.k === 'event') strike(e.e, e.id && by(e.id));
 }
-const stop = () => { cancelAnimationFrame(timer); sim = null; clearFx(); app.classList.remove('hush'); };
+const stop = () => { cancelAnimationFrame(timer); sim = null; clearFx(); };
 // 시작한 전투를 처음부터 재생한다. 중간에 새로고침해도 같은 싸움이 다시 나온다
 function play() {
   const b = g.battle; if (!b || view !== 'map') return;
-  if (!b.go || b.over) return;
+  if (!b.go || b.over) { paint(); return; }
   sim = Arena.start(b); mark(); paint();
-  let prev = performance.now(), acc = 0, n = 0;
+  let prev = performance.now(), acc = 0, n = 0, held = false;
   const loop = now => {
-    if (!sim) return; acc += Math.min(.25, (now - prev) / 1000) * (fast ? 2 : 1); prev = now; let moved = false;
-    while (acc >= Arena.DT && !sim.over) { acc -= Arena.DT; Arena.tick(sim); sim.ev.forEach(show); moved = true; }
+    if (!sim) return; if (held) { prev = now; timer = requestAnimationFrame(loop); return; }
+    acc += Math.min(.25, (now - prev) / 1000) * (fast ? 2 : 1); prev = now; let moved = false;
+    while (acc >= Arena.DT && !sim.over) {
+      // 주사위를 굴리는 동안 싸움을 멈춘다. 다 구르면 띠에 결과를 적고 이어서 효과가 나온다
+      if (sim.event && !sim.told && sim.t >= E.EVENT_AT - Arena.DT * 1.5) { held = true; acc = 0; omenFx(() => { held = false; sim.told = true; const o = $('.omen'); if (o) o.outerHTML = omen(b); }); if (!fx) { held = false; sim.told = true; } break; }
+      acc -= Arena.DT; Arena.tick(sim); sim.ev.forEach(show); moved = true; }
     if (moved) { paint(); if (n++ % 5 === 0) mark(); }
     if (!sim.over) { timer = requestAnimationFrame(loop); return; }
     E.settle(g, sim); if (!M(sel)) sel = g.party[0]; save(); $('#gold').textContent = `골드 ${g.gold}`;
@@ -275,7 +285,7 @@ document.addEventListener('pointermove', e => {
 });
 const drop = e => { const d = drag; drag = null; if (!d?.el) return; d.el.remove(); dragged = true; setTimeout(() => { dragged = false; }, 60); const c = e && cellAt(e); if (c && E.stand(g, d.id, +c.dataset.c, +c.dataset.r)) save(); look = d.id; render(); };
 document.addEventListener('pointerup', drop); document.addEventListener('pointercancel', () => drop());
-// ---- 이벤트 연출 ---- 시작 전에 주사위를 굴리고, 전투 중 그 시간이 되면 효과가 나온다. 판 위에 따로 띄운다
+// ---- 이벤트 연출 ---- 전투 중 그 시간이 되면 싸움을 멈추고 주사위를 굴린 뒤 효과가 나온다. 판 위에 따로 띄운다
 let fx = null, rolling = 0;
 const clearFx = () => { fx?.remove(); fx = null; clearTimeout(rolling); rolling = 0; };
 function layer() {
@@ -283,12 +293,12 @@ function layer() {
   fx = document.createElement('div'); fx.className = 'fx'; fx.setAttribute('role', 'status'); fx.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--t:${fast ? .5 : 1}`; document.body.append(fx); return fx;
 }
 const shake = () => { if (!matchMedia('(prefers-reduced-motion:reduce)').matches) app.querySelector('.scene')?.animate([0, -7, 6, -4, 3, 0].map((x, i) => ({ transform: `translate(${x}px,${i % 2 ? 4 : 0}px)` })), { duration: 380, easing: 'steps(6)' }); };
-function omenFx() {
+function omenFx(done) {
   const e = g.battle.event, V = E.EVENTS[e.k], good = V.good, box = layer(); if (!box) return;
-  app.classList.add('hush'); box.innerHTML = `<div class="die"><img src="${Art.prop('die')}" alt=""><b></b></div><p class="odd">${e.need} 이상이면 긍정</p>`;
+  box.innerHTML = `<div class="die"><img src="${Art.prop('die')}" alt=""><b></b></div><p class="odd">${e.need} 이상이면 긍정</p>`;
   const n = box.querySelector('b'), k = fast ? .5 : 1; let i = 0;
   (function spin() { if (!box.isConnected) return; if (i++ < 11) { n.textContent = 1 + Math.floor(Math.random() * 12); setTimeout(spin, (40 + i * 9) * k); } else { n.textContent = e.die; box.classList.add(good ? 'good' : 'bad', 'set'); box.querySelector('.odd').textContent = `${e.die}! ${V.name}`; } })();
-  rolling = setTimeout(() => { app.classList.remove('hush'); clearFx(); }, 2300 * k);
+  rolling = setTimeout(() => { clearFx(); done(); }, 2100 * k);
 }
 function strike(k, u) {
   const V = E.EVENTS[k], many = (n, f) => Array.from({ length: n }, (_, i) => f(i, Math.random)).join(''), pos = u ? `--x:${X(u.c, u.r)}%;--y:${foot(u.r)}%` : '--x:50%;--y:60%', box = layer(); if (!box) return;
@@ -313,18 +323,18 @@ document.addEventListener('click', ev => {
   if (!d.bye) bye = null;
   if (!('home' in d)) homeAsk = false;
   if (d.go) { if (d.go === 'map' && view === 'map' && b && !b.over) return; if (b && b.over) g.battle = null; results = []; go(d.go); }
-  else if (d.stage) { if (g.run) return; E.startBattle(g, +d.stage); look = null; go('map'); omenFx(); }
+  else if (d.stage) { if (g.run) return; E.startBattle(g, +d.stage); look = null; go('map'); }
   else if ('quit' in d && b && !b.over && !quitAsk && (b.run || b.go)) { quitAsk = true; t.textContent = b.run ? '골드 절반만' : '정말 후퇴'; setTimeout(() => { quitAsk = false; const q = $('[data-quit]'); if (q && g.battle && !g.battle.over) q.textContent = '후퇴'; }, 3000); }
   else if ('leave' in d || 'quit' in d) { quitAsk = false; if (b?.run && !b.over?.win && g.run.phase !== 'end') E.endRun(g, 'fled'); g.battle = null; go('map'); }
   else if ('on' in d) { g.battle = null; go('map'); }
   else if ('run' in d) { g.battle = null; look = null; E.startRun(g); go('map'); }
-  else if (d.enter) { look = null; E.enter(g, d.enter); go('map'); if (g.battle) omenFx(); }
+  else if (d.enter) { look = null; E.enter(g, d.enter); go('map'); }
   else if (d.loot) { E.takeLoot(g, d.loot); go('map'); }
   else if (d.camp) { E.camp(g, d.camp); go('map'); }
   else if ('look' in d) { E.search(g, !!d.look); go('map'); }
   else if ('home' in d) { if (homeAsk) { homeAsk = false; E.endRun(g, 'home'); } else homeAsk = true; render(); }
   else if ('endrun' in d) { g.run = null; go('map'); }
-  else if ('begin' in d) { if (!prep || rolling) return; b.go = true; look = null; go('map'); }
+  else if ('begin' in d) { if (!prep) return; E.begin(g); look = null; go('map'); }
   else if ('again' in d) { if (E.again(g)) { look = null; go('map'); } }
   else if ('fast' in d) { fast = !fast; t.setAttribute('aria-pressed', fast); }
   else if (d.u) { if (b?.over) return; look = look === d.u ? null : d.u; mark(); }

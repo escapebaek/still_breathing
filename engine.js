@@ -220,7 +220,7 @@ const KIN = {
 };
 const kinOf = job => ({ war: 'war', rog: 'rog' })[HEROES[job].w] || 'mag';
 const kins = jobs => Object.keys(KIN).filter(k => jobs.filter(j => kinOf(j) === k).length >= 2);
-// ---- 운명의 주사위 ---- 자리를 정하기 전에 굴린다. 무슨 일이 올지 알고 대비한 뒤, 전투 시작 10초에 일어난다
+// ---- 운명의 주사위 ---- 전투 시작 10초에 굴린다. 시작 전에는 긍정이 나올 눈만 알 수 있다. 결과는 시작을 누를 때 정해 저장하므로 새로고침해도 바뀌지 않는다
 const EVENTS = {
   air: { good: true, name: '맑은 공기', desc: '모든 용병의 숨 40% 회복' },
   warm: { good: true, name: '신의 기적', desc: '쓰러진 동료가 체력 30%로 일어난다. 없으면 가장 다친 용병이 50% 회복' },
@@ -233,8 +233,9 @@ const EVENTS = {
 const EVENT_AT = 10, NEED = 9;
 // 주사위 눈을 바꾸는 유닛. HEROES나 FOES에 luck: 1처럼 적는다 (음수면 부정이 늘어난다)
 const luck = (jobs, foes) => jobs.reduce((n, j) => n + (HEROES[j].luck || 0), 0) + foes.reduce((n, f) => n + (FOES[f].luck || 0), 0);
+const needOf = l => Math.max(2, Math.min(12, NEED - l)), odds = b => needOf(luck(b.heroes.map(h => h.job), b.foes.map(f => f.kind)));   // 이 눈 이상이면 긍정
 function rollEvent(l, rnd) {
-  const need = Math.max(2, Math.min(12, NEED - l)), die = 1 + Math.floor(rnd() * 12), good = die >= need;
+  const need = needOf(l), die = 1 + Math.floor(rnd() * 12), good = die >= need;
   return { die, need, k: any(Object.keys(EVENTS).filter(k => !!EVENTS[k].good === good), rnd) };
 }
 // 적이 설 자리. 보스는 가운데, 박쥐는 뒤쪽, 나머지는 앞의 두 줄
@@ -259,11 +260,13 @@ function spawn(g, S, stage, party, stat, rnd) {
   const at = seats(g, party);
   return g.battle = {
     v: 4, stage, go: false, over: null, hold: 0,
-    event: rollEvent(luck(party.map(h => g.heroes[h].job), S.foes), rnd),
+    event: null,
     heroes: party.map(id => { const H = g.heroes[id], s = stat(id), sk = learned(g, id); return { id, job: H.job, name: H.name, ...s, max: s.hp, br: s.mp, sh: 0, sk: { ...sk }, c: at[id][0], r: at[id][1], save: !!H.save }; }),
     foes: layout(S.foes, rnd).map(([kind, c, r], i) => { const F = FOES[kind], hp = Math.round(F.hp * LIFE * S.pow * (F.boss ? 0.8 : 1)); return { id: 'e' + i, kind, name: F.name, boss: F.boss, hp, max: hp, atk: F.atk * S.pow, def: F.def, spd: F.spd, c, r }; }),
   };
 }
+// 싸움을 시작한다. 다시 도전할 때도 주사위는 새로 굴린다
+function begin(g, rnd = Math.random) { const b = g.battle; if (!b || b.go) return false; b.go = true; b.event = rollEvent(luck(b.heroes.map(h => h.job), b.foes.map(f => f.kind)), rnd); return true; }
 // 시작 전에 자리를 옮긴다. 다른 용병이 있으면 서로 바꾼다
 function stand(g, id, c, r) {
   const b = g.battle, u = b?.heroes.find(x => x.id === id); if (!u || b.go || c < 0 || c >= COLS || r < MINE || r >= ROWS) return false;
@@ -292,7 +295,7 @@ function settle(g, s) {
   b.over = { win, gold, first, ...(win ? train(g, b.heroes.map(u => u.id), stageXp(b.stage)) : {}) };
 }
 // 진 전투를 같은 조건으로 다시 차린다
-function again(g) { const b = g.battle; if (!b?.over || b.over.win || b.run && g.run.phase === 'end') return false; b.over = null; b.go = false; b.rep = null; return true; }
+function again(g) { const b = g.battle; if (!b?.over || b.over.win || b.run && g.run.phase === 'end') return false; b.over = b.event = b.rep = null; b.go = false; return true; }
 // ---- 원정 ---- 10칸을 이어서 간다. 체력과 숨이 다음 칸으로 이어지고, 전리품은 그 원정에서만 쓴다
 // g.run = { n: 지금 칸(1부터), phase: path|fight|loot|camp|event|end, party, base: 출발할 때의 능력치, st: 남은 체력과 숨의 비율, sk: 쓸 수 있는 스킬, bag: 전리품 개수 }
 const cell = (name, scene, kinds, pow, sets) => ({ name, scene, kinds, pow, sets });
@@ -303,10 +306,10 @@ const ROAD = [
   cell('고블린 야영지', 3, ['fight'], 1.29, [['goblin', 'goblin', 'goblin', 'bat', 'bat'], ['skel', 'skel', 'slime', 'slime']]),
   cell('골렘의 문', 2, ['boss'], 1.18, [['golem', 'slime', 'slime']]),
   cell('꺼져 가는 모닥불', 3, ['camp']),
-  cell('잊힌 묘지', 4, ['fight'], 1.95, [['skel', 'skel', 'goblin', 'goblin', 'bat'], ['skel', 'skel', 'skel', 'bat']]),
-  cell('무너진 예배당', 4, ['elite', 'event'], 2.25, [['skel', 'skel', 'skel', 'goblin', 'goblin']]),
+  cell('잊힌 묘지', 4, ['fight'], 2.05, [['skel', 'skel', 'goblin', 'goblin', 'bat'], ['skel', 'skel', 'skel', 'bat']]),
+  cell('무너진 예배당', 4, ['elite', 'event'], 2.3, [['skel', 'skel', 'skel', 'goblin', 'goblin']]),
   cell('마지막 모닥불', 3, ['camp']),
-  cell('용의 둥지', 5, ['boss'], 1.89, [['dragon', 'bat', 'bat', 'bat']]),
+  cell('용의 둥지', 5, ['boss'], 1.92, [['dragon', 'bat', 'bat', 'bat']]),
 ];
 const RUN = { pow: 1, lives: 3, heal: 0.12, air: 0.3, camp: 0.4, keep: 0.5 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
 const BOONS = {
@@ -399,5 +402,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { r.end.dead = r.party.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, r.party, r.n); }
 }
-root.Engine = { LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
