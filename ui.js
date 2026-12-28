@@ -2,7 +2,7 @@
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' }, HN = { 1: '1성', 2: '2성', 3: '3성' };   // 장비 등급, 용병 등급
 let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null;   // adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
-const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}">`;
+const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}" ${Art.big(id) ? 'class="cu"' : ''}>`;   // cu: 사람 비율로 그린 큰 그림. 머리 큰 도트보다 크게 보여준다
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const gear = i => `<img class="gi" src="${Art.item(i)}" alt="">`;
 const M = h => g.heroes[h], J = h => E.HEROES[M(h).job], face = h => pic(M(h).job);   // 용병 한 사람, 그 직업, 그림
@@ -134,10 +134,10 @@ function panel() {
 // 대기석. 용병을 누르고 판의 용병이나 빈 칸을 누르면 교체된다
 const bench = b => b.bench.length || b.heroes.length < Math.min(E.slots(g), b.heroes.length + b.bench.length) ? `<div class="bench"><h3>대기석 <small>출전 ${b.heroes.length}/${E.slots(g)}명</small></h3><p><small>${b.bench.includes(look) ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 판에서 누르세요.` : look && b.heroes.some(h => h.id === look) && b.bench.length ? `${josa(M(look).name, '과', '와')} 바꿀 용병을 여기서 누르세요.` : '용병을 누르고 판의 용병을 누르면 바뀝니다. 대기석도 경험치를 절반 얻습니다.'}</small></p><div>${b.bench.map(h => { const u = E.unit(g, h, b.run); return `<button data-b="${h}" aria-pressed="${look === h}">${face(h)}<b>${M(h).name}</b><small>${J(h).name}</small><em class="lvt">Lv.${lvl(h)}</em><span class="thin"><i style="width:${100 * u.hp / u.max}%"></i></span><span class="thin br"><i style="width:${100 * u.br / u.mp}%"></i></span></button>`; }).join('')}${look && b.heroes.length > 1 && b.heroes.some(h => h.id === look) ? '<button data-down>대기석으로 내리기</button>' : ''}</div></div>` : '';
 function over(b) {
-  const w = b.over, end = b.run && g.run.phase === 'end';
-  const btn = b.run ? w.win ? `<button class="go" data-on>${end ? '원정 결과 보기' : '전리품 고르기'}</button>` : end ? '<button class="go" data-on>원정 결과 보기</button>' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'
+  const w = b.over, r = g.run, end = b.run && r.phase === 'end', pickNow = b.run && w.win && r.phase === 'loot';   // 전리품은 승리 화면에서 바로 고른다. 더 고를 것이 남으면 길 화면에서 이어진다
+  const btn = b.run ? w.win ? `<button class="go" data-on>${end ? '원정 결과 보기' : '계속'}</button>` : end ? '<button class="go" data-on>원정 결과 보기</button>' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'
     : `${w.win && b.stage < 5 ? `<button class="go" data-stage="${b.stage + 1}">다음 스테이지</button>` : ''}${w.win ? '' : '<button class="go" data-again>자리 바꿔 다시 도전</button>'}<button data-leave>스테이지 선택</button><button data-go="home">주점으로</button>`;
-  return `<div class="end" role="status"><h2 class="${w.win ? 'gold' : 'bad'}">${w.win ? '승리!' : b.sec >= Arena.LIMIT ? '시간이 다 됐습니다' : '전멸했습니다'}</h2>${w.gold ? `<p class="gold">${w.gold}골드 ${b.run ? '챙김' : '획득'}${w.first ? ' (첫 클리어 보너스 포함)' : ''}</p>` : ''}${w.got ? `<div class="gain">${w.got.filter(([h]) => M(h)).map(([h, n]) => `<div class="${w.up.some(x => x.name === M(h).name) ? 'up' : ''}">${face(h)}<b>${M(h).name}</b>${xpBar(h, n)}</div>`).join('')}</div>${w.up.length ? `<p class="lvup">${w.up.map(x => `${x.name} 레벨 ${x.L}!`).join(', ')}</p>` : ''}` : ''}${w.win ? '' : `<p>${b.run ? end ? '마지막 기회를 잃었습니다. 싸우던 용병이 모두 숨을 거뒀습니다.' : `기회를 하나 잃었습니다. ${w.left}번 더 도전할 수 있습니다.` : ''} ${end ? '' : '자리나 숨 쓰는 법을 바꿔 보세요. 운명의 주사위는 다시 굴립니다.'}</p>`}<div>${btn}</div></div>${score(b)}`;
+  return `<div class="end ${pickNow ? 'now' : ''}" role="status"><h2 class="${w.win ? 'gold' : 'bad'}">${w.win ? '승리!' : b.sec >= Arena.LIMIT ? '시간이 다 됐습니다' : '전멸했습니다'}</h2>${w.gold ? `<p class="gold">${w.gold}골드 ${b.run ? '챙김' : '획득'}${w.first ? ' (첫 클리어 보너스 포함)' : ''}</p>` : ''}${pickNow ? `<h3>전리품 고르기 ${r.left > 1 ? `<small>${r.left}개</small>` : ''}</h3><div class="picks">${r.offer.map(k => `<button class="go" data-loot="${k}">${ico(E.BOONS[k].ic)}<b>${E.BOONS[k].name}${r.bag[k] ? ` <small>${r.bag[k]}개 있음</small>` : ''}</b><small>${E.BOONS[k].desc}</small></button>`).join('')}</div>` : w.win || !b.run ? '' : `<div>${btn}</div>`}${w.got ? `<div class="gain">${w.got.filter(([h]) => M(h)).map(([h, n]) => `<div class="${w.up.some(x => x.name === M(h).name) ? 'up' : ''}">${face(h)}<b>${M(h).name}</b>${xpBar(h, n)}</div>`).join('')}</div>${w.up.length ? `<p class="lvup">${w.up.map(x => `${x.name} 레벨 ${x.L}!`).join(', ')}</p>` : ''}` : ''}${w.win ? '' : `<p>${b.run ? end ? '마지막 기회를 잃었습니다. 싸우던 용병이 모두 숨을 거뒀습니다.' : `기회를 하나 잃었습니다. ${w.left}번 더 도전할 수 있습니다.` : ''} ${end ? '' : '자리나 숨 쓰는 법을 바꿔 보세요. 운명의 주사위는 다시 굴립니다.'}</p>`}${pickNow || b.run && !w.win ? '' : `<div>${btn}</div>`}</div>${score(b)}`;
 }
 // 판은 그대로 두고 고른 표시와 설명만 바꾼다
 function mark() {
@@ -364,7 +364,7 @@ document.addEventListener('click', ev => {
   else if ('on' in d) { g.battle = null; look = null; go('map'); }
   else if ('run' in d) { g.battle = null; look = null; E.startRun(g); go('map'); }
   else if (d.enter) { look = null; E.enter(g, d.enter); go('map'); }
-  else if (d.loot) { E.takeLoot(g, d.loot); go('map'); }
+  else if (d.loot) { if (g.battle?.over) { g.battle = null; look = null; } E.takeLoot(g, d.loot); go('map'); }
   else if (d.camp) { E.camp(g, d.camp); go('map'); }
   else if ('look' in d) { E.search(g, !!d.look); go('map'); }
   else if ('home' in d) { if (homeAsk) { homeAsk = false; E.endRun(g, 'home'); } else homeAsk = true; render(); }
