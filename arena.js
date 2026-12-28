@@ -8,9 +8,9 @@ const near = (c, r) => (r & 1 ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 
 function start(b) {
   const s = { t: 0, units: [], ev: [], over: null, event: b.event?.k || null }, K = E.kins(b.heroes.map(h => h.job));
   const add = o => s.units.push({ cd: 0.4, sk: 1, step: 0, stun: 0, sh: 0, buffs: {}, hits: 0, struck: 0, kills: 0, dealt: 0, healed: 0, chokes: 0, oops: 0, i: s.units.length, ...o });
-  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, save: h.save, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: h.spd * (K.includes('rog') ? 1.15 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR * (K.includes('mag') ? 1.4 : 1), sh: h.sh || 0, choke: E.HEROES[h.job].choke,
+  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, save: h.save, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: h.spd * E.PACE * (K.includes('rog') ? 1.15 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR * (K.includes('mag') ? 1.4 : 1), sh: h.sh || 0, choke: E.HEROES[h.job].choke,
     skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: S.cost, mult: S.mult || 1, shield: S.shield, pw: E.skillPower(h.sk[k]) }; }) });
-  for (const f of b.foes) add({ ...f, side: 'foe', rate: f.spd, range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
+  for (const f of b.foes) add({ ...f, side: 'foe', rate: f.spd * E.PACE, range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
   return s;
 }
 const alive = (s, side) => s.units.filter(u => u.hp > 0 && (!side || u.side === side));
@@ -21,13 +21,13 @@ const soak = def => 60 / (60 + def);   // 방어로 줄고 남는 피해의 비�
 const mad = (s, u) => u.side === 'hero' && u.stun > s.t;
 const calm = (s, u) => u.side === 'hero' && !mad(s, u) && u.br >= u.maxbr * E.CALM.at;
 // 피해 = 공격 × 배수 × 60 ÷ (60 + 상대 방어). pierce면 방어를 무시한다. 방어막이 먼저 깎이고 남은 만큼 체력이 준다
-function hurt(s, u, t, mult, pierce) {
+function hurt(s, u, t, mult, pierce, air = 1) {
   if (t.hp <= 0) return;
   const n = Math.max(1, Math.round(u.atk * mult * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : soak(t.def)) * (mad(s, t) ? 1.5 : 1) * (calm(s, u) ? 1 + E.CALM.hit : 1) * (calm(s, t) ? 1 - E.CALM.guard : 1)));
   const own = u.side === t.side, d = drop(s, t, n, u.id, own);
   if (own) u.oops += d; else { u.dealt += d; if (t.hp <= 0) u.kills++; }
   if (t.hp > 0 && !own) t.struck++;
-  if (t.hp > 0 && t.side === 'hero' && !mad(s, t)) gasp(s, t, 1);     // 맞으면 숨이 샌다
+  if (t.hp > 0 && t.side === 'hero' && !mad(s, t)) gasp(s, t, air);     // 맞으면 숨이 샌다
 }
 function drop(s, t, n, by, own, min = 0) {
   const block = Math.min(t.sh, n), d = Math.min(t.hp - min, n - block); t.sh -= block; t.hp -= d;
@@ -86,7 +86,7 @@ const CAST = {
 function mend(s, a, n, by) { n = Math.min(a.max - a.hp, n); a.hp += n; if (by) by.healed += n; s.ev.push({ k: 'heal', id: a.id, n }); }
 function cast(s, u, t, K) {
   const L = foesOf(s, u), e = { k: 'cast', id: u.id, to: t.id, s: K.name, fx: K.id, slot: K.slot }, at = s.ev.push(e);
-  u.sk = 3; u.cd = Math.max(u.cd, 0.3);
+  u.sk = 3; u.cd = Math.max(u.cd, 0.3 / E.PACE);
   CAST[K.id].run(s, u, t, L, K);
   e.hit = [...new Set(s.ev.slice(at).map(x => x.id))]; if (!e.hit.length) e.hit = K.id === 'bless' ? alive(s, 'hero').map(x => x.id) : K.id === 'guard' ? K.hit.map(x => x.id) : [u.id]; delete K.hit;
   gasp(s, u, K.cost);
@@ -130,10 +130,10 @@ function tick(s) {
     if (u.side === 'hero' && !m && u.sk <= 0 && u.br > 0) { const K = choose(s, u, t); if (K) { cast(s, u, t, K); continue; } }
     if (dist(u, t) > u.range) { const p = path(s, u, t); if (p) { [u.c, u.r] = p; u.step = u.kind === 'bat' ? 0.7 : STEP; } continue; }
     if (u.boss && u.sk <= 0) {
-      u.sk = 6; u.cd = 1 / u.rate; const L = alive(s, 'hero').filter(x => dist(x, t) <= 1); s.ev.push({ k: 'cast', id: u.id, to: t.id, s: u.kind === 'dragon' ? '불길' : '내려치기', fx: 'fire', hit: L.map(x => x.id) }); L.forEach(x => hurt(s, u, x, 1.8)); continue;
+      u.sk = 6; u.cd = E.PACE / u.rate; const L = alive(s, 'hero').filter(x => dist(x, t) <= 1); s.ev.push({ k: 'cast', id: u.id, to: t.id, s: u.kind === 'dragon' ? '불길' : '내려치기', fx: 'fire', hit: L.map(x => x.id) }); L.forEach(x => hurt(s, u, x, 1.8)); continue;
     }
     // 40초부터는 모두 점점 빨라져 싸움이 늘어지지 않는다
-    if (u.cd <= 0) { u.cd = 1 / (u.rate * (has(s, u, 'fast') ? 1.6 : 1) * (s.t > 40 ? 1 + (s.t - 40) / 10 : 1)); u.hits++; s.ev.push({ k: 'hit', id: u.id, to: t.id }); hurt(s, u, t, m ? 1.8 : 1); }
+    if (u.cd <= 0) { u.cd = Math.max(u.cd, -DT) + 1 / (u.rate * (has(s, u, 'fast') ? 1.6 : 1) * (s.t > 40 ? 1 + (s.t - 40) / 10 : 1)); u.hits++; s.ev.push({ k: 'hit', id: u.id, to: t.id }); hurt(s, u, t, (m ? 1.8 : 1) / E.PACE, false, 1 / E.PACE); }
   }
   const h = alive(s, 'hero').length, f = alive(s, 'foe').length;
   if (!h || !f || s.t >= LIMIT) s.over = { win: !f && h > 0 };

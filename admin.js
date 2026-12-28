@@ -6,11 +6,14 @@ const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['�
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }, bits = 0, del = null, msg = '';
 const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 0, w: 'war', choke: 'fury', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
-let d = blank();
+let d = blank(), edits = [];     // edits: 고친 기본 캐릭터 [{id: 'cbasewar', 바꾼 값만}]
+const isBase = () => E.baseOf(d.id), show = (k, v) => k === 'spd' ? +(v * E.PACE).toFixed(2) : v;   // 공격 속도는 실제로 때리는 횟수로 보여준다
 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
   for (const id in E.HEROES) if (!BASE.includes(id)) { delete E.HEROES[id]; delete Art.custom[id]; }
-  for (const r of list) { const h = E.cleanHero(r); if (h) { E.HEROES[r.id] = h; Art.custom[r.id] = h.img; } }
+  for (const k of BASE) { E.HEROES[k] = { ...E.ORIGIN[k] }; delete Art.custom[k]; }
+  edits = list.filter(r => E.baseOf(r?.id));
+  for (const r of list) { const h = E.cleanHero(r), b = E.baseOf(r?.id), id = b || r.id; if (!h) continue; E.HEROES[id] = b ? { ...E.ORIGIN[b], range: undefined, ...h } : h; if (h.img) Art.custom[id] = h.img; }
   Art.skin(E.HEROES);
 }
 const raw = () => Object.keys(E.HEROES).filter(id => !BASE.includes(id)).map(id => ({ ...E.HEROES[id], id }));
@@ -26,8 +29,8 @@ const loaded = () => first ||= Cloud.chars.list().then(got, e => { first = null;
 function got(rows) {
   ready = true; apply(rows);
   // 큰 그림까지 넣으면 게임 저장 공간을 밀어낼 수 있어 뺀다
-  try { localStorage.setItem(CK, JSON.stringify(raw().map(({ sheet, rows, fxA, ...h }) => h))); } catch {}
-  onChange('roster'); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
+  try { localStorage.setItem(CK, JSON.stringify([...raw(), ...edits].map(({ sheet, rows, fxA, ...h }) => h))); } catch {}
+  onChange('roster'); lists(); if ($('#asave')) $('#asave').disabled = false; msg = ''; status();
 }
 const recheck = () => Cloud.isAdmin().then(v => { owner = v; onChange('owner'); }, () => {});
 async function connect() {
@@ -47,8 +50,12 @@ async function connect() {
   }, () => { clearTimeout(t); msg = '저장소 연결이 끊겼습니다. 페이지를 다시 열어 주세요.'; status(); });
 }
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
-const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7)) : esc(img)}" alt="">` : '<small>그림 없음</small>';
-const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b>${esc(h.name)}</b><br><small>${Object.keys(F).map(k => `${F[k][0]} ${h[k]}`).join(', ')}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
+const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="">` : '<small>그림 없음</small>';
+const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b>${esc(h.name)}</b><br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
+const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
+const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.HEROES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const lists = () => { if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
+const mine = () => d.img ? face(d.img) : isBase() ? `<img src="${Art.sprite(isBase(), true)}" alt="">` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
 // ---- 골드 ---- sure: 보내기 전에 한 번 더 확인하는 중, key: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
@@ -66,22 +73,23 @@ async function gift(who, v) {
   try { const r = await Cloud.send(n, gkey.key, who); if (r === 'ok') gkey = {}; gdraw(r === 'ok' ? who === null ? `내 계정에 ${n}골드를 넣었습니다.` : `${who}에게 ${n}골드를 보냈습니다. 접속하면 바로 받습니다.` : '그 이메일로 가입한 유저가 없습니다.'); }
   catch (e) { gdraw(e.code === '42501' ? '운영자 계정만 보낼 수 있습니다.' : '보내지 못했습니다. 다시 눌러도 두 번 들어가지 않습니다.'); }
 }
-const html = () => `${golds()}<div class="two"><section class="box"><h2>${d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
+const html = () => `${golds()}<div class="two"><section class="box"><h2>${isBase() ? `기본 캐릭터 수정: ${esc(E.ORIGIN[isBase()].name)}` : d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
+${isBase() ? '<p><small>저장하면 모든 유저의 게임에 반영됩니다. 이미 시작한 전투는 다음 전투부터 바뀝니다.</small></p>' : ''}
 <label for="aname">이름</label><input id="aname" maxlength="10" value="${esc(d.name)}" placeholder="예: 궁수">
-<h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${face(d.img)}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>16×16~64×64 권장. 오른쪽을 보는 그림, 투명 배경이면 가장 좋아요.</small></div></div>
-<div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
+<h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${mine()}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>16×16~64×64 권장. 오른쪽을 보는 그림, 투명 배경이면 가장 좋아요.</small></div></div>
+${isBase() ? '<button data-ad="orig">원래 그림으로</button>' : ''}<div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
 <h3>모션과 스킬 효과 (없어도 됩니다)</h3><div id="amo">${moves()}</div>
-<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 공격하는 횟수입니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
-${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${E.LIMIT[k][0]}" max="${E.LIMIT[k][1]}" value="${d[k]}"><output id="o${k}">${d[k]}</output></div>`).join('')}
+<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 때리는 횟수이고, 한 번에 공격의 ${100 / E.PACE}%만큼 피해를 줍니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
+${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${show(k, E.LIMIT[k][0])}" max="${show(k, E.LIMIT[k][1])}" value="${show(k, d[k])}"><output id="o${k}">${show(k, d[k])}</output></div>`).join('')}
 </section><section class="box"><h2>스킬과 무기</h2>
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
 <h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries([[1, '1성'], [2, '2성'], [3, '3성']].map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과</label>${sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).filter(([, c]) => !c.unique).map(([k, c]) => [k, `${c.name}: ${c.desc}`])), d.choke)}
 <h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 활처럼 멀리 쏘면 4칸</label>${sel('arange', { 0: '무기에 맞춤 (검, 단검 1칸 / 지팡이, 철퇴 3칸)', 1: '1칸', 2: '2칸 (창)', 3: '3칸', 4: '4칸 (활)' }, String(d.range || 0))}
-<h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}
+<h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${isBase() ? `<p><small>${FAM[d.w]}. 기본 캐릭터의 무기 종류는 바꿀 수 없습니다.</small></p>` : sel('aw', FAM, d.w)}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
-<h2>추가한 캐릭터</h2><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><div id="clist">${list()}</div></section></div>`;
+<p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><h2>기본 캐릭터</h2><div id="blist">${blist()}</div><h2>추가한 캐릭터</h2><div id="clist">${list()}</div></section></div>`;
 
 // ---- 모션과 효과 ----
 // 캐릭터 시트 384x240(48칸 가로 8, 세로 5줄), 효과 512x64(64칸 8개). 같은 비율로 확대한 그림도 받아 줄인다
@@ -197,18 +205,23 @@ async function load(f) {
 async function save() {
   d.name = d.name.trim();
   if (!d.name) return err('이름을 입력해 주세요.');
-  if (!d.img) return err('그림을 올리거나 내장 그림을 골라 주세요.');
+  const base = isBase(); if (!d.img && !base) return err('그림을 올리거나 내장 그림을 골라 주세요.');
   if (!d.id && raw().length >= 40) return err('캐릭터는 40명까지 추가할 수 있습니다.');
   const id = d.id || 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), h = E.cleanHero({ ...d, id });
   if (!h) return err('이름이나 그림을 다시 확인해 주세요.');
   const b = $('#asave'); b.disabled = true; err('저장하는 중...');
-  try { await db.set(id, h); const n = h.name; d = blank(); src = null; note = ''; onChange('saved'); err(`${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
+  let data = h;
+  if (base) {   // 원래와 다른 값만 저장한다. 나중에 게임의 기본값이 바뀌어도 고치지 않은 값은 따라간다
+    const o = { img: '', An: '', ...E.ORIGIN[base] }; data = Object.fromEntries(Object.entries({ ...h, range: h.range || 0 }).filter(([k, v]) => v !== (k === 'range' ? o.range || 0 : o[k])));
+    if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); }
+  }
+  try { await (Object.keys(data).length ? db.set(id, data) : db.del(id)); const n = h.name; d = blank(); src = null; note = ''; onChange('saved'); err(base ? `${n} 수정 완료. 게임에 바로 반영됩니다.` : `${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (sure) { sure = false; const b = $('[data-ad=ggive]'); b.textContent = '선물하기'; b.className = ''; $('#agmsg').textContent = gmsg = ''; } return; }
   const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
-  const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (F[k]) $('#o' + k).textContent = d[k];
+  const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]);
 });
 document.addEventListener('change', e => {
   const i = e.target.id;
@@ -223,18 +236,19 @@ document.addEventListener('click', e => {
   if (e.target.id === 'asheet' && opt.cell) { const c = e.target, r = c.getBoundingClientRect(), s = opt.cell * c.dataset.z; opt.x = Math.floor((e.clientX - r.left) * c.width / r.width / s); opt.y = Math.floor((e.clientY - r.top) * c.height / r.height / s); refresh(); return; }
   const t = e.target.closest('[data-ad]'); if (!t) return; const a = t.dataset.ad, id = t.dataset.id;
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
-  if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = d[k]; $('#o' + k).textContent = d[k]; } d.range = E.HEROES[id].range || 0; $('#arange').value = d.range; }
+  if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = $('#o' + k).textContent = show(k, d[k]); } d.range = E.HEROES[id].range || 0; $('#arange').value = d.range; }
+  if (a === 'orig') { d.img = d.sheet = d.rows = d.fxA = ''; src = null; note = ''; $('#atool').hidden = true; $('#aface').innerHTML = mine(); $('#amo').innerHTML = moves(); }
   if (a === 'nomo') { d.sheet = d.rows = d.fxA = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
   if (a === 'gmine') gift(null, gf.mine);
   if (a === 'ggive') gift(gf.who.trim(), gf.gold);
   if (a === 'save') save();
   if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
   if (a === 'give') onChange('give', id);
-  if (a === 'edit') { d = { ...blank(), ...E.HEROES[id], id }; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
+  if (a === 'edit') { d = { ...blank(), ...E.HEROES[E.baseOf(id) || id], id }; d.range ||= 0; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
   if (a === 'del') {
-    if (del !== id) { del = id; $('#clist').innerHTML = list(); return; }
+    if (del !== id) { del = id; lists(); return; }
     del = null; db.del(id).then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });
   }
 });
-return { boot, loaded, recheck, html, mounted: drawSheet, state: () => ({ roster: raw(), draft: d }), get owner() { return owner; } };
+return { boot, loaded, recheck, html, mounted: drawSheet, state: () => ({ roster: [...raw(), ...edits], draft: d }), get owner() { return owner; } };
 })();

@@ -1,6 +1,6 @@
 // 게임 규칙만 담은 파일. 화면(ui.js)과 분리되어 있어 밸런스 시뮬레이션에도 그대로 쓴다.
 (function (root) {
-const HEROES = {      // spd: 1초에 공격하는 횟수. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
+const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실제로는 PACE번에 나누어 때린다. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
   war: { name: '전사', rare: 1, w: 'war', choke: 'fury', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, A: 'taunt' },
   rog: { name: '도적', rare: 1, w: 'rog', choke: 'hide', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, A: 'stab' },
   mag: { name: '마법사', rare: 1, men: true, w: 'mag', choke: 'burst', hp: 72, mp: 60, atk: 32, def: 5, spd: 0.45, A: 'fire' },
@@ -11,6 +11,10 @@ const HEROES = {      // spd: 1초에 공격하는 횟수. A: 하나뿐인 스�
   hex: { name: '주술사', rare: 3, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
   ber: { name: '광전사', rare: 3, men: true, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
 };
+// 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
+const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
+// 일반 공격은 PACE배 자주 때리고 한 번의 피해는 PACE로 나눈다. 1초에 주는 피해는 같다. 화면에는 spd × PACE를 보여준다
+const PACE = 2;
 // 체력은 표에 적힌 값의 4배로 쓴다. 자동 전투가 너무 빨리 끝나지 않게 하는 값이다 (용병, 장비, 적 모두)
 const LIFE = 4;
 // 스킬은 가챠로만 얻는다. 피해와 치유는 공격 × mult, 방어막은 shield[0] + 방어 × shield[1]. 효과는 arena.js의 CAST에 있다
@@ -33,9 +37,11 @@ const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id,
 const LIMIT = { hp: [40, 250], mp: [20, 120], atk: [8, 60], def: [0, 50], spd: [0.2, 1.5] };
 const r3 = v => Math.round(v * 1000) / 1000, oldSpd = v => 0.55 * (v / 80) ** 0.7;   // 예전 속도(30~200)를 공격 속도로 바꾼다
 function cleanHero(r) {
+  const o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r, w: o.w };   // 기본 캐릭터는 바꾼 값만 온다. 무기 종류는 장비와 동료 효과가 걸려 있어 바꾸지 않는다
   const text = (v, n) => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, n);
   if (!r || !/^c[a-z0-9]{5,20}$/.test(r.id) || !text(r.name, 10)) return null;
-  if (typeof r.img !== 'string' || r.img.length > 30000 || !/^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(r.img)) return null;
+  const base = baseOf(r.id);
+  if (base && !r.img) r = { ...r, img: '' }; else if (typeof r.img !== 'string' || r.img.length > 30000 || !/^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
   const h = { name: text(r.name, 10), rare: [1, 2, 3].includes(+r.rare) ? +r.rare : 2, w: r.w, choke: own(CHOKE, r.choke) ? r.choke : { war: 'fury', rog: 'hide', mag: 'burst', cle: 'pray' }[r.w], A: r.A, An: text(r.An, 12), img: r.img };
@@ -446,5 +452,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { ORIGIN, baseOf, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
