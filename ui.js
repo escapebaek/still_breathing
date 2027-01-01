@@ -260,10 +260,10 @@ const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>'
 // 아직 용병이 없는 등급은 확률을 적지 않고 준비 중이라고만 알린다
 const hodds = () => { const now = E.heroOdds(), K = Object.keys(E.HRANK).reverse(), no = K.filter(k => !now[k]).reverse(); return `<div class="odds">${K.filter(k => now[k]).map(k => `<span class="g${k}">${E.HRANK[k]} ${+now[k].toFixed(1)}%</span>`).join('')}</div>${no.length ? `<p><small>${no.map(k => E.HRANK[k]).join(', ')} 등급은 준비 중이라 아직 나오지 않습니다.</small></p>` : ''}`; };
 function hire() {
-  const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, left = all.filter(j => !have(j) && E.HEROES[j].rare <= G.sure).length, room = E.CAP - E.mercs(g).length;
+  const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, room = E.CAP - E.mercs(g).length;
   return `<div class="banner" style="background-image:radial-gradient(circle at 50% 70%,#ff9a3c40,#0b040800 34%,#0b0408a0 75%),url(${Art.prop('floor')}),url(${Art.prop('wall')})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
   <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람입니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${hodds()}
-  ${left ? `<p class="gold">새로운 N, R 직업 확정까지 ${G.pity - g.pity.hero}회</p>` : '<p class="gold">N, R 직업을 모두 모았습니다.</p>'}<p>용병단 ${E.CAP - room}/${E.CAP}명${room < 5 ? `. ${room ? `${room}자리 남았습니다` : '가득 찼습니다'}. 편성에서 은퇴시키면 자리가 납니다.` : ''}</p>${pullBtns('hero', false, room)}</section>${resBox()}
+  <p>용병단 ${E.CAP - room}/${E.CAP}명${room < 5 ? `. ${room ? `${room}자리 남았습니다` : '가득 찼습니다'}. 편성에서 은퇴시키면 자리가 납니다.` : ''}</p>${pullBtns('hero', false, room)}</section>${resBox()}
   <div class="dex">${all.map(h => { const H = E.HEROES[h], o = have(h); return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small>${rank(h)}</small><small>${o ? `${o}명 보유` : '미보유'}</small></div>`; }).join('')}</div>${coin}`;
 }
 function skillPage(G) {

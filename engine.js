@@ -107,9 +107,8 @@ const STAGES = [
 ];
 const MAXLV = 5;
 // 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%), party는 출전 중인 용병의 스킬일 확률(%)
-// 캐릭터의 pity번째에는 없는 직업이 확정이지만 sure 등급(R)까지만이다. 상위 등급까지 넣으면 EX가 1%보다 훨씬 자주 나온다
 const GACHA = {
-  hero: { cost: 200, rate: { 1: 50, 2: 33, 3: 12, 4: 4, 5: 1 }, pity: 10, sure: 2, refund: 80 },
+  hero: { cost: 200, rate: { 1: 50, 2: 33, 3: 12, 4: 4, 5: 1 }, refund: 80 },
   skill: { cost: 150, rate: 60, pity: 3, party: 70 },
   gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
 };
@@ -143,7 +142,7 @@ function sync(g) {
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
   for (const h in g.heroes) { const H = g.heroes[h]; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
   for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
-  g.pity ||= { hero: 0, gear: 0 }; g.pity.skill ??= 0;
+  g.pity ||= { gear: 0 }; g.pity.skill ??= 0;
   // 파티 3개. g.party는 지금 고른 파티고, teams의 그 칸은 파티를 바꿀 때 채운다. 잃은 용병의 자리는 네 명까지만 다른 용병이 채운다
   const all = mercs(g), real = L => L.filter((h, i) => all.includes(h) && L.indexOf(h) === i).slice(0, SIZE), old = g.party || PARTY, p = real(old);
   let lack = Math.min(FIELD, old.length) - p.length;
@@ -205,14 +204,11 @@ function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머�
 // 지금 실제로 나오는 확률(%). 용병이 없는 등급은 빠지고 그만큼 나머지가 올라간다
 function heroOdds() { const R = GACHA.hero.rate, on = Object.keys(R).filter(k => Object.values(HEROES).some(H => H.rare === +k)), n = on.reduce((a, k) => a + R[k], 0); return Object.fromEntries(on.map(k => [k, 100 * R[k] / n])); }
 function pullHero(g, rnd = Math.random) {
-  const G = GACHA.hero, all = Object.keys(HEROES), have = new Set(mercs(g).map(h => g.heroes[h].job)), fresh = all.filter(j => !have.has(j) && HEROES[j].rare <= G.sure);
+  const G = GACHA.hero, all = Object.keys(HEROES), have = new Set(mercs(g).map(h => g.heroes[h].job));
   if (g.gold < G.cost || mercs(g).length >= CAP) return null;
   g.gold -= G.cost;
-  let job;
-  if (fresh.length && ++g.pity.hero >= G.pity) job = any(fresh, rnd);
-  else { const r = rollRare(G.rate, k => all.some(j => HEROES[j].rare === k), rnd); job = any(all.filter(j => HEROES[j].rare === r), rnd); }
+  const r = rollRare(G.rate, k => all.some(j => HEROES[j].rare === k), rnd), job = any(all.filter(j => HEROES[j].rare === r), rnd);
   const isNew = !have.has(job), id = recruit(g, job, rnd);
-  if (isNew) g.pity.hero = 0;
   return { type: 'hero', id, job, name: g.heroes[id].name, rare: HEROES[job].rare, isNew };
 }
 // 두루마리가 나올 수 있는 용병. 스킬을 이미 배웠으면 대신 경험치를 얻으므로 최대 레벨은 뺀다
