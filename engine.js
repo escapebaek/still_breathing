@@ -20,18 +20,18 @@ const PACE = 2;
 const LIFE = 4;
 // 스킬은 가챠로만 얻는다. 피해와 치유는 공격 × mult, 방어막은 shield[0] + 방어 × shield[1]. 효과는 arena.js의 CAST에 있다
 const SKILLS = {
-  taunt: { name: '방패 세우기', cost: 14, shield: [40, 3], desc: '큰 방어막을 얻고, 2칸 안의 적이 3초 동안 나만 노린다' },
-  guard: { name: '방벽', cost: 16, shield: [35, 2], desc: '나와 옆 칸 아군 모두에게 방어막을 준다' },
-  snipe: { name: '저격', cost: 14, pierce: true, mult: 2.4, desc: '사거리 안에서 체력이 가장 적은 적에게 방어를 무시하고 240% 피해' },
-  plague: { name: '역병', cost: 22, mult: 1.3, desc: '대상과 그 옆 칸의 적에게 130% 피해를 주고 4초 동안 공격을 40% 약하게 한다' },
+  taunt: { name: '방패 세우기', cost: 13, shield: [40, 3], desc: '큰 방어막을 얻고, 2칸 안의 적이 3초 동안 나만 노린다' },
+  guard: { name: '방벽', cost: 15, shield: [35, 2], desc: '나와 옆 칸 아군 모두에게 방어막을 준다' },
+  snipe: { name: '저격', cost: 13, pierce: true, mult: 2.4, desc: '사거리 안에서 체력이 가장 적은 적에게 방어를 무시하고 240% 피해' },
+  plague: { name: '역병', cost: 21, mult: 1.3, desc: '대상과 그 옆 칸의 적에게 130% 피해를 주고 4초 동안 공격을 40% 약하게 한다' },
   // 아래는 운영자가 추가하는 캐릭터에게도 줄 수 있다
-  spin: { name: '회전베기', cost: 15, mult: 1.1, desc: '2칸 안의 모든 적에게 110% 피해' },
-  stab: { name: '급소 찌르기', cost: 12, pierce: true, mult: 2.2, desc: '방어를 무시하고 220% 피해' },
-  gale: { name: '질풍', cost: 15, mult: 1.2, desc: '120% 피해를 주고 4초 동안 공격 속도 +60%' },
-  fire: { name: '화염구', cost: 20, mult: 1.5, desc: '대상과 그 옆 칸의 적에게 150% 피해' },
-  ice: { name: '빙결', cost: 16, mult: 1.3, desc: '130% 피해를 주고 2초 동안 얼린다 (보스는 1초)' },
-  heal: { name: '치유', cost: 18, mult: 3, desc: '가장 다친 아군의 체력을 공격력 300%만큼 회복하고 숨도 8 회복' },
-  bless: { name: '축복', cost: 20, desc: '4초 동안 아군 모두의 공격 +30%' },
+  spin: { name: '회전베기', cost: 14, mult: 1.1, desc: '2칸 안의 모든 적에게 110% 피해' },
+  stab: { name: '급소 찌르기', cost: 11, pierce: true, mult: 2.2, desc: '방어를 무시하고 220% 피해' },
+  gale: { name: '질풍', cost: 14, mult: 1.2, desc: '120% 피해를 주고 4초 동안 공격 속도 +60%' },
+  fire: { name: '화염구', cost: 19, mult: 1.5, desc: '대상과 그 옆 칸의 적에게 150% 피해' },
+  ice: { name: '빙결', cost: 15, mult: 1.3, desc: '130% 피해를 주고 2초 동안 얼린다 (보스는 1초)' },
+  heal: { name: '치유', cost: 17, mult: 3, desc: '가장 다친 아군의 체력을 공격력 300%만큼 회복하고 숨도 8 회복' },
+  bless: { name: '축복', cost: 19, desc: '4초 동안 아군 모두의 공격 +30%' },
 };
 const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id, name: HEROES[h][s + 'n'] || SKILLS[id].name }; };
 // 운영자가 추가한 캐릭터 데이터 검사. 형식이 틀리면 null
@@ -119,9 +119,40 @@ const FIELD = 4, WIDE = 6, SIZE = 10, TEAMS = 3;   // 한 전투에 서는 사�
 const MEN = ['찰스', '톰', '네드', '잭', '윌', '로빈', '휴', '월터', '랠프', '사이먼', '피터', '에드', '길버트', '헨리', '조지', '배질', '덩컨', '앨런', '루크', '바트', '샘', '핀', '해럴드', '오언'];
 const NAMES = [...MEN, '마사', '베스', '앨리스', '에마', '메그', '넬', '조앤', '아그네스', '이디스', '로즈', '모드', '애니', '시빌', '틸다', '키티', '헬렌'];
 const rookie = job => ({ job, lv: 1, eq: {}, sk: { A: 0 }, xp: 0 });
-// ---- 경험치와 레벨 ---- 이기면 싸운 용병은 모두, 대기석은 절반을 얻는다. 레벨마다 체력, 공격, 방어 +2%, 스킬 효과 +4% (은퇴로 얻는 강화 lv와는 다르다)
-const TOP = 10, GROW = 0.02, need = L => 50 * L;     // need: 레벨 L에서 다음 레벨까지 필요한 경험치
+// ---- 경험치와 레벨 ---- 이기면 싸운 용병은 모두, 대기석은 절반을 얻는다. 레벨마다 체력, 공격, 방어 +1% (은퇴로 얻는 강화 lv와는 다르다)
+const TOP = 30, GROW = 0.01, need = L => L < 10 ? 60 : L < 20 ? 150 : 400;     // need: 레벨 L에서 다음 레벨까지 필요한 경험치
 function level(H) { let L = 1, x = H.xp || 0; while (L < TOP && x >= need(L)) x -= need(L++); return { L, x: L < TOP ? x : 0, need: L < TOP ? need(L) : 0 }; }
+// 특성: 10, 20, 30레벨에 다섯 갈래(AXES) 중 하나씩 고른다. 한 번 고르면 망각의 물약 없이는 바꿀 수 없다. H.pk = { 10: 'wake', ... }. 효과는 arena.js
+const AXES = { atk: '공격', def: '방어', spd: '공격 속도', air: '숨', skl: '스킬' };
+const PERKS = {
+  first: { lv: 10, ax: 'atk', name: '첫 일격', desc: '전투에서 처음 때리는 일반 공격의 피해가 5배' },
+  hide: { lv: 10, ax: 'def', name: '두꺼운 가죽', desc: '최대 체력의 18%만큼 방어막을 두르고 싸움을 시작한다' },
+  quick: { lv: 10, ax: 'spd', name: '빠른 손', desc: '공격 속도 +18%' },
+  wake: { lv: 10, ax: 'air', name: '질긴 숨통', desc: '숨이 다해도 4초가 아니라 2.5초 만에 깨어난다' },
+  keen: { lv: 10, ax: 'skl', name: '갈고닦은 기술', desc: '스킬의 피해, 치유, 방어막 +12%' },
+  exec: { lv: 20, ax: 'atk', name: '마무리', desc: '체력이 40% 이하인 적에게 주는 피해 +30%' },
+  last: { lv: 20, ax: 'def', name: '버티기', desc: '전투마다 한 번, 쓰러질 공격을 버티고 체력 20%로 일어선다' },
+  flurry: { lv: 20, ax: 'spd', name: '몰아치기', desc: '일반 공격을 할 때마다 공격 속도 +2%, 최대 +30%' },
+  thrift: { lv: 20, ax: 'air', name: '아낀 숨', desc: '스킬에 쓰는 숨 -10%' },
+  after: { lv: 20, ax: 'skl', name: '이어 치기', desc: '스킬을 쓴 다음 첫 일반 공격의 피해가 2배' },
+  venge: { lv: 30, ax: 'atk', name: '복수', desc: '쓰러진 동료 한 명마다 주는 피해 +25%' },
+  blood: { lv: 30, ax: 'def', name: '피의 맛', desc: '적에게 준 피해의 15%만큼 체력을 회복한다' },
+  frenzy: { lv: 30, ax: 'spd', name: '피 냄새', desc: '쓰러진 적 하나마다 공격 속도 +20%' },
+  edge: { lv: 30, ax: 'air', name: '마지막 숨', desc: '숨이 30% 이하로 떨어져 있는 동안 주는 피해 +35%' },
+  echo: { lv: 30, ax: 'skl', name: '메아리', desc: '세 번째 스킬마다 피해, 치유, 방어막이 1.5배' },
+};
+const TIERS = [10, 20, 30], perksOf = H => TIERS.map(t => H.pk?.[t]).filter(k => PERKS[k]);
+const perkDue = (g, id) => TIERS.filter(t => level(g.heroes[id]).L >= t && !PERKS[g.heroes[id].pk?.[t]]);   // 아직 고르지 않은 단계
+const fighting = (g, id) => !!(g.run && g.run.phase !== 'end' && g.run.party.includes(id)) || !!(g.battle && !g.battle.over && (g.battle.heroes.some(u => u.id === id) || g.battle.bench?.includes(id)));
+function setPerk(g, id, k) {
+  const H = g.heroes[id], P = Object.prototype.hasOwnProperty.call(PERKS, k) && PERKS[k]; if (!H || !P || level(H).L < P.lv || PERKS[H.pk?.[P.lv]]) return false;
+  (H.pk ||= {})[P.lv] = k; return true;
+}
+// ---- 상점 ---- 산 물건은 g.goods에 개수로 남는다
+const GOODS = { forget: { name: '망각의 물약', cost: 300, desc: '용병 한 명의 특성 하나를 지우고 다시 고르게 한다' } };
+function buy(g, k) { const G = GOODS[k]; if (!G || g.gold < G.cost) return false; g.gold -= G.cost; (g.goods ||= {})[k] = (g.goods[k] || 0) + 1; return true; }
+// 원정이나 전투 중에는 쓸 수 없다
+function forget(g, id, t) { const H = g.heroes[id]; if (!H?.pk?.[t] || !(g.goods?.forget > 0) || fighting(g, id)) return false; g.goods.forget--; delete H.pk[t]; return true; }
 const mercs = g => Object.keys(g.heroes).filter(h => HEROES[g.heroes[h].job]);   // 직업이 삭제된 용병은 기록만 남기고 뺀다
 // 안 쓰는 이름부터 고른다. 다 쓰면 겹칠 수 있다
 function pickName(g, job, rnd) { const all = HEROES[job].men ? MEN : NAMES, used = Object.values(g.heroes).map(H => H.name), free = all.filter(n => !used.includes(n)); return any(free.length ? free : all, rnd); }
@@ -140,6 +171,8 @@ function sync(g) {
   // 스킬이 둘이던 예전 저장: 레벨을 합쳐 하나로 만든다
   const one = (k, H) => { if (!k) return; if ('B' in k) { k.A = Math.min(MAXLV, k.A + k.B); delete k.B; } if (k.A > 1) { if (H) H.xp = (H.xp || 0) + SCROLL * (k.A - 1); k.A = 1; } };   // 스킬 레벨이 따로 있던 저장: 배운 것만 남기고 오른 레벨은 경험치로 돌려준다
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
+  // 레벨 체계를 30까지로 바꾸면서 모든 용병을 한 번 레벨 1로 되돌린다
+  const relv = !(g.lvv >= 2); if (relv) { if (Object.values(g.heroes).some(H => H.xp > 0)) g.lvmsg = 1; for (const H of Object.values(g.heroes)) { H.xp = 0; delete H.pk; } g.lvv = 2; if (g.battle && !g.battle.over) g.battle = null; }
   for (const h in g.heroes) { const H = g.heroes[h]; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
   for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
   g.pity ||= { gear: 0 }; g.pity.skill ??= 0;
@@ -152,6 +185,7 @@ function sync(g) {
   // 턴제였던 예전 저장: 하던 전투는 없던 일로 하고, 원정은 그 칸 앞에서 다시 시작한다
   const r = g.run; if (r && !r.lives && r.phase !== 'end') { r.lives = RUN.lives; r.base = Object.fromEntries(r.party.map(h => [h, stats(g, h)])); }
   if (r && r.phase !== 'end' && r.base[r.party[0]].spd >= 10) for (const h of r.party) r.base[h] = stats(g, h);   // 속도를 공격 속도로 바꾸기 전의 원정
+  if (relv && r && r.phase !== 'end') for (const h of r.party) r.base[h] = stats(g, h);
   const b = g.battle; if (b && (b.v !== 4 || b.run && !r || b.heroes.some(u => !all.includes(u.id)) || b.foes.some(f => !FOES[f.kind]))) g.battle = null;
   if (g.battle) g.battle.bench = (g.battle.bench || []).filter(h => all.includes(h));
   if (r?.phase === 'fight' && !g.battle) r.phase = 'path';
@@ -177,7 +211,7 @@ function retire(g, id, to) {
   return { name: H.name, to, gold: to ? 0 : GACHA.hero.refund };
 }
 const newGame = () => sync({
-  v: 1, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0,
+  v: 1, lvv: 2, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0,
   heroes: Object.fromEntries(PARTY.map(h => [h, rookie(h)])), party: null,
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, (k === 'spd' ? r3 : Math.round)(v * (k === 'hp' ? LIFE : 1) * (1 + 0.1 * (lv - 1)))]));
@@ -194,7 +228,6 @@ function equip(g, hero, item) {
   if (w !== hero) g.heroes[hero].eq[s] = item;
 }
 const learned = (g, h) => g.run?.phase === 'fight' ? g.run.sk[h] : g.heroes[h].sk;   // 원정 중에는 출발할 때의 스킬을 쓴다
-const skillPower = lv => 1 + 0.04 * Math.max(0, lv - 1);   // 스킬은 따로 레벨이 없다. 용병 레벨마다 효과 +4%
 const SCROLL = 60;   // 이미 배운 스킬의 두루마리가 주는 경험치
 const any = (a, rnd) => a[Math.floor(rnd() * a.length)];
 function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머지 확률로 뽑는다
@@ -293,7 +326,7 @@ function seats(g, party) {
 const startBattle = (g, n, rnd = Math.random) => spawn(g, STAGES[n], n, g.party, false, rnd);
 // 전투에 서는 용병 하나. 원정이면 남은 체력과 숨, 전리품을 반영한다
 function unit(g, id, run) {
-  const H = g.heroes[id], s = run ? runStats(g, id) : stats(g, id), u = { id, job: H.job, name: H.name, ...s, max: s.hp, br: s.mp, sh: 0, sk: { A: learned(g, id).A ? level(H).L : 0 }, save: !!H.save };
+  const H = g.heroes[id], s = run ? runStats(g, id) : stats(g, id), u = { id, job: H.job, name: H.name, ...s, max: s.hp, br: s.mp, sh: 0, sk: { A: learned(g, id).A ? 1 : 0 }, save: !!H.save, pk: perksOf(H) };
   if (run) { const r = g.run; u.hp = Math.max(1, Math.round(u.max * r.st[id].hp)); u.br = u.mp * r.st[id].mp; u.sh = 60 * (r.bag.shield || 0); }
   return u;
 }
@@ -342,8 +375,12 @@ const reward = (stage, first) => 160 + 60 * stage + (first ? 240 : 0);
 // 싸움이 끝난 상태(arena.js의 결과)를 받아 보상과 기록을 정산한다
 // 경험치를 주고 오른 레벨을 알려 준다. 원정 중에 오른 만큼은 그 원정에도 바로 더한다
 // 싸운 용병은 모두, 대기석에 있던 용병은 절반을 얻는다
-function train(g, xp) {
-  const up = [], b = g.battle, got = [...b.heroes.map(u => [u.id, xp]), ...b.bench.map(id => [id, Math.ceil(xp / 2)])];
+// rec: 그 싸움의 권장 레벨. 그보다 GAP 이상 높으면 절반만 얻고, 가장 높은 동료보다 GAP 이상 낮으면 두 배로 얻는다
+const GAP = 10, stageRec = n => 1 + 2 * n, ROADREC = 20;
+const xpRate = (L, rec, best) => (L >= rec + GAP ? 0.5 : 1) * (L <= best - GAP ? 2 : 1);
+function train(g, xp, rec) {
+  const best = Math.max(...mercs(g).map(h => level(g.heroes[h]).L));
+  const up = [], b = g.battle, got = [...b.heroes.map(u => [u.id, xp]), ...b.bench.map(id => [id, xp / 2])].map(([id, n]) => [id, Math.ceil(n * xpRate(level(g.heroes[id]).L, rec, best))]);
   for (const [id, n] of got) { const H = g.heroes[id], a = level(H).L, was = stats(g, id, true); H.xp = (H.xp || 0) + n; const L = level(H).L; if (L === a) continue;
     up.push({ name: H.name, L }); const now = stats(g, id, true), B = g.battle.run && g.run.base[id]; if (B) for (const k of ['hp', 'atk', 'def']) B[k] += now[k] - was[k]; }
   return { xp, up, got };
@@ -356,7 +393,7 @@ function settle(g, s) {
   if (b.run) return afterFight(g, win);
   const first = win && b.stage >= g.cleared, gold = win ? reward(b.stage, first) : 80;
   g.gold += gold; if (first) g.cleared = b.stage + 1;
-  b.over = { win, gold, first, ...(win ? train(g, stageXp(b.stage)) : {}) };
+  b.over = { win, gold, first, ...(win ? train(g, stageXp(b.stage), stageRec(b.stage)) : {}) };
 }
 // 진 전투를 같은 조건으로 다시 차린다
 function again(g) { const b = g.battle; if (!b?.over || b.over.win || b.run && g.run.phase === 'end') return false; b.over = b.event = b.rep = null; b.go = false; return true; }
@@ -416,7 +453,7 @@ function enter(g, kind, rnd = Math.random) {
 function afterFight(g, win) {
   const b = g.battle, r = g.run, gold = win ? runGold(r.n, r.kind) : 0, rnd = Math.random;
   if (!win) { r.lives--; b.over = { win, gold, left: r.lives }; if (r.lives <= 0) endRun(g, 'lost'); return; }
-  r.gold += gold; b.over = { win, gold, ...train(g, roadXp(r.n, r.kind)) };
+  r.gold += gold; b.over = { win, gold, ...train(g, roadXp(r.n, r.kind), ROADREC) };
   b.rep.forEach(u => { const s = r.st[u.id];
     if (u.hp <= 0) { s.hp = 0; s.mp = 0.5; r.news.push(`${g.heroes[u.id].name}: 체력 1로 겨우 돌아왔다`); }   // 0이면 다음 전투를 체력 1로 시작한다
     else { s.hp = clamp(u.hp + RUN.heal + 0.08 * (r.bag.heal || 0)); s.mp = clamp(u.br + RUN.air + 0.2 * (r.bag.air || 0)); } });
@@ -468,5 +505,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
