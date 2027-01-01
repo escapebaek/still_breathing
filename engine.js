@@ -273,8 +273,25 @@ function equip(g, hero, item) {
   const s = ITEMS[item].slot, w = wearer(g, item);
   if (!g.inv[item] || (ITEMS[item].who && ITEMS[item].who !== HEROES[g.heroes[hero].job].w)) return;
   if (w) delete g.heroes[w].eq[s];
-  if (w !== hero) g.heroes[hero].eq[s] = item;
+  if (w === hero) return;
+  const old = g.heroes[hero].eq[s]; g.heroes[hero].eq[s] = item;
+  if (w && old && fits(g, w, old)) g.heroes[w].eq[s] = old;            // 다른 용병이 끼던 것이면 서로 바꾼다
 }
+const fits = (g, id, item) => !ITEMS[item].who || ITEMS[item].who === HEROES[g.heroes[id].job].w;
+// 장비 추천 점수. 공격력 × 공격 속도와 버티는 힘(체력, 방어)이 몇 배가 되는지로 잰다. 앞에서 싸우는 전사 계열은 버티는 힘을 더 친다
+function worth(g, id, item) {
+  const s = stats(g, id, true), a = itemStats(item, g.inv[item]), n = k => s[k] + (a[k] || 0), ln = (x, y) => Math.log(x / y);
+  return ln(n('atk') * n('spd'), s.atk * s.spd) + (HEROES[g.heroes[id].job].w === 'war' ? 1.2 : 0.5) * ln(n('hp') * (60 + n('def')), s.hp * (60 + s.def)) + 0.5 * ln(n('mp'), s.mp);
+}
+// ids의 용병에게 장비를 가장 어울리게 나눈다. 다른 파티에 있는 용병의 장비는 건드리지 않는다. 바뀐 칸 수를 돌려준다
+function autoEquip(g, ids) {
+  const was = ids.map(h => ({ ...g.heroes[h].eq })), pool = Object.keys(g.inv).filter(i => { const w = wearer(g, i); return !w || ids.includes(w) || !teamsOf(g, w).length; });
+  strip(g, ids);
+  const P = ids.flatMap(h => pool.filter(i => fits(g, h, i)).map(i => ({ h, i, s: ITEMS[i].slot, v: worth(g, h, i) }))).sort((a, b) => b.v - a.v), used = new Set();
+  for (const { h, i, s } of P) if (!used.has(i) && !g.heroes[h].eq[s]) { const w = wearer(g, i); if (w) delete g.heroes[w].eq[s]; g.heroes[h].eq[s] = i; used.add(i); }
+  return ids.reduce((n, h, k) => n + Object.keys(SLOTS).filter(s => was[k][s] !== g.heroes[h].eq[s]).length, 0);
+}
+function strip(g, ids) { for (const h of ids) g.heroes[h].eq = {}; }
 const learned = (g, h) => g.run?.phase === 'fight' ? g.run.sk[h] : g.heroes[h].sk;   // 원정 중에는 출발할 때의 스킬을 쓴다
 const SCROLL = 60;   // 이미 배운 스킬의 두루마리가 주는 경험치
 const any = (a, rnd) => a[Math.floor(rnd() * a.length)];
@@ -554,5 +571,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
