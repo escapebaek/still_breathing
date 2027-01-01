@@ -1,13 +1,25 @@
-# 가져다 쓴 무료 그림
+# 가져다 쓴 무료 그림과 소리
 
-모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`에 들어 있습니다.
+모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`와 `art/`, 소리는 `snd/`에 들어 있습니다.
 
 | 쓰는 곳 | 원본 | 만든 사람 | 고친 내용 |
 |---|---|---|---|
-| 몬스터 6종 | [Dungeon Crawl 32x32 tiles](https://opengameart.org/content/dungeon-crawl-32x32-tiles) | Dungeon Crawl Stone Soup 작가들 | 바닥 그림자를 지움. 슬라임, 고블린은 초록, 용은 붉은색으로 바꿈. 해골, 용은 오른쪽을 보게 뒤집음 |
+| 몬스터 57종 | [Dungeon Crawl 32x32 tiles](https://opengameart.org/content/dungeon-crawl-32x32-tiles) | Dungeon Crawl Stone Soup 작가들 | 바닥 그림자를 지움. 슬라임, 고블린은 초록, 용은 붉은색으로 바꿈. 해골, 용 등 왼쪽을 보던 그림은 뒤집음 |
 | 화염, 빙결, 역병, 저격, 방어, 폭주 효과 | [Gothicvania Magic Pack 9](https://opengameart.org/content/gothicvania-magic-pack-9) | ansimuz | 64칸 8장으로 자름. 빙결, 역병은 색을 바꿈 |
 | 회전베기, 치유, 축복 효과 | [Pixel FX Pack](https://opengameart.org/content/pixel-fx-pack) | CodeManu | 8장만 고름. 치유, 축복은 색을 바꿈 |
 | 베기 효과 | [Pixel art sword slash effect](https://opengameart.org/content/pixel-art-sword-slash-effect) | tbbk | 8장만 고름 |
 | 타격, 내려치기, 쓰러짐 효과 | [Animated Explosions](https://opengameart.org/content/animated-explosions) | ansimuz | 내려치기, 쓰러짐은 색을 바꿈 |
+| 움직이는 몬스터: 장막 유령, 지옥개, 뿔 악마, 악몽마, 사슬 악마, 불타는 해골 | [Gothicvania collection](https://opengameart.org/content/gothicvania-patreons-collection) | ansimuz | 게임 시트 모양으로 다시 배치하고 뒤집음 |
+| 움직이는 몬스터: 불타는 망자, 타락한 사제 | [Gothicvania Church](https://opengameart.org/content/gothicvania-church-pack) | ansimuz | 위와 같음 |
+| 움직이는 몬스터: 밤고양이, 붉은 망자 | [Gothicvania Cemetery](https://opengameart.org/content/gothicvania-cemetery-pack) | ansimuz | 위와 같음 |
+| 장비, 스킬, 전리품 아이콘 | [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | Henrique Lazarini (7Soul1) | 그대로 |
+| 효과음 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | 크기를 맞추고 mp3로 바꿈 |
+| 단추 소리 | [51 UI sound effects](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney | 위와 같음 |
+| 주점 음악 | [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind | 위와 같음 |
+| 원정, 이야기 음악 | [Dark Cavern Ambient](https://opengameart.org/content/dark-cavern-ambient) | Paul Wortmann | 위와 같음 |
+| 전투 음악 | [Battle Theme A](https://opengameart.org/content/battle-theme-a) | cynicmusic | 위와 같음 |
+| 보스 음악 | [Boss Battle Theme](https://opengameart.org/content/boss-battle-theme) | CleytonKauffman | 위와 같음 |
 
-새 그림을 가져올 때는 원본 페이지에 적힌 조건이 CC0인지 먼저 보고 이 표에 적어 주세요.
+빼고 싶을 때: 몬스터는 `engine.js`의 `FOES` 목록과 `free.js`, 소리는 `sound.js`의 이름과 `snd/` 파일을 지웁니다.
+
+새 그림이나 소리를 가져올 때는 원본 페이지에 적힌 조건이 CC0인지 먼저 보고 이 표에 적어 주세요.

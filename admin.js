@@ -56,7 +56,8 @@ const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(im
 const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b>${esc(h.name)}</b><br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
 const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.HEROES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
-const flist = () => Object.keys(E.FOES).map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
+const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
 const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="">` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -137,7 +138,7 @@ async function motion(k, f) {
   const c = fit(im, ...z), scaled = im.width !== z[0] ? ` ${im.width}×${im.height}에서 줄였으니 모양이 뭉개지지 않았는지 봐 주세요.` : '';
   if (row < 0 && k !== 'all') { const u = pack(c, 80000); if (!u || ![...Array(8).keys()].some(i => filled(c, i, 0, 64))) return say('효과 그림이 비어 있거나 너무 복잡합니다.'); d[k] = u; return say(`효과를 넣었습니다.${scaled}`); }
   const sh = cv(384, 240), x = sh.getContext('2d', { willReadFrequently: true });
-  if (row >= 0) { if (d.sheet) { const old = new Image(); old.src = d.sheet; await old.decode(); x.drawImage(old, 0, 0); } x.clearRect(0, row * 48, 384, 48); x.drawImage(c, 0, row * 48); } else x.drawImage(c, 0, 0);
+  if (row >= 0) { if (d.sheet) { const old = new Image(); old.src = d.sheet; await old.decode(); x.drawImage(old, 0, 0, 384, 240); } x.clearRect(0, row * 48, 384, 48); x.drawImage(c, 0, row * 48); } else x.drawImage(c, 0, 0);
   const holes = [], rows = Art.MOVES.map(([, n, cnt], j) => { const on = Array.from({ length: cnt }, (_, i) => filled(sh, i, j, 48)); if (on.some(Boolean)) on.forEach((v, i) => v || holes.push(`${n} ${i + 1}번째`)); return on[0] ? '1' : '0'; }).join('');
   if (rows[0] !== '1') return say(row > 0 ? '대기 줄을 먼저 올려 주세요.' : '대기 첫 칸이 비어 있습니다. 첫 줄이 대기 동작이어야 합니다.');
   const u = pack(sh, 200000); if (!u) return say('그림이 너무 복잡합니다. 색 수를 줄여 주세요.');
@@ -248,7 +249,7 @@ document.addEventListener('click', e => {
   if (a === 'save') save();
   if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
   if (a === 'give') onChange('give', id);
-  if (a === 'edit' && E.foeOf(id)) { const k = E.foeOf(id); d = { ...blank(), img: Art.custom[k] || '', ...looks[k], name: E.FOES[k].name, id }; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
+  if (a === 'edit' && E.foeOf(id)) { const k = E.foeOf(id); d = { ...blank(), img: Art.custom[k] || '', ...(looks[k] || Art.moving()[k]), name: E.FOES[k].name, id }; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
   else if (a === 'edit') { d = { ...blank(), ...E.HEROES[E.baseOf(id) || id], id }; d.range ||= 0; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
   if (a === 'del') {
     if (del !== id) { del = id; lists(); return; }
