@@ -84,15 +84,15 @@ function tale(then = tip) { g.seen = 1; save(); Tale.open(() => { then(); tune()
 const fresh = () => g.seen === 0 && !Tale.on;
 // 첫 화면. 주점 그림 속 물건이 곧 메뉴다. 크기는 도트 한 칸(--px) 기준이라 화면에 맞춰 함께 커진다
 function home() {
-  const spot = (k, to, n, what, inner, note = '') => `<button class="spot ${k}" data-go="${to}" style="background-image:url(${Art.prop(k)})">${inner}<span class="sign"><b>${n}</b><small>${what}</small>${note}</span></button>`;
+  const spot = (k, to, n, what, inner, note = '') => `<button class="spot ${k}" data-go="${to}" ${k === 'table' ? '' : `style="background-image:url(${Art.prop(k)})"`}>${inner}<span class="sign"><b>${n}</b><small>${what}</small>${note}</span></button>`;
   const on = g.battle && !g.battle.over;
-  const deco = n => `<img class="${n}" src="${Art.prop(n)}" alt="">`;
-  return `${g.lvmsg ? '<section class="box lvmsg"><p><b class="gold">레벨 체계가 바뀌었습니다.</b> 최대 레벨이 30으로 늘고 특성이 생겨, 모든 용병이 레벨 1부터 다시 시작합니다. 스킬, 장비, 강화는 그대로입니다.</p><button class="go" data-lvok>확인</button></section>' : ''}<div class="tav"><div class="stg"><i class="wall" style="background-image:url(${Art.prop('wall')})"></i><i class="floor" style="background-image:url(${Art.prop('floor')})"></i>${['moon', 'claw', 'hook', 'web', 'stain', 'junk'].map(deco).join('')}
-  <i class="cold"></i><i class="glow"></i><div class="fire" style="background-image:url(${Art.prop('fire')})"><img src="${Art.prop('flame')}" alt=""></div>
+  const deco = n => `<img class="${n}" src="${Art.prop(n)}" alt="">`, back = n => `style="background-image:url(${Art.prop(n)})"`, L = g.party.slice(0, 4).map(face);
+  return `${g.lvmsg ? '<section class="box lvmsg"><p><b class="gold">레벨 체계가 바뀌었습니다.</b> 최대 레벨이 30으로 늘고 특성이 생겨, 모든 용병이 레벨 1부터 다시 시작합니다. 스킬, 장비, 강화는 그대로입니다.</p><button class="go" data-lvok>확인</button></section>' : ''}<div class="tav"><div class="stg"><i class="wall" ${back('wall')}></i><i class="floor" ${back('floor')}></i>${['moon', 'claw', 'web', 'stain', 'junk', 'post'].map(deco).join('')}${deco('chand')}<i class="beam" ${back('beam')}></i>
+  <i class="cold"></i><i class="glow"></i><i class="lamp"></i>${deco('cage')}<div class="fire">${deco('pit')}<i ${back('flame')}></i></div>
   ${spot('door', 'map', g.run && g.run.phase !== 'end' ? '원정 이어하기' : on ? '전투 이어하기' : '원정', '문밖으로', '<i class="night"><i></i><i></i><i></i></i>')}
-  ${spot('bar', 'hire', '용병 구하기', '주점 주인', pic('keep'))}
-  ${spot('shop', 'gacha', '가챠, 상점', '수상한 상인', pic('sell'))}
-  ${spot('table', 'team', '편성', '내 용병들', g.party.slice(0, 4).map(face).join(''))}
+  ${spot('bar', 'hire', '용병 구하기', '주점 주인', `<i class="tavkeep" ${back('keep')}></i>${deco('barf')}`)}
+  ${spot('shop', 'gacha', '가챠, 상점', '수상한 상인', deco('sell') + deco('shopf'))}
+  ${spot('table', 'team', '편성', '내 용병들', L.slice(0, 2).join('') + deco('table') + L.slice(2).join('') + deco('sign').replace('"sign"', '"plate"'))}
   </div></div>`;
 }
 // ---- 원정 ---- 길, 전리품, 야영지, 사건, 결과 화면
