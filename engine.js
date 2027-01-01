@@ -101,7 +101,7 @@ const STAGES = [
   { name: '숲 어귀', foes: ['slime', 'slime', 'slime', 'slime'], pow: 1.2 },
   { name: '박쥐 굴', foes: ['slime', 'slime', 'bat', 'bat', 'bat'], pow: 1.4 },
   { name: '골렘의 문', foes: ['golem', 'slime', 'slime'], pow: 1.3 },
-  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'goblin', 'goblin', 'bat'], pow: 1.5 },
+  { name: '고블린 야영지', foes: ['goblin', 'goblin', 'goblin', 'goblin', 'bat'], pow: 1.4 },
   { name: '잊힌 묘지', foes: ['skel', 'skel', 'skel', 'goblin', 'goblin'], pow: 1.5 },
   { name: '용의 둥지', foes: ['dragon', 'bat', 'bat'], pow: 1.3 },
 ];
@@ -128,7 +128,7 @@ const PERKS = {
   first: { lv: 10, ax: 'atk', name: '첫 일격', desc: '전투에서 처음 때리는 일반 공격의 피해가 5배' },
   hide: { lv: 10, ax: 'def', name: '두꺼운 가죽', desc: '최대 체력의 18%만큼 방어막을 두르고 싸움을 시작한다' },
   quick: { lv: 10, ax: 'spd', name: '빠른 손', desc: '공격 속도 +18%' },
-  wake: { lv: 10, ax: 'air', name: '질긴 숨통', desc: '숨이 다해도 4초가 아니라 2.5초 만에 깨어난다' },
+  wake: { lv: 10, ax: 'air', name: '질긴 숨통', desc: '숨이 다해도 3초가 아니라 1.5초 만에 깨어난다' },
   keen: { lv: 10, ax: 'skl', name: '갈고닦은 기술', desc: '스킬의 피해, 치유, 방어막 +12%' },
   exec: { lv: 20, ax: 'atk', name: '마무리', desc: '체력이 40% 이하인 적에게 주는 피해 +30%' },
   last: { lv: 20, ax: 'def', name: '버티기', desc: '전투마다 한 번, 쓰러질 공격을 버티고 체력 20%로 일어선다' },
@@ -138,7 +138,7 @@ const PERKS = {
   venge: { lv: 30, ax: 'atk', name: '복수', desc: '쓰러진 동료 한 명마다 주는 피해 +25%' },
   blood: { lv: 30, ax: 'def', name: '피의 맛', desc: '적에게 준 피해의 15%만큼 체력을 회복한다' },
   frenzy: { lv: 30, ax: 'spd', name: '피 냄새', desc: '쓰러진 적 하나마다 공격 속도 +20%' },
-  edge: { lv: 30, ax: 'air', name: '마지막 숨', desc: '숨이 30% 이하로 떨어져 있는 동안 주는 피해 +35%' },
+  edge: { lv: 30, ax: 'air', name: '마지막 숨', desc: '숨이 30% 미만이어도 느려지지 않고, 그동안 주는 피해 +35%' },
   echo: { lv: 30, ax: 'skl', name: '메아리', desc: '세 번째 스킬마다 피해, 치유, 방어막이 1.5배' },
 };
 const TIERS = [10, 20, 30], perksOf = H => TIERS.map(t => H.pk?.[t]).filter(k => PERKS[k]);
@@ -219,7 +219,7 @@ function sync(g) {
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
   // 레벨 체계를 30까지로 바꾸면서 모든 용병을 한 번 레벨 1로 되돌린다
   const relv = !(g.lvv >= 2); if (relv) { if (Object.values(g.heroes).some(H => H.xp > 0)) g.lvmsg = 1; for (const H of Object.values(g.heroes)) { H.xp = 0; delete H.pk; } g.lvv = 2; if (g.battle && !g.battle.over) g.battle = null; }
-  for (const h in g.heroes) { const H = g.heroes[h]; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
+  for (const h in g.heroes) { const H = g.heroes[h]; delete H.save; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
   for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
   g.train = (g.train || []).filter(x => mercs(g).includes(x.id) && hasOwn(SCHOOL, x.k)); g.seat = (g.seat || []).map(h => g.heroes[h] ? h : null);
   g.jobs = (g.jobs || []).map(x => ({ ...x, ids: x.ids.filter(h => mercs(g).includes(h)) })).filter(x => x.ids.length && hasOwn(JOBS, x.k));
@@ -339,12 +339,14 @@ const COLS = 7, ROWS = 8, MINE = 4;        // 위 4줄(0~3)이 적, 아래 4줄(
 const rangeOf = job => HEROES[job].range || { war: 1, rog: 1, mag: 3, cle: 3 }[HEROES[job].w];
 // 고른 숨: 숨이 at 이상 남아 있는 용병은 주는 피해가 늘고 받는 피해가 준다. 스킬이 없거나 숨을 아끼는 용병이 버티는 힘이다
 const CALM = { at: 0.8, hit: 0.5, guard: 0.5 };
+// 숨의 흐름. back: 초당 회복, leak: 일반 공격 두 번에 맞아 새는 숨(스킬은 한 번에), low 미만이면 가쁜 숨이라 공격 속도에 slow를 곱한다, sec: 질식 시간, wake: 깨어날 때의 숨
+const AIR = { back: 2.1, leak: 2.5, low: 0.3, slow: 0.8, sec: 3, wake: 0.6 };
 // 숨이 0이 되면 나오는 질식 효과. 1~3성은 이 공용 4종을 나눠 쓴다
 const CHOKE = {
-  fury: { name: '격분', desc: '4초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
-  hide: { name: '숨기', desc: '4초 동안 공격을 멈추고 숨는다. 적은 다른 아군을 노린다' },
-  burst: { name: '폭주', desc: '2칸 안의 적과 아군 모두에게 240% 피해. 4초 동안 움직이지 못한다' },
-  pray: { name: '기도', desc: '자기 체력 20%를 바쳐 숨이 가장 적은 동료의 숨을 30% 회복한다. 4초 동안 움직이지 못한다' },
+  fury: { name: '격분', desc: '3초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
+  hide: { name: '숨기', desc: '3초 동안 공격을 멈추고 숨는다. 적은 다른 아군을 노린다' },
+  burst: { name: '폭주', desc: '2칸 안의 적과 아군 모두에게 240% 피해. 3초 동안 움직이지 못한다' },
+  pray: { name: '기도', desc: '자기 체력 20%를 바쳐 숨이 가장 적은 동료의 숨을 30% 회복한다. 3초 동안 움직이지 못한다' },
 };
 // 같은 계열이 2명 이상이면 네 명 모두에게 붙는 동료 효과. 계열은 무기로 정한다
 const KIN = {
@@ -391,7 +393,7 @@ function seats(g, party) {
 const startBattle = (g, n, rnd = Math.random) => spawn(g, STAGES[n], n, ready(g), false, rnd);
 // 전투에 서는 용병 하나. 원정이면 남은 체력과 숨, 전리품을 반영한다
 function unit(g, id, run) {
-  const H = g.heroes[id], s = run ? runStats(g, id) : stats(g, id), u = { id, job: H.job, name: H.name, ...s, max: s.hp, br: s.mp, sh: 0, sk: { A: learned(g, id).A ? 1 : 0 }, save: !!H.save, pk: perksOf(H) };
+  const H = g.heroes[id], s = run ? runStats(g, id) : stats(g, id), u = { id, job: H.job, name: H.name, ...s, max: s.hp, br: s.mp, sh: 0, sk: { A: learned(g, id).A ? 1 : 0 }, pk: perksOf(H) };
   if (run) { const r = g.run; u.hp = Math.max(1, Math.round(u.max * r.st[id].hp)); u.br = u.mp * r.st[id].mp; u.sh = 60 * (r.bag.shield || 0); }
   return u;
 }
@@ -435,7 +437,6 @@ function swap(g, inn, out, c, r) {
   }
   g.line = b.heroes.map(h => h.id); return true;
 }
-function pace(g, id, save) { const b = g.battle, u = b?.heroes.find(x => x.id === id); if (!u || b.go) return; u.save = g.heroes[id].save = !!save; }
 // 연습 전투는 죽지 않으므로 다시 깰 때는 적게 준다. 많이 벌려면 원정을 가야 한다
 const reward = (stage, first) => first ? 400 + 60 * stage : 40 + 20 * stage;
 // 싸움이 끝난 상태(arena.js의 결과)를 받아 보상과 기록을 정산한다
@@ -473,12 +474,12 @@ const ROAD = [
   cell('고블린 야영지', 3, ['fight'], 1.29, [['goblin', 'goblin', 'goblin', 'bat', 'bat'], ['skel', 'skel', 'slime', 'slime']]),
   cell('골렘의 문', 2, ['boss'], 1.18, [['golem', 'slime', 'slime']]),
   cell('꺼져 가는 모닥불', 3, ['camp']),
-  cell('잊힌 묘지', 4, ['fight'], 2.05, [['skel', 'skel', 'goblin', 'goblin', 'bat'], ['skel', 'skel', 'skel', 'bat']]),
-  cell('무너진 예배당', 4, ['elite', 'event'], 2.3, [['skel', 'skel', 'skel', 'goblin', 'goblin']]),
+  cell('잊힌 묘지', 4, ['fight'], 2.0, [['skel', 'skel', 'goblin', 'goblin', 'bat'], ['skel', 'skel', 'skel', 'bat']]),
+  cell('무너진 예배당', 4, ['elite', 'event'], 2.25, [['skel', 'skel', 'skel', 'goblin', 'goblin']]),
   cell('마지막 모닥불', 3, ['camp']),
-  cell('용의 둥지', 5, ['boss'], 1.92, [['dragon', 'bat', 'bat', 'bat']]),
+  cell('용의 둥지', 5, ['boss'], 1.84, [['dragon', 'bat', 'bat', 'bat']]),
 ];
-const RUN = { pow: 1.03, lives: 3, heal: 0.12, air: 0.3, camp: 0.4, keep: 0.5, crowd: 0.018, wide: 1.17 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
+const RUN = { pow: 0.96, lives: 3, heal: 0.12, air: 0.1, camp: 0.4, keep: 0.5, crowd: 0.028, wide: 1.17 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
 const BOONS = {
   atk: { name: '핏빛 숫돌', ic: 'atk', desc: '공격 +12%' },
   hp: { name: '곰 가죽', ic: 'hp', desc: '최대 체력 +15%' },
@@ -571,5 +572,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);

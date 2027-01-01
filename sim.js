@@ -49,7 +49,7 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   assert.deepEqual([h('war').r,h('mag').r],[4,6]);assert(b.foes.every(f=>f.r<4)&&b.heroes.every(u=>u.r>=4));
   const p=[h('mag').c,h('mag').r],q=[h('war').c,h('war').r];assert(E.stand(g,'war',...p));assert.deepEqual([h('mag').c,h('mag').r],q);
   for(const [c,r] of [[0,3],[7,5],[-1,5],[0,8]])assert.equal(E.stand(g,'war',c,r),false);
-  E.pace(g,'war',true);g.battle.go=true;assert.equal(E.stand(g,'war',0,7),false);E.settle(g,A.run(g.battle));g.battle=null;E.startBattle(g,1);assert.deepEqual([g.battle.heroes[0].c,g.battle.heroes[0].r,g.battle.heroes[0].save],[...p,true]);
+  g.battle.go=true;assert.equal(E.stand(g,'war',0,7),false);E.settle(g,A.run(g.battle));g.battle=null;E.startBattle(g,1);assert.deepEqual([g.battle.heroes[0].c,g.battle.heroes[0].r],p);
   // 같은 배치는 같은 결과, 저장했다 불러와도 같다. 한 칸에 한 명, 판을 벗어나지 않는다
   for(let i=0;i<40;i++){const x=E.newGame();for(const m of x.party)x.heroes[m].sk={A:1};E.startBattle(x,i%6);const s=A.start(clone(x.battle));while(!s.over){A.tick(s);const L=A.alive(s);assert.equal(new Set(L.map(u=>u.c+','+u.r)).size,L.length);assert(s.units.every(u=>u.c>=0&&u.c<7&&u.r>=0&&u.r<8&&u.hp>=0&&u.hp<=u.max&&Number.isFinite(u.hp)&&(u.side==='foe'||u.br>=0&&u.br<=u.maxbr)))}
     const t=A.run(E.sync(clone(x)).battle);assert.deepEqual(t.units,s.units);assert.equal(t.t,s.t);assert(s.t<=A.LIMIT)}
@@ -74,11 +74,12 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   { const hit=weak=>{const f=scene({war:[3,4]},{},[['slime',3,3]]);if(weak)U(f,'e0').buffs.weak=99;until(f,x=>x.ev.some(e=>e.k==='dmg'&&e.id==='war'));return f.ev.find(e=>e.k==='dmg'&&e.id==='war').n};assert(Math.abs(hit(true)/hit(false)-.6)<.08); }                          // 역병은 공격을 약하게 한다
   { const hit=br=>{const f=scene({war:[3,4]},{},[['golem',3,3]]);const u=U(f,'war');u.air=0;u.br=br;until(f,()=>u.hits&&u.struck);return[f.units[1].max-U(f,'e0').hp,u.max-u.hp]};const [a,b]=[hit(40),hit(20)];assert(a[0]>b[0]&&a[1]<b[1]); }   // 고른 숨: 숨이 많으면 세게 때리고 덜 다친다
   for(const h in E.HEROES)assert(E.SKILLS[E.HEROES[h].A]&&!('B' in E.HEROES[h]));console.log('스킬 통과'); }
-{ // 숨: 비용이 모자라도 나가고 질식한다. 아껴 쓰면 스킬로는 질식하지 않는다
-  const low=(id,at,sk,save)=>{const s=scene(at,{[id]:sk},[['slime',3,3]]),u=U(s,id);u.br=3;u.air=0;u.save=save;u.sk=0;until(s,()=>u.chokes>0||s.t>3);return{s,u}};
+{ // 숨: 비용이 모자라면 스킬을 참고, 맞아서 숨이 다하면 질식한다
+  const low=(id,at,sk,wait)=>{const s=scene(at,{[id]:sk},[['slime',3,3]]),u=U(s,id);u.air=0;u.sk=0;u.br=wait?3:E.SKILLS[E.HEROES[id].A].cost;if(wait){U(s,'e0').rate=1e-9;U(s,'e0').cd=99}until(s,()=>u.chokes>0||s.t>3);return{s,u}};
   let x=low('mag',{mag:[3,5],war:[3,6]},{A:1});assert.equal(x.u.chokes,1);assert(U(x.s,'war').hp<520&&U(x.s,'mag').oops>0);x=low('mag',{mag:[3,5],war:[0,7]},{A:1});assert.equal(U(x.s,'mag').oops,0);          // 폭주는 가까운 아군만
-  assert.equal(low('mag',{mag:[3,5],war:[0,7]},{A:1},true).u.chokes,0);
-  x=low('rog',{rog:[3,4],war:[5,6]},{A:1});assert(x.u.hidden);let n=x.u.struck;const t=x.s.t;until(x.s,()=>x.s.t>t+3.8);assert.equal(x.u.struck,n);x.u.skills=[];until(x.s,()=>!x.u.hidden);assert(x.u.br>=x.u.maxbr*.4);            // 숨기, 깨어나면 숨 40%
+  assert.equal(low('mag',{mag:[3,5],war:[0,7]},{A:1},true).u.casts,undefined);{const q=scene({war:[3,4]},{},[['golem',3,3]]),w=U(q,'war');w.air=0;w.br=w.maxbr*E.AIR.low-.1;assert(A.winded(q,w));assert.equal(A.haste(q,w),E.AIR.slow);w.pk=['edge'];assert.equal(A.haste(q,w),1);w.pk=[];U(q,'e0').sk=99;const b=w.br;until(q,()=>w.struck===2);assert(Math.abs(b-w.br-E.AIR.leak)<1e-9);assert(until(q,()=>w.chokes===1));assert(!A.winded(q,w))}   // 가쁜 숨, 맞아서 새는 숨
+
+  x=low('rog',{rog:[3,4],war:[5,6]},{A:1});assert(x.u.hidden);let n=x.u.struck;const t=x.s.t;until(x.s,()=>x.s.t>t+2.8);assert.equal(x.u.struck,n);x.u.skills=[];until(x.s,()=>!x.u.hidden);assert(x.u.br>=x.u.maxbr*.6);            // 숨기, 깨어나면 숨 60%
   E.HEROES.war.A='spin';x=low('war',{war:[3,4],mag:[4,4]},{A:1});E.HEROES.war.A='taunt';U(x.s,'e0').hp=0;U(x.s,'e0').c=0;x.s.units.push({...x.s.units.find(u=>u.id==='e0'),id:'e9',hp:999,c:0,r:0,i:9});until(x.s,()=>x.u.oops>0,40);assert(x.u.oops>0);                 // 격분은 아군도 때린다
   E.HEROES.cle.A='bless';x=low('cle',{cle:[3,5],war:[0,7]},{A:1});E.HEROES.cle.A='heal';assert.equal(x.u.hp,Math.round(92*4*.8));
   for(const h in E.HEROES)assert(E.CHOKE[E.HEROES[h].choke]);console.log('숨과 질식 통과'); }
@@ -102,11 +103,11 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   console.log('운영자 캐릭터 통과'); }
 // ---- 원정 ---- 자동 전투로 싸우고 보상은 정해 둔 순서로 고른다
 const avg=r=>r.party.reduce((n,h)=>n+r.st[h].hp,0)/r.party.length,BEST=['atk','spd','hp','heal','def','shield','air','slow'],any=a=>a[Math.floor(Math.random()*a.length)];
-// 보통 사람처럼 세운다: 붙어 싸우는 용병은 앞 두 줄, 멀리서 싸우는 용병은 뒤 두 줄. 지면 자리와 숨 쓰는 법을 바꿔 본다
+// 보통 사람처럼 세운다: 붙어 싸우는 용병은 앞 두 줄, 멀리서 싸우는 용병은 뒤 두 줄. 지면 자리를 바꿔 본다
 // 대기석이 있으면 덜 지친 용병으로 바꾸되 앞에 설 사람과 뒤에 설 사람을 둘씩 맞춘다
 function rest(g){const b=g.battle,r=g.run;if(!b.run||!b.bench.length)return;const v=h=>Math.max(.01,r.st[h].hp)+.4*r.st[h].mp,far=h=>E.rangeOf(g.heroes[h].job)>2;
  for(const u of [...b.heroes]){const c=b.bench.filter(h=>far(h)===far(u.id)).sort((x,y)=>v(y)-v(x))[0];if(c&&v(c)>v(u.id)+.05)assert(E.swap(g,c,u.id))}}
-function shuffle(g){rest(g);for(const u of g.battle.heroes){const far=E.rangeOf(u.job)>2;E.stand(g,u.id,Math.floor(Math.random()*7),(far?6:4)+Math.floor(Math.random()*2));E.pace(g,u.id,Math.random()<.4)}}
+function shuffle(g){rest(g);for(const u of g.battle.heroes){const far=E.rangeOf(u.job)>2;E.stand(g,u.id,Math.floor(Math.random()*7),(far?6:4)+Math.floor(Math.random()*2))}}
 let FIGHTS=[];
 function trip(g){const r=E.startRun(g);let c=0;while(r.phase!=='end'){assert(c++<200);
  if(r.phase==='path'){const k=E.ROAD[r.n-1].kinds;E.enter(g,k[1]&&avg(r)<(r.n===3?.65:.75)?k[1]:k[0]);if(g.battle)shuffle(g)}
@@ -157,7 +158,7 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
     { const g=E.newGame();Object.assign(g.heroes.rog,{xp:2040,pk:{10:'quick'}});E.startBattle(g,0);const q=A.start(g.battle).units[1].rate;g.battle.heroes[1].pk=['keen'];g.battle.heroes[1].sk.A=1;const u=A.start(g.battle).units[1];near(q/u.rate,1.18);assert.equal(u.skills[0].pw,1.12); }
     { const go=pk=>{const s=scene({rog:[3,4]},{rog:{A:1}},[['golem',3,3]]),u=U(s,'rog'),C=[],H=[];u.pk=pk?[pk]:[];u.air=99;u.max=u.hp=1e5;U(s,'e0').hp=U(s,'e0').max=1e6;let fresh=false;until(s,()=>{const c=s.ev.find(e=>e.k==='cast'&&e.id==='rog'),d=s.ev.find(e=>e.k==='dmg'&&e.by==='rog');if(c){C.push(d.n);fresh=true}else if(d){H.push([fresh,d.n]);fresh=false}return C.length>=6},400);return{C,H}};
       const a=go(),e=go('echo'),f=go('after');assert.deepEqual(e.C.slice(0,6).map((x,i)=>Math.round(x/a.C[i]*10)/10),[1,1,1.5,1,1,1.5]);const h=f.H.find(x=>!x[0])[1];assert(f.H.filter(x=>x[0]).every(x=>x[1]>h*1.4)&&f.H.some(x=>x[0])); }
-    for(const [k,sec] of [[null,4],['wake',2.5]]){const s=S(k,(s,u)=>{u.br=.1;u.air=0});until(s,()=>U(s,'war').stun>0);near(U(s,'war').stun-s.t,sec)}
+    for(const [k,sec] of [[null,3],['wake',1.5]]){const s=S(k,(s,u)=>{u.br=.1;u.air=0});until(s,()=>U(s,'war').stun>0);near(U(s,'war').stun-s.t,sec)}
     { const s=S('last',(s,u)=>{u.hp=1});until(s,()=>U(s,'war').held);assert(U(s,'war').hp>=100);U(s,'war').hp=1;until(s,()=>U(s,'war').hp<=0);assert(U(s,'war').hp<=0); }
     { const s=S('blood',(s,u)=>{u.hp=100;U(s,'e0').rate=1e-9;U(s,'e0').cd=99;U(s,'e0').sk=99});until(s,()=>U(s,'war').hits>2);assert(U(s,'war').hp>100); }
     { const g=E.newGame();Object.assign(g.heroes.war,{xp:2040,pk:{10:'hide',20:'thrift'}});g.heroes.war.sk.A=1;E.startBattle(g,0);const u=A.start(g.battle).units[0];assert.equal(u.sh,Math.round(u.max*.18));near(u.skills[0].cost,E.SKILLS.taunt.cost*.9); }
@@ -172,13 +173,13 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
     const [f,s]=[b.heroes[0].id,b.bench[0]];end(x,true).done();assert.deepEqual([x.heroes[f].xp,x.heroes[s].xp],[10,5]);assert.equal(E.swap(x,s,f),false);const last=b.heroes.map(u=>u.id).sort();x.battle=null;E.startBattle(x,0);assert.deepEqual(x.battle.heroes.map(u=>u.id).sort(),last);   // 지난번에 싸운 넷이 다시 선다
     x.battle=null;const r=E.startRun(x);for(const h of r.party)r.st[h]={hp:.5,mp:.5};E.enter(x,'fight');b=x.battle;const q=b.bench[0];assert(E.swap(x,q,b.heroes[0].id));assert.equal(b.heroes[0].hp,Math.round(b.heroes[0].max*.5));const w=b.bench[1];end(x,true).done();assert(Math.abs(r.st[w].hp-.5-E.RUN.heal)<1e-9);
     x.battle=null;{ const L=E.lineup(x,r.party),o=L[0],i=r.party.find(h=>!L.includes(h));assert(E.relay(x,o,i));assert(!E.relay(x,o,i));assert.deepEqual([E.lineup(x,r.party).includes(i),E.lineup(x,r.party).includes(o)],[true,false]);E.takeLoot(x,r.offer[0]);const y=E.sync(clone(x));E.enter(y,'fight');assert(y.battle.heroes.some(u=>u.id===i)&&y.battle.bench.includes(o));assert.equal(E.relay(y,i,o),false); }   // 전투 사이의 교체
-    assert.deepEqual([1,4,10].map(n=>+E.crowd(n).toFixed(3)),[1,1,1.108]);r.lives=1;E.enter(x,'fight');const die=x.battle.heroes.map(u=>u.id),live=x.battle.bench.slice();end(x,false).done();assert.deepEqual(x.dead.map(d=>d.id),die);assert(live.every(h=>x.heroes[h]));assert.equal(x.party.length,5);   // 마지막에 싸운 넷만 죽는다
+    assert.deepEqual([1,4,10].map(n=>+E.crowd(n).toFixed(3)),[1,1,1.168]);r.lives=1;E.enter(x,'fight');const die=x.battle.heroes.map(u=>u.id),live=x.battle.bench.slice();end(x,false).done();assert.deepEqual(x.dead.map(d=>d.id),die);assert(live.every(h=>x.heroes[h]));assert.equal(x.party.length,5);   // 마지막에 싸운 넷만 죽는다
     { const o=clone(E.newGame());delete o.teams;delete o.cur;E.startBattle(o,0);delete o.battle.bench;E.sync(o);assert.deepEqual(clone([o.teams.length,o.party,o.battle.bench]),[3,['war','rog','mag','cle'],[]]); } }   // 파티가 하나이던 저장
   { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:.5,w:'rog',A:'snipe',img:'sprite:goblin',range:v}).range;assert.deepEqual([c(4),c('2'),c(0),c(9),c()],[4,2,undefined,undefined,undefined]); }   // 추가한 캐릭터의 사거리
   // 공격 속도: 예전 값(30~200)은 바뀌고, 새 값은 그대로다. 예전 속도로 떠난 원정도 고친다
   { const c=v=>E.cleanHero({id:'cabc123',name:'가',hp:90,mp:50,atk:20,def:5,spd:v,w:'rog',A:'stab',img:'sprite:goblin'}).spd;assert.deepEqual([c(80),c(.8),c(0),c(9)],[.55,.8,.2,1.5]);
     const o=E.newGame(),q=E.startRun(o);q.base.war.spd=60;E.enter(o,'fight');o.battle.v=3;E.sync(o);assert.equal(q.base.war.spd,.45);assert.equal(o.battle,null);assert.equal(q.phase,'path'); }
-  { const s=scene({rog:[3,4]},{},[['golem',3,3]]);const u=U(s,'rog'),f=U(s,'e0');u.hp=u.max=1e6;u.br=20;u.air=0;f.hp=f.max=1e6;f.def=30;until(s,()=>s.t>=20);assert(Math.abs(u.hits/20-.75*E.PACE)<.1,'공격 속도: '+u.hits/20);assert.equal(1e6-f.hp,u.hits*Math.round(21/E.PACE*60/90)); }   // 1초 1.5번, 한 번에 공격의 절반, 방어 30이면 피해가 2/3
+  { const s=scene({rog:[3,4]},{},[['golem',3,3]]);const u=U(s,'rog'),f=U(s,'e0');u.hp=u.max=1e6;u.br=20;u.air=0;f.hp=f.max=1e6;f.def=30;until(s,()=>{u.br=20;return s.t>=20});assert(Math.abs(u.hits/20-.75*E.PACE)<.1,'공격 속도: '+u.hits/20);assert.equal(1e6-f.hp,u.hits*Math.round(21/E.PACE*60/90)); }   // 1초 1.5번, 한 번에 공격의 절반, 방어 30이면 피해가 2/3
   { const c=(k,o)=>E.cleanHero({id:'cbase'+k,...o}),w=c('war',{atk:30,w:'mag'});assert.deepEqual([w.atk,w.hp,w.w,w.name,w.img],[30,130,'war','전사','']);assert.equal(c('arc',{range:0}).range,undefined);assert.equal(c('arc',{}).range,4);
     assert.equal(c('zzz',{atk:30,name:'가',img:'sprite:war',w:'war',A:'stab'})?.name,'가');assert.equal(c('war',{img:'http://x'}),null);assert.equal(E.baseOf('cbasewar'),'war');assert.deepEqual([E.foeOf('cfoeslime'),E.foeOf('cfoezzz'),E.foeOf('cbasewar')],['slime',null,null]);assert.equal(E.cleanHero({id:'cfoeslime',name:'가',img:'sprite:war',w:'war',A:'stab'}),null);assert.deepEqual(E.cleanFoe({id:'cfoeslime',name:'<b>',img:'sprite:war',hp:9}),{name:'b',img:'sprite:war'});assert.equal(E.cleanFoe({id:'cfoeslime',img:'http://x'}),null);for(const k in E.FOES){const F=E.FOES[k];assert(/^[a-z]{3,8}$/.test(k)&&F.name.length<=10&&F.hp>0&&F.atk>0&&F.spd>0&&E.TRAITS[F.trait]&&!E.HEROES[k],k);assert.equal(E.foeOf('cfoe'+k),k);}assert(![...E.STAGES.flatMap(s=>s.foes),...E.ROAD.flatMap(c=>(c.sets||[]).flat())].some(k=>!E.FOES[k]||E.FOES[k].wait));assert.equal(E.baseOf('cbasezzz'),null);assert.equal(E.HEROES.war.atk,22); }   // 기본 캐릭터는 바꾼 값만 덮어쓴다
   { const w=E.newGame();for(let i=0;i<4;i++)E.recruit(w,'war');for(const h of E.mercs(w))E.place(w,h);E.startRun(w);const R=w.run;assert.equal(E.slots(w),4);R.n=5;R.phase='loot';assert.equal(E.slots(w),5);R.phase='path';R.n=7;R.foes=['goblin','slime'];
