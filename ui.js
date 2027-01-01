@@ -1,6 +1,6 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
-const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' }, HN = { 1: '1성', 2: '2성', 3: '3성' };   // 장비 등급, 용병 등급
+const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' };   // 장비 등급, 용병 등급
 let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null;   // adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}" ${Art.big(id) ? 'class="cu"' : ''}>`;   // cu: 사람 비율로 그린 큰 그림. 머리 큰 도트보다 크게 보여준다
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
@@ -242,13 +242,13 @@ function team() {
   <section class="box"><h2>${H.name}의 장비</h2>${Object.entries(E.SLOTS).map(([sl, nm]) => { const L = items.filter(i => E.ITEMS[i].slot === sl).sort((a, b) => (E.wearer(g, b) === sel) - (E.wearer(g, a) === sel) || E.ITEMS[b].rare - E.ITEMS[a].rare); return `<h3 style="margin-top:12px">${nm} <small>${H.eq[sl] ? '' : '비어 있음'}</small></h3>${L.map(i => { const w = E.wearer(g, i), mine = w === sel; return `<button class="item" data-eq="${i}" aria-pressed="${mine}">${gear(i)}<span>${E.ITEMS[i].name} +${g.inv[i] - 1} <small class="r${E.ITEMS[i].rare}">${RN[E.ITEMS[i].rare]}</small><br><small style="color:inherit">${mine ? stTxt(E.itemStats(i, g.inv[i])) : gain(i) || '지금과 같음'}</small></span><small style="color:inherit">${mine ? '장착 중, 누르면 뺌' : w ? M(w).name + ' 장착 중' : '장착'}</small></button>`; }).join('') || '<small>아직 없습니다. 장비 가챠에서 얻을 수 있어요.</small>'}`; }).join('')}</section></div>${graves()}`;
 }
 const PAGES = { skill: '스킬', gear: '장비' };
-const rank = h => '★'.repeat(E.HEROES[h].rare);
+const rank = h => `<b class="g${E.HEROES[h].rare}">${E.HRANK[E.HEROES[h].rare]}</b>`;
 const pullBtns = (kind, off, room = 99) => { const c = E.GACHA[kind].cost; return `<div class="pulls">${[1, 5].map(n => `<button class="go" data-pull="${n}" ${off || room < n || g.gold < c * n ? 'disabled' : ''}>${n}회 뽑기<br><small>${c * n}골드</small></button>`).join('')}</div>`; };
 const odds = (r, N) => `<div class="odds">${[3, 2, 1].map(k => `<span class="r${k}">${N[k]} ${r[k]}%</span>`).join('')}</div>`;
 const card = (x, i) => {
   const face = x.type === 'gear' ? gear(x.id) : pic(x.job);
   const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? '새로운 직업!' : '용병단에 합류') : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `경험치 +${x.xp}, Lv.${x.lv}`) : x.isNew ? `새 ${E.SLOTS[E.ITEMS[x.id].slot]}` : `+${x.lv - 1} 강화`;
-  return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}${x.job ? `<small>${x.type === 'skill' ? `${x.who}, ` : ''}${E.HEROES[x.job].name}</small><br>` : ''}<b class="r${x.rare}">${x.name}</b><br><small>${note}</small></div>`;
+  return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}${x.job ? `<small>${x.type === 'skill' ? `${x.who}, ` : ''}${E.HEROES[x.job].name}</small><br>` : ''}<b class="${x.type === 'hero' ? 'g' : 'r'}${x.rare}">${x.type === 'hero' ? `${E.HRANK[x.rare]} ` : ''}${x.name}</b><br><small>${note}</small></div>`;
 };
 const resBox = () => `<div class="res" aria-live="polite">${results.map(card).join('')}</div>`;
 function gacha() {
@@ -257,12 +257,14 @@ function gacha() {
   ${coin}`;
 }
 const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>';
+// 아직 용병이 없는 등급은 확률을 적지 않고 준비 중이라고만 알린다
+const hodds = () => { const now = E.heroOdds(), K = Object.keys(E.HRANK).reverse(), no = K.filter(k => !now[k]).reverse(); return `<div class="odds">${K.filter(k => now[k]).map(k => `<span class="g${k}">${E.HRANK[k]} ${+now[k].toFixed(1)}%</span>`).join('')}</div>${no.length ? `<p><small>${no.map(k => E.HRANK[k]).join(', ')} 등급은 준비 중이라 아직 나오지 않습니다.</small></p>` : ''}`; };
 function hire() {
-  const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, left = all.filter(j => !have(j)).length, room = E.CAP - E.mercs(g).length;
+  const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, left = all.filter(j => !have(j) && E.HEROES[j].rare <= G.sure).length, room = E.CAP - E.mercs(g).length;
   return `<div class="banner" style="background-image:radial-gradient(circle at 50% 70%,#ff9a3c40,#0b040800 34%,#0b0408a0 75%),url(${Art.prop('floor')}),url(${Art.prop('wall')})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
-  <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람입니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${odds(G.rate, HN)}
-  ${left ? `<p class="gold">새로운 직업 확정까지 ${G.pity - g.pity.hero}회</p>` : '<p class="gold">모든 직업을 모았습니다.</p>'}<p>용병단 ${E.CAP - room}/${E.CAP}명${room < 5 ? `. ${room ? `${room}자리 남았습니다` : '가득 찼습니다'}. 편성에서 은퇴시키면 자리가 납니다.` : ''}</p>${pullBtns('hero', false, room)}</section>${resBox()}
-  <div class="dex">${all.map(h => { const H = E.HEROES[h], o = have(h); return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small class="r${H.rare}">${rank(h)}</small><small>${o ? `${o}명 보유` : '미보유'}</small></div>`; }).join('')}</div>${coin}`;
+  <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람입니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${hodds()}
+  ${left ? `<p class="gold">새로운 N, R 직업 확정까지 ${G.pity - g.pity.hero}회</p>` : '<p class="gold">N, R 직업을 모두 모았습니다.</p>'}<p>용병단 ${E.CAP - room}/${E.CAP}명${room < 5 ? `. ${room ? `${room}자리 남았습니다` : '가득 찼습니다'}. 편성에서 은퇴시키면 자리가 납니다.` : ''}</p>${pullBtns('hero', false, room)}</section>${resBox()}
+  <div class="dex">${all.map(h => { const H = E.HEROES[h], o = have(h); return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small>${rank(h)}</small><small>${o ? `${o}명 보유` : '미보유'}</small></div>`; }).join('')}</div>${coin}`;
 }
 function skillPage(G) {
   const pool = E.skillPool(g), sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]).length, mine = crew(), any = mine.some(h => g.heroes[h].sk.A);
@@ -462,7 +464,7 @@ document.addEventListener('click', ev => {
     render();
   }
   else if (d.eq) { E.equip(g, sel, d.eq); render(); }
-  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } if (results.some(r => r.rare === 3)) Snd.play('win'); render(); }
+  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } if (results.some(r => r.rare >= 3)) Snd.play('win'); render(); }
   else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); g.tut = g.seen = 1; view = 'home'; if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
   save();
 });

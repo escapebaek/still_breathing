@@ -6,6 +6,10 @@ require('./engine.js'); require('./arena.js'); const A = globalThis.Arena, E = g
   assert.equal(r.filter(x=>x.isNew).length,1);assert(r[9].isNew);assert.equal(g.gold,0);assert.equal(E.mercs(g).length,14);
   assert.equal(new Set(r.map(x=>x.id)).size,10);assert(r.slice(0,9).every(x=>x.job==='war'&&g.heroes[x.id].name===x.name));                                   // 같은 직업도 저마다 다른 사람
   assert.equal(new Set(E.mercs(g).map(h=>g.heroes[h].name)).size,14);
+  { // 등급 확률: 비어 있으면 빠지고, 채우면 정한 확률대로. 10회 확정이 EX를 불러오지 않는다
+    assert.deepEqual(Object.keys(E.heroOdds()),['1','2']);assert(Object.values(E.HEROES).every(H=>H.rare<3));const add=[3,4,5].map(r=>{const k='ctest0'+r;E.HEROES[k]={...E.HEROES.war,rare:r};return k});
+    assert.deepEqual(E.heroOdds(),E.GACHA.hero.rate);assert.equal(Object.values(E.GACHA.hero.rate).reduce((a,b)=>a+b),100);const n={1:0,2:0,3:0,4:0,5:0},x=E.newGame();for(const j of ['arc','lan','hex','ber'])E.recruit(x,j);const keep=JSON.stringify(x.heroes);x.gold=1e9;
+    for(let i=0;i<60000;i++){x.heroes=JSON.parse(keep);n[E.pullHero(x).rare]++}for(const k in n)assert(Math.abs(n[k]/600-E.GACHA.hero.rate[k])<(k==='5'?.25:1),k+' '+n[k]/600);for(const k of add)delete E.HEROES[k]; }
   g.gold=1e5;while(E.pullHero(g));assert.equal(E.mercs(g).length,E.CAP);assert(g.gold>0);assert.equal(E.recruit(g,'war'),null);
   { // 은퇴: 출전 중이면 안 되고, 강화를 물려주고, 아이디를 다시 쓰지 않는다
     const w=r[0].id,x=r[1].id,G=g.gold;assert.equal(E.retire(g,'war',w),null);assert.equal(E.retire(g,w),null);assert.equal(E.retire(g,w,'rog'),null);
