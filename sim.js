@@ -123,7 +123,7 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   assert.equal(W.max,Math.round(520*1.15));assert.equal(W.hp,Math.round(W.max*.5));assert.equal(W.br,20);assert.equal(W.sh,120);assert.deepEqual(g.battle.heroes.map(u=>u.sk),r.party.map(h=>r.sk[h]));   // 상처와 숨, 전리품, 깨달음이 전투로 이어진다
   { const s=A.start(g.battle);until(s,()=>s.t>=1.4);assert(s.units.filter(u=>u.side==='foe').every(u=>!u.hits&&u.r<4)); }                                             // 연막탄
   g=E.sync(clone(g));r=g.run;assert(g.battle.run&&r.phase==='fight');                                                                                                  // 저장했다 불러와도 이어진다
-  const G=g.gold;let x=end(g,true);U(x.s,'cle').hp=0;x.done();assert.equal(r.phase,'loot');assert.equal(g.gold,G);assert.equal(r.gold,130);
+  const G=g.gold;let x=end(g,true);U(x.s,'cle').hp=0;x.done();assert.equal(r.phase,'loot');assert.equal(g.gold,G);assert.equal(r.gold,185);
   assert(!g.heroes.rog.sk.A);assert.equal(r.st.cle.hp,0);assert(Math.abs(r.st.war.hp-(.5+E.RUN.heal))<.01);assert.equal(new Set(r.offer).size,3);g.battle=null;       // 골드는 돌아온 뒤에
   assert.equal(E.takeLoot(g,'none'),null);assert(r.party.every(h=>g.heroes[h].xp===E.roadXp(1,'fight')&&!g.heroes[h].sk.A));E.takeLoot(g,r.offer[0]);assert.equal(r.n,2);{const y=clone(g);y.run.bag={};E.enter(y,'fight');assert.equal(y.battle.heroes[3].hp,1)}                                    // 쓰러졌던 용병은 체력 1로 다음 전투를 시작한다
   assert.equal(E.retire(g,'war'),null);
@@ -137,7 +137,7 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   g=E.newGame();r=E.startRun(g);r.n=6;for(const h of r.party)r.st[h]={hp:.3,mp:.1};E.enter(g,'camp');E.camp(g,'rest');assert.equal(r.n,7);assert(Math.abs(r.st.war.hp-.7)<1e-9);assert.equal(r.st.war.mp,1);
   r.n=8;r.phase='path';E.enter(g,'event');r.st.war.hp=.05;E.search(g,true,()=>.8);assert.equal(r.st.war.hp,.05);assert.equal(r.n,9);                               // 덫으로 죽지 않고, 회복되지도 않는다
   for(const how of [.1,.5,.99]){r.n=8;r.phase='path';E.enter(g,'event');E.search(g,true,()=>how);assert.equal(r.phase,how===.1?'loot':'path')}
-  r.n=10;r.phase='path';r.foes=['dragon'];r.gold=0;E.enter(g,'boss');end(g,true).done();assert.equal(r.end.how,'won');assert.equal(r.end.gold,1000);assert.deepEqual([g.runs.won,g.runs.best],[1,10]);
+  r.n=10;r.phase='path';r.foes=['dragon'];r.gold=0;E.enter(g,'boss');end(g,true).done();assert.equal(r.end.how,'won');assert.equal(r.end.gold,1300);assert.deepEqual([g.runs.won,g.runs.best],[1,10]);
   r.phase='path';delete g.heroes.war;E.sync(g);assert.equal(g.run,null);assert.equal(g.battle,null);
   { const o=E.newGame(),q=E.startRun(o);q.phase='fight';q.n=4;delete q.lives;q.base.war.hp=130;o.battle={run:true,stage:3,units:[]};E.sync(o);assert.equal(o.battle,null);assert.deepEqual([q.phase,q.n,q.lives,q.base.war.hp],['path',4,E.RUN.lives,520]);assert(E.enter(o,E.ROAD[3].kinds[0])); }   // 턴제 때 저장한 원정
   for(const k in E.BOONS){const y=E.newGame(),q=E.startRun(y);q.bag={[k]:2};E.enter(y,'fight');go(y);assert(y.battle.over)}
@@ -184,6 +184,20 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   { const w=E.newGame();for(let i=0;i<4;i++)E.recruit(w,'war');for(const h of E.mercs(w))E.place(w,h);E.startRun(w);const R=w.run;assert.equal(E.slots(w),4);R.n=5;R.phase='loot';assert.equal(E.slots(w),5);R.phase='path';R.n=7;R.foes=['goblin','slime'];
     assert.equal(E.slots(w),5);assert(E.enter(w,'fight'));{assert.equal(w.battle.heroes.length,5);assert.equal(new Set(w.battle.heroes.map(h=>h.c+','+h.r)).size,5);assert.equal(w.battle.bench.length,3)}w.run=null;w.battle=null;assert.equal(E.slots(w),4); }   // 6번째 칸부터 다섯 명
   console.log('원정 규칙 통과'); }
+{ // 훈련소, 의뢰, 주점 자리
+  const g=E.newGame(),H=E.HOUR,T=1e12,[a,b,c,d]=E.mercs(g),x=E.recruit(g,'war');g.gold=1000;
+  assert(E.enroll(g,x,'hell',T));assert.equal(g.gold,750);assert(!E.enroll(g,x,'basic',T)&&!E.enroll(g,a,'toString',T)&&!E.enroll(g,'zz','basic',T));assert.equal(E.away(g,x),'train');assert.equal(E.retire(g,x,a),null);
+  assert.equal(E.leftOf(g.train[0],T-99*H),8*H);assert.equal(E.finished(g,T+8*H-1),0);assert.equal(E.finished(g,T+8*H),1);
+  assert(E.enroll(g,a,'basic',T)&&E.enroll(g,b,'drill',T)&&!E.enroll(g,c,'basic',T));assert.deepEqual(E.ready(g),[c,d]);                                                       // 세 명까지
+  assert.deepEqual(clone(E.graduate(g,a,T+1)),{name:g.heroes[a].name,done:false,xp:0,gold:50,from:1,to:1});assert.equal(g.gold,600);assert.equal(E.graduate(g,a),null);           // 일찍 나오면 돈만 돌려받는다
+  const q=E.graduate(g,x,T+9*H);assert.deepEqual([q.done,q.xp,q.from,q.to,g.heroes[x].xp,g.gold],[true,360,1,7,360,600]);g.heroes[c].xp=1e6;assert(!E.enroll(g,c,'basic',T));assert.equal(g.train.length,1);
+  E.startBattle(g,0);assert.deepEqual(g.battle.heroes.map(u=>u.id),[a,c,d]);assert(!E.enroll(g,a,'basic',T));assert(!E.dispatch(g,0,'watch',T));g.battle=null;                     // 훈련 중인 용병은 빼고 싸우고, 싸우는 용병은 보낼 수 없다
+  assert(!E.dispatch(g,1,'watch',T));assert(E.dispatch(g,0,'mine',T));assert.deepEqual(clone(g.jobs[0].ids),[a,c,d]);assert.equal(g.jobs[0].gold,12*32);assert(!E.dispatch(g,0,'watch',T));assert.equal(E.startRun(g),null);assert.equal(E.startBattle(g,0),null);
+  E.team(g,1);E.place(g,a);E.place(g,x);assert(E.dispatch(g,1,'guard',T));assert.deepEqual([g.jobs[1].ids,g.jobs[1].gold],[[x],7*7]);                                          // 이미 나간 사람은 두 번 가지 않는다
+  const s=E.sync(clone(g));assert.deepEqual(clone([s.train,s.jobs]),clone([g.train,g.jobs]));assert.deepEqual(E.recall(g,0,T+H),{done:false,gold:0,n:3});const G=g.gold;assert.equal(E.recall(g,1,T+4*H).gold,49);assert.equal(g.gold,G+49);assert.equal(E.recall(g,1),null);
+  E.team(g,0);E.startRun(g);assert.deepEqual(clone(g.run.party),[a,c,d]);assert(!E.dispatch(g,0,'watch',T));g.run=null;
+  assert.deepEqual(E.seated(g),[a,c,d,x]);assert(E.sit(g,0,x));assert.deepEqual(E.seated(g),[x,a,c,d]);assert(E.sit(g,3,x));assert.deepEqual(E.seated(g),[a,c,d,x]);assert(E.sit(g,2,b));assert.equal(E.seated(g)[2],b);assert(!E.sit(g,4,a)&&!E.sit(g,0,'zz'));delete g.heroes[x];E.sync(g);assert.equal(E.seated(g)[3],d);assert(E.sit(g,2,null));
+  const o=E.newGame();delete o.train;delete o.jobs;delete o.seat;E.sync(o);assert.deepEqual(clone([o.train,o.jobs,o.seat]),[[],[],[]]);console.log('훈련소와 의뢰 통과'); }
 const arg=process.argv[2];
 // 원정 성공률. 기준은 강화하지 않은 1성 10명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%. 4명도 스킬이 있으면 33%
 const T10=['war','rog','mag','cle','war','rog','mag','cle','war','mag'];
