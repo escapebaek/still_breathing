@@ -198,6 +198,11 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   E.team(g,0);E.startRun(g);assert.deepEqual(clone(g.run.party),[a,c,d]);assert(!E.dispatch(g,0,'watch',T));g.run=null;
   assert.deepEqual(E.seated(g),[a,c,d,x]);assert(E.sit(g,0,x));assert.deepEqual(E.seated(g),[x,a,c,d]);assert(E.sit(g,3,x));assert.deepEqual(E.seated(g),[a,c,d,x]);assert(E.sit(g,2,b));assert.equal(E.seated(g)[2],b);assert(!E.sit(g,4,a)&&!E.sit(g,0,'zz'));delete g.heroes[x];E.sync(g);assert.equal(E.seated(g)[3],d);assert(E.sit(g,2,null));
   const o=E.newGame();delete o.train;delete o.jobs;delete o.seat;E.sync(o);assert.deepEqual(clone([o.train,o.jobs,o.seat]),[[],[],[]]);console.log('훈련소와 의뢰 통과'); }
+{ // 장비 바꿔 끼기와 자동 장착
+  const g=E.newGame(),w2=E.recruit(g,'war');g.inv={war1:1,war3:1,rog1:1,arm1:1,arm3:1,tri1:1};const eq=h=>clone(g.heroes[h].eq);
+  E.equip(g,'war','war1');E.equip(g,w2,'war3');E.equip(g,'war','war3');assert.deepEqual([eq('war'),eq(w2)],[{w:'war3'},{w:'war1'}]);E.equip(g,'war','war3');assert.deepEqual(eq('war'),{});E.equip(g,'rog','war1');assert.deepEqual(eq('rog'),{});   // 서로 바꾸고, 다시 누르면 빠지고, 맞지 않는 무기는 못 낀다
+  E.equip(g,w2,'arm3');E.team(g,1);E.place(g,w2);E.team(g,0);assert(E.autoEquip(g,g.party)>0);assert.deepEqual(eq(w2),{w:'war1',a:'arm3'});assert.equal(g.heroes.war.eq.w,'war3');assert.equal(g.heroes.rog.eq.w,'rog1');                        // 다른 파티의 장비는 그대로
+  const all=Object.values(g.heroes).flatMap(H=>Object.values(H.eq));assert.equal(new Set(all).size,all.length);assert.equal(E.autoEquip(g,g.party),0);E.strip(g,g.party);assert.deepEqual(eq('war'),{});console.log('장비 장착 통과'); }
 const arg=process.argv[2];
 // 원정 성공률. 기준은 강화하지 않은 1성 10명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%. 4명도 스킬이 있으면 33%
 const T10=['war','rog','mag','cle','war','rog','mag','cle','war','mag'];
