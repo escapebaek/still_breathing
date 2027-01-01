@@ -29,9 +29,48 @@ function render() {
   $('#back').hidden = view === 'home'; document.body.classList.toggle('home', view === 'home');
   head();
   document.body.classList.toggle('fight', view === 'map' && !!g.battle);   // 전투 중에는 메뉴를 숨기고 한 화면에 맞춘다
+  // 처음 시작한 사람에게 이야기를 보인다. 다 보거나 건너뛰면 첫 안내로 이어진다
+  if (g.seen === 0 && view !== 'admin' && !g.battle) Tale.open(() => { g.seen = 1; save(); tip(); }); else Tale.close();
   app.innerHTML = view === 'home' ? home() : view === 'hire' ? hire() : view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : g.run ? road() : map();
   if (view === 'admin') Admin.mounted();
-  if (view === 'map' && g.battle) { mark(); paint(); }
+  if (view === 'map' && g.battle) { mark(); paint(); } else tip();
+}
+// ---- 첫 안내 ---- g.tut: 지금 몇 번째 안내인지(1부터), 0이면 끝. 누를 곳이 빛나고 한두 문장이 따라다닌다
+// go: 그 안내가 나오는 화면, way: 다른 화면에 있을 때의 안내, on: 빛낼 곳, ok: 읽고 넘기는 단추, done: 저절로 넘어가는 조건
+const live = () => g.battle && !g.battle.over, lost = () => g.battle?.over && !g.battle.over.win;
+const TUT = [
+  { go: 'map', way: '장부지기님, 용을 잡으러 가기 전에 신참들 솜씨부터 봅시다. 빛나는 문을 누르세요.', t: '원정은 용병이 죽을 수도 있는 긴 길입니다. 먼저 져도 죽지 않는 연습 전투부터 해 봅시다.', on: '[data-stage="0"]', done: () => g.battle },
+  { go: 'map', t: '푸른 칸이 우리 자리입니다. 용병을 누르고 빈 칸을 누르면 옮겨집니다. 튼튼한 전사는 앞에, 마법사와 사제는 뒤에 세우는 편이 좋습니다.', on: '.hexb', ok: '알겠어요', done: () => g.battle?.go },
+  { go: 'map', t: '빨간 막대는 체력, 파란 막대는 숨입니다. 숨은 스킬을 쓰거나 맞으면 줄고, 바닥나면 숨이 막혀 제멋대로 움직입니다.', on: '.hu.hero', ok: '알겠어요', done: () => g.battle?.go },
+  { go: 'map', t: '준비됐으면 시작하세요. 싸움은 용병들이 알아서 합니다.', on: '[data-begin]', done: () => g.battle?.go },
+  { go: 'map', t: () => `지켜보면 됩니다. ${E.EVENT_AT}초가 되면 두 신의 주사위가 구릅니다. 눈이 높으면 아엘라가, 낮으면 네마르가 손을 뻗습니다.`, done: () => g.battle?.over },
+  { go: 'map', t: () => lost() ? '괜찮습니다. 연습에서는 아무도 죽지 않습니다. 자리를 바꿔 다시 도전해 보세요.' : '이겼습니다! 골드와 경험치를 얻었습니다. 이제 주점으로 돌아가 스킬을 배워 봅시다.', on: () => lost() ? '[data-again]' : '.end [data-go="home"]', done: () => view !== 'map' || !g.battle },
+  { go: 'gacha', way: '신참들은 아직 스킬을 못 씁니다. 수상한 상인이 잊힌 제국의 호흡법 두루마리를 판다는군요.', t: '스킬을 한 번 뽑아 봅시다. 봉인이 풀리면 그 용병이 전투에서 스킬을 씁니다.', on: '[data-pull="1"]', done: () => view === 'gacha' && (results.length || page !== 'skill' || $('[data-pull="1"]')?.disabled) },
+  { go: 'team', way: () => view === 'home' ? '탁자에서 파티를 꾸립니다.' : '좋습니다. 같은 스킬이 또 나오면 경험치가 됩니다. 주점으로 돌아가세요.', t: () => `한 파티에 ${E.SIZE}명까지 넣고, 전투마다 ${E.FIELD}명이 나가 싸웁니다. 새 용병은 주점의 용병 구하기에서 얻고, 빈자리 +를 눌러 넣습니다.`, on: '.mates.in', ok: '알겠어요' },
+  { t: () => `준비가 끝났습니다. 붉은 용은 원정 길 열 번째 칸에 있습니다. 가는 동안 상처와 숨은 그대로 이어집니다. ${E.RUN.lives}번 전멸하면 마지막에 싸운 용병은 영영 돌아오지 못합니다. 행운을 빕니다.`, ok: '시작하기' },
+];
+const val = x => typeof x === 'function' ? x() : x;
+let tipAt = '';
+function tip() {
+  const box = $('#tip'), was = g.tut;
+  if (g.tut > 1 && g.tut < 7 && view === 'map' && !g.battle && !g.run) g.tut = g.cleared ? 7 : 1;   // 전투에서 나갔으면 처음으로, 이미 이겼으면 다음으로
+  if (g.tut === 6 && live()) g.tut = 4;                                                            // 다시 도전
+  while (g.tut && TUT[g.tut - 1]?.done?.()) g.tut++;
+  if (g.tut > TUT.length) g.tut = 0;
+  if (g.tut !== was) save();
+  app.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); $('#back').classList.remove('lit');
+  const s = TUT[g.tut - 1], off = !s || view === 'admin' || g.run || fx || Tale.on;   // 원정 중에는 쉬었다가 끝나면 이어진다
+  box.hidden = !!off; document.body.classList.toggle('tipped', !off); if (off) { tipAt = ''; return; }
+  const here = !s.go || s.go === view, home = view === 'home';
+  const el = here ? s.on && $(val(s.on)) : home ? $(`.spot[data-go="${s.go}"]`) : $('#back');
+  const say = here ? val(s.t) : val(s.way) && (home || s.go === 'team') ? val(s.way) : '안내를 이어 가려면 주점으로 돌아가세요.';
+  if (el) el.classList.add('lit');
+  const k = g.tut + view + say;
+  if (k === tipAt) return; tipAt = k;
+  box.innerHTML = `<p><small>${g.tut}/${TUT.length}</small> ${say}</p><div>${here && s.ok ? `<button class="go" data-tip="1">${s.ok}</button>` : here || home ? '' : '<button class="go" data-go="home">주점으로</button>'}<button data-tip="">안내 끄기</button></div>`;
+  box.classList.remove('high');
+  // 빛나는 곳을 가리지 않는 쪽에 놓는다
+  if (el) { if (el.id !== 'back') el.scrollIntoView({ block: document.body.classList.contains('fight') ? 'nearest' : 'center' }); const r = el.getBoundingClientRect(); box.classList.toggle('high', r.bottom > innerHeight - box.offsetHeight - 12 && r.top > box.offsetHeight + 12); }
 }
 // 첫 화면. 주점 그림 속 물건이 곧 메뉴다. 크기는 도트 한 칸(--px) 기준이라 화면에 맞춰 함께 커진다
 function home() {
@@ -77,7 +116,7 @@ const ptabs = () => `<div class="ptabs" role="group" aria-label="파티">${g.tea
 const map = () => `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고(<b class="gold">${E.WIDE}번째 칸부터는 다섯 명</b>), 전투가 끝날 때마다 다음에 나갈 용병을 바꿀 수 있습니다. 대신 파티가 네 명보다 크면 적도 강해집니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${g.party.length ? `<span class="chips">${g.party.map(h => `<span>${face(h)}<em>Lv.${lvl(h)}</em></span>`).join('')}</span>파티와 장비는 출발할 때의 것이 끝까지 갑니다.${g.party.length > E.FIELD ? ` <b class="bad">${g.party.length}명이 떠나면 적이 ${Math.round((E.crowd(g.party.length) - 1) * 100)}% 강해지고, ${E.WIDE}번째 칸부터는 한 명이 더 서는 만큼 더 강해집니다.</b>` : ''}` : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}</small></p></div><button class="go" data-run ${g.party.length ? '' : 'disabled'}>원정 떠나기</button></section>
 <h2 class="prac">연습 전투</h2><p><small>전투마다 체력은 모두 회복되고, 져도 용병이 죽지 않습니다. 이기면 경험치도 얻습니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
 <div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared || !g.party.length ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드, 경험치 ${E.stageXp(i)}</small></button>`).join('')}</div>
-${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button>`;
+${Cloud.html()}<button data-reset>${resetAsk ? '정말 지우고 처음부터 시작' : '처음부터 다시'}</button> <button data-retut>안내 다시 보기</button> <button data-retale>이야기 다시 보기</button>`;
 
 // ---- 전투 화면 ---- 육각 판. 시작 전에는 용병을 끌어다 놓거나 용병을 누르고 칸을 눌러 자리를 정한다
 const X = (c, r) => (c + .6 + (r & 1 ? .5 : 0)) / 7.7 * 100, Y = r => (r * .66 + .5) / 5.65 * 100, foot = r => Y(r) + 4;   // 판 위의 위치(%)
@@ -142,7 +181,7 @@ function over(b) {
 // 판은 그대로 두고 고른 표시와 설명만 바꾼다
 function mark() {
   const c = $('#cmd'); if (!c || !g.battle) return;
-  app.querySelectorAll('.hu').forEach(e => e.classList.toggle('sel', e.dataset.id === look)); c.innerHTML = panel();
+  app.querySelectorAll('.hu').forEach(e => e.classList.toggle('sel', e.dataset.id === look)); c.innerHTML = panel(); tip();
 }
 
 const crew = () => [...g.party, ...E.mercs(g).filter(h => !g.party.includes(h))];   // 출전 중인 용병부터
@@ -287,7 +326,7 @@ function play() {
     if (moved) { paint(); if (n++ % 5 === 0) mark(); }
     if (!sim.over) { timer = requestAnimationFrame(loop); return; }
     E.settle(g, sim); if (!M(sel)) sel = g.party[0] || E.mercs(g)[0]; save(); $('#gold').textContent = `골드 ${g.gold}`;
-    const S = sim; setTimeout(() => { if (sim !== S) return; look = null; mark(); const L = $('.fbar .lives'); if (L) L.outerHTML = lives(g.run); const q = $('[data-quit]'); if (q) { q.textContent = '나가기'; q.hidden = b.run; } $('#cmd').scrollTop = 0; }, 700);
+    const S = sim; setTimeout(() => { if (sim !== S) return; look = null; $('#cmd').scrollTop = 0; mark(); const L = $('.fbar .lives'); if (L) L.outerHTML = lives(g.run); const q = $('[data-quit]'); if (q) { q.textContent = '나가기'; q.hidden = b.run; } }, 700);
   };
   timer = requestAnimationFrame(loop);
 }
@@ -352,7 +391,11 @@ function join(h) { if (!E.place(g, h)) toast('파티가 가득 찼습니다. 먼
 const go = v => { stop(); scrollTo(0, 0); pos = put = null; adding = false; resetAsk = false; view = v; render(); play(); };
 document.addEventListener('click', ev => {
   if (dragged) { dragged = false; return; }
+  if (Tale.on) { const k = ev.target.closest('[data-tale]'); if (ev.target.closest('.tale')) Tale.step(k ? k.dataset.tale : 'next'); return; }   // 단추가 아닌 곳을 눌러도 다음 장면
   const t = ev.target.closest('button'); if (!t) return; const d = t.dataset, b = g.battle, prep = b && !b.go;
+  if ('tip' in d) { g.tut = d.tip ? g.tut + 1 : 0; if (!d.tip) toast('안내는 원정 화면 아래에서 다시 볼 수 있습니다.'); tip(); return save(); }
+  if ('retale' in d) { Tale.open(tip); return tip(); }
+  if ('retut' in d) { g.tut = 1; tip(); return save(); }
   if (!d.bye) bye = null;
   if (!('home' in d)) homeAsk = false;
   if (d.go) { if (d.go === 'map' && view === 'map' && b && !b.over) return; if (b && b.over) g.battle = null; results = []; go(d.go); }
@@ -397,7 +440,7 @@ document.addEventListener('click', ev => {
   }
   else if (d.eq) { E.equip(g, sel, d.eq); render(); }
   else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } render(); }
-  else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
+  else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); g.tut = 1; g.seen = 0; view = 'home'; if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
   save();
 });
 // 캐릭터 목록이나 권한이 바뀌었을 때. 운영자 입력 중에는 폼을 다시 그리지 않는다
@@ -411,6 +454,8 @@ function changed(why, id) {
 function adopt(x) {
   g = x?.v === 1 ? x : E.newGame();
   E.sync(g);
+  const old = g.cleared || g.runs || g.battle || g.run || g.gold !== 500 || g.seq || Object.keys(g.inv).length;   // 아직 아무것도 하지 않은 저장에만 시작 이야기와 첫 안내를 보인다
+  g.tut ??= old ? 0 : 1; g.seen ??= old ? 1 : 0;
   if (!E.mercs(g).includes(sel)) sel = g.party[0] || E.mercs(g)[0];
 }
 function start(s) {
