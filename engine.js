@@ -1,5 +1,6 @@
 // 게임 규칙만 담은 파일. 화면(ui.js)과 분리되어 있어 밸런스 시뮬레이션에도 그대로 쓴다.
 (function (root) {
+const HRANK = { 1: 'N', 2: 'R', 3: 'SR', 4: 'SSR', 5: 'EX' };   // 용병 등급. HEROES의 rare
 const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실제로는 PACE번에 나누어 때린다. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
   war: { name: '전사', rare: 1, w: 'war', choke: 'fury', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, A: 'taunt' },
   rog: { name: '도적', rare: 1, w: 'rog', choke: 'hide', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, A: 'stab' },
@@ -8,8 +9,8 @@ const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실
   // 아래부터는 캐릭터 가챠로 얻는다
   arc: { name: '궁수', rare: 2, w: 'rog', choke: 'hide', hp: 80, mp: 45, atk: 26, def: 6, spd: 0.65, range: 4, A: 'snipe' },
   lan: { name: '창병', rare: 2, w: 'war', choke: 'fury', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
-  hex: { name: '주술사', rare: 3, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
-  ber: { name: '광전사', rare: 3, men: true, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
+  hex: { name: '주술사', rare: 2, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
+  ber: { name: '광전사', rare: 2, men: true, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
 };
 // 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
 const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
@@ -46,7 +47,7 @@ function cleanHero(r) {
   if (base && !r.img) r = { ...r, img: '' }; else if (!picOk(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
-  const h = { name: text(r.name, 10), rare: [1, 2, 3].includes(+r.rare) ? +r.rare : 2, w: r.w, choke: own(CHOKE, r.choke) ? r.choke : { war: 'fury', rog: 'hide', mag: 'burst', cle: 'pray' }[r.w], A: r.A, An: text(r.An, 12), img: r.img };
+  const h = { name: text(r.name, 10), rare: HRANK[+r.rare] ? +r.rare : 2, w: r.w, choke: own(CHOKE, r.choke) ? r.choke : { war: 'fury', rog: 'hide', mag: 'burst', cle: 'pray' }[r.w], A: r.A, An: text(r.An, 12), img: r.img };
   // 모션 시트와 스킬 효과 (없어도 된다). rows: 대기, 공격, 스킬, 맞음, 쓰러짐 줄에 그림이 있는지
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { h.sheet = r.sheet; h.rows = r.rows; }
   if (png(r.fxA, 80000)) h.fxA = r.fxA;
@@ -107,7 +108,7 @@ const STAGES = [
 const MAXLV = 5;
 // 가챠 3종. 캐릭터와 장비의 rate는 등급별 확률(%), 스킬의 rate는 봉인된 스킬이 나올 확률(%), party는 출전 중인 용병의 스킬일 확률(%)
 const GACHA = {
-  hero: { cost: 200, rate: { 1: 60, 2: 30, 3: 10 }, pity: 10, refund: 80 },
+  hero: { cost: 200, rate: { 1: 50, 2: 33, 3: 12, 4: 4, 5: 1 }, refund: 80 },
   skill: { cost: 150, rate: 60, pity: 3, party: 70 },
   gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
 };
@@ -141,7 +142,7 @@ function sync(g) {
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
   for (const h in g.heroes) { const H = g.heroes[h]; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
   for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
-  g.pity ||= { hero: 0, gear: 0 }; g.pity.skill ??= 0;
+  g.pity ||= { gear: 0 }; g.pity.skill ??= 0;
   // 파티 3개. g.party는 지금 고른 파티고, teams의 그 칸은 파티를 바꿀 때 채운다. 잃은 용병의 자리는 네 명까지만 다른 용병이 채운다
   const all = mercs(g), real = L => L.filter((h, i) => all.includes(h) && L.indexOf(h) === i).slice(0, SIZE), old = g.party || PARTY, p = real(old);
   let lack = Math.min(FIELD, old.length) - p.length;
@@ -197,18 +198,17 @@ const skillPower = lv => 1 + 0.04 * Math.max(0, lv - 1);   // 스킬은 따로 �
 const SCROLL = 60;   // 이미 배운 스킬의 두루마리가 주는 경험치
 const any = (a, rnd) => a[Math.floor(rnd() * a.length)];
 function rollRare(rate, has, rnd) {   // 비어 있는 등급은 빼고 나머지 확률로 뽑는다
-  const rs = [1, 2, 3].filter(has); let r = rnd() * rs.reduce((n, k) => n + rate[k], 0);
+  const rs = Object.keys(rate).map(Number).filter(has); let r = rnd() * rs.reduce((n, k) => n + rate[k], 0);
   return rs.find(k => (r -= rate[k]) < 0) || rs[rs.length - 1];
 }
+// 지금 실제로 나오는 확률(%). 용병이 없는 등급은 빠지고 그만큼 나머지가 올라간다
+function heroOdds() { const R = GACHA.hero.rate, on = Object.keys(R).filter(k => Object.values(HEROES).some(H => H.rare === +k)), n = on.reduce((a, k) => a + R[k], 0); return Object.fromEntries(on.map(k => [k, 100 * R[k] / n])); }
 function pullHero(g, rnd = Math.random) {
-  const G = GACHA.hero, all = Object.keys(HEROES), have = new Set(mercs(g).map(h => g.heroes[h].job)), fresh = all.filter(j => !have.has(j));
+  const G = GACHA.hero, all = Object.keys(HEROES), have = new Set(mercs(g).map(h => g.heroes[h].job));
   if (g.gold < G.cost || mercs(g).length >= CAP) return null;
   g.gold -= G.cost;
-  let job;
-  if (fresh.length && ++g.pity.hero >= G.pity) job = any(fresh, rnd);
-  else { const r = rollRare(G.rate, k => all.some(j => HEROES[j].rare === k), rnd); job = any(all.filter(j => HEROES[j].rare === r), rnd); }
+  const r = rollRare(G.rate, k => all.some(j => HEROES[j].rare === k), rnd), job = any(all.filter(j => HEROES[j].rare === r), rnd);
   const isNew = !have.has(job), id = recruit(g, job, rnd);
-  if (isNew) g.pity.hero = 0;
   return { type: 'hero', id, job, name: g.heroes[id].name, rare: HEROES[job].rare, isNew };
 }
 // 두루마리가 나올 수 있는 용병. 스킬을 이미 배웠으면 대신 경험치를 얻으므로 최대 레벨은 뺀다
@@ -468,5 +468,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
