@@ -231,36 +231,12 @@ function prop(n) {
   if (n === 'moon') { R(K, 0, 0, 20, 20); R('#4a4249', 1, 1, 18, 18); R('#14213a', 3, 3, 14, 14); R('#cfdcee', 11, 6, 3, 4); R('#cfdcee', 5, 5, 1, 1); for (let k = 0; k < 20; k++) { R('#4d3a31', k, 4 + k * .25, 1, 4); R('#6a5244', k, 4 + k * .25, 1, 1); R('#4d3a31', k, 15 - k * .2, 1, 3); R('#6a5244', k, 15 - k * .2, 1, 1); } }   // 널빤지로 막은 창
   return cache['p' + n] = c.toDataURL();
 }
-// 장비 그림 16x16. 칠한 뒤 테두리를 자동으로 두른다. D는 왼쪽 아래에서 오른쪽 위로 긋는 빗금
+// 장비, 스킬, 전리품 그림은 free.js의 아이콘을 쓴다. 성배만 직접 그린다 (16x16, 테두리는 자동)
 function item(n) {
+  if (Free.icon[n]) return Free.icon[n];
   if (cache['g' + n]) return cache['g' + n];
-  const c = cv(16, 16), x = c.getContext('2d', { willReadFrequently: true }), R = (f, a, b, w = 1, h = 1) => { x.fillStyle = f; x.fillRect(a, b, w, h); };
-  const D = (f, s, e, o = 0) => { for (let t = s; t <= e; t++) R(f, t + o, 15 - t); };
-  const blade = (s, e, lo, mid, hi) => { D(lo, s, e, 1); D(mid, s, e); D(hi, s, e - 1, -1); R(mid, e + 1, 14 - e); };
-  const guard = (t, f, k = 2) => { for (let i = -k; i <= k; i++) { R(f, t + i, 15 - t + i); R(f, t + i + (i < k ? 1 : 0), 15 - t + i); } };
-  const G = '#ffd166', W = '#a0623a', w = '#6a4028', V = '#f4f0ff', M = '#a9b7c4', m = '#6c7885';
-  const shaft = (f, d) => { D(f, 1, 10); D(d, 1, 10, 1); };
-  const vest = (f, d, l) => { R(f, 3, 2, 3, 4); R(f, 10, 2, 3, 4); R(f, 2, 3, 2, 3); R(f, 12, 3, 2, 3); R(f, 4, 4, 8, 10); R(l, 4, 3, 1, 9); R(l, 3, 2, 3, 1); R(d, 11, 5, 1, 9); R(d, 4, 13, 8, 1); };
-  ({
-    war1() { D(W, 1, 3); guard(4, '#6c5a4a'); blade(5, 12, '#5d6670', '#8f9aa6', '#a9b2bb'); R('#8a5a3a', 8, 7); R('#8a5a3a', 11, 5); },
-    war2() { D(W, 1, 3); R(G, 1, 14); guard(4, G, 3); blade(5, 12, m, M, V); D(M, 6, 12, 2); },
-    war3() { D('#7a2026', 1, 3); R(G, 1, 14); guard(4, G, 3); blade(5, 12, '#8a2430', '#ef5b5b', '#ffd9c0'); D('#5a1622', 6, 12, 2); R('#ff9a3c', 13, 2); R('#ffe08a', 4, 11); },
-    rog1() { D(W, 2, 5); guard(6, '#6c5a4a', 1); blade(7, 11, '#7a4a32', '#9a8a80', '#b8aca4'); R('#a0522d', 9, 6); },
-    rog2() { D(W, 2, 4); guard(5, G, 1); blade(6, 12, m, M, V); for (let t = 0; t < 7; t++) { R(M, 9 - t, 9 - t); R(V, 10 - t, 9 - t); } for (let t = 0; t < 3; t++) R(W, 11 + t, 11 + t); R(G, 10, 11); R(G, 11, 10); },
-    rog3() { D('#2f2547', 1, 4); guard(5, '#8a6cc8', 1); for (const [a, b, q] of [[6, 8, 3], [7, 7, 3], [8, 6, 3], [9, 5, 3], [10, 4, 3], [11, 3, 2], [12, 2, 2], [12, 1, 1]]) { R('#5b3f91', a, b, q, 1); R('#c9a8ff', a, b, 1, 1); } R('#8fd06a', 5, 10); },
-    mag1() { shaft(W, w); R(W, 10, 2, 4, 4); R('#c28452', 10, 2, 3, 1); R(w, 12, 4, 2, 2); R('#6f9a55', 9, 7, 2, 1); },
-    mag2() { shaft('#7a5a8a', '#553c63'); R('#3f86c8', 10, 1, 4, 5); R('#7fd0ff', 11, 0, 2, 5); R('#e6f8ff', 11, 1, 1, 3); R(G, 9, 6, 3, 1); },
-    mag3() { shaft('#4a4f8a', '#30345f'); R(G, 11, 0, 2, 7); R(G, 8, 3, 8, 2); R(G, 10, 2, 4, 4); R('#fff6d0', 11, 2, 2, 3); R('#9fe8ff', 7, 1); R('#9fe8ff', 14, 8); },
-    cle1() { shaft(W, w); R('#8a5a3a', 9, 1, 5, 5); R('#b98050', 9, 1, 4, 2); R(w, 12, 4, 2, 2); R(M, 8, 3); R(M, 14, 3); R(M, 11, 6); R(M, 11, 0); },
-    cle2() { shaft(M, m); R(M, 9, 2, 5, 4); R(V, 10, 1, 3, 2); R('#ef5b5b', 11, 3, 2, 2); R(m, 12, 5, 2, 1); R(M, 14, 0); R(M, 9, 0); R(G, 5, 10, 2, 1); },
-    cle3() { R(G, 3, 4, 10, 4); R(G, 4, 8, 8, 1); R('#d99a2e', 11, 4, 2, 4); R('#ff9a3c', 4, 4, 8, 1); R('#fff6d0', 4, 5, 1, 2); R(G, 7, 9, 2, 3); R('#d99a2e', 5, 12, 6, 2); R(G, 5, 12, 5, 1); R('#ef5b5b', 7, 6, 2, 1); R('#fff6d0', 7, 1, 2, 2); R('#fff6d0', 4, 2); R('#fff6d0', 11, 2); },
-    arm1() { vest('#8a5a3a', '#5a3826', '#b07a4c'); R('#5a3826', 7, 5, 1, 8); R('#d9b48a', 8, 6); R('#d9b48a', 8, 9); R('#3f2a20', 4, 11, 8, 1); },
-    arm2() { vest('#7d8995', '#59636d', '#a9b7c4'); for (let j = 5; j < 13; j++) for (let i = 5; i < 11; i++) if ((i + j) % 2) R('#4f5963', i, j); R('#8a5a3a', 4, 11, 8, 1); },
-    arm3() { vest('#a9b7c4', '#6c7885', V); R(G, 2, 2, 4, 1); R(G, 10, 2, 4, 1); R(G, 7, 5, 2, 5); R(G, 6, 6, 4, 2); R('#6c7885', 5, 11, 6, 1); R(G, 4, 13, 8, 1); },
-    tri1() { R(G, 5, 6, 6, 8); R('#d99a2e', 9, 7, 2, 6); R(G, 4, 7, 1, 6); R('#d99a2e', 11, 7, 1, 6); x.clearRect(6, 8, 4, 4); R('#58b7ff', 6, 3, 4, 3); R('#e6f8ff', 7, 3); },
-    tri2() { for (const [a, b] of [[3, 2], [2, 3], [2, 4], [2, 5], [3, 6], [4, 7], [5, 8], [6, 9], [12, 2], [13, 3], [13, 4], [13, 5], [12, 6], [11, 7], [10, 8], [9, 9]]) R(M, a, b); R('#5fe0cf', 6, 10, 4, 4); R('#c9fff6', 7, 10, 1, 2); R('#2f8f88', 8, 13, 2, 1); },
-    tri3() { R('#ef5b5b', 7, 1, 2, 3); R('#fff0dc', 4, 4, 8, 10); R('#d9b99c', 10, 5, 2, 9); R('#c2202a', 7, 5, 2, 7); R('#c2202a', 5, 7, 6, 1); R('#c2202a', 5, 10, 6, 1); R('#5fe0cf', 13, 6); R('#5fe0cf', 13, 9); R('#5fe0cf', 2, 8); },
-  })[n]();
+  const c = cv(16, 16), x = c.getContext('2d', { willReadFrequently: true }), R = (f, a, b, w = 1, h = 1) => { x.fillStyle = f; x.fillRect(a, b, w, h); }, G = '#ffd166';
+  R(G, 3, 4, 10, 4); R(G, 4, 8, 8, 1); R('#d99a2e', 11, 4, 2, 4); R('#ff9a3c', 4, 4, 8, 1); R('#fff6d0', 4, 5, 1, 2); R(G, 7, 9, 2, 3); R('#d99a2e', 5, 12, 6, 2); R(G, 5, 12, 5, 1); R('#ef5b5b', 7, 6, 2, 1); R('#fff6d0', 7, 1, 2, 2); R('#fff6d0', 4, 2); R('#fff6d0', 11, 2);
   const p = x.getImageData(0, 0, 16, 16).data, on = (a, b) => a >= 0 && b >= 0 && a < 16 && b < 16 && p[(b * 16 + a) * 4 + 3];
   for (let b = 0; b < 16; b++) for (let a = 0; a < 16; a++) if (!on(a, b) && (on(a - 1, b) || on(a + 1, b) || on(a, b - 1) || on(a, b + 1))) R('#170810', a, b);
   return cache['g' + n] = c.toDataURL();
@@ -269,11 +245,14 @@ function item(n) {
 const MOVES = [['idle', '대기', 4], ['attack', '공격', 6], ['skill', '스킬', 8], ['hurt', '맞음', 2], ['down', '쓰러짐', 4]];
 const skins = {}; let css = null;
 document.head.appendChild(document.createElement('style')).textContent = Object.entries(Free.fx).map(([k, v]) => `.x-${k}{background-image:url(${v})}`).join('');   // 무료 이펙트
-function skin(heroes) {
+// 움직이는 무료 몬스터. 운영자가 그림을 바꾼 몬스터에는 쓰지 않는다
+const moving = () => Object.fromEntries(Object.entries(Free.moves).filter(([k]) => !custom[k]).map(([k, rows]) => [k, { sheet: `art/${k}.png`, rows }]));
+function skin(own) {
+  const heroes = { ...moving(), ...own };
   for (const k in skins) delete skins[k];
   let t = '';
   for (const id in heroes) { const h = heroes[id]; if (!h.sheet && !h.fxA && !h.fxB) continue; skins[id] = h; if (h.sheet) t += `.s-${id}{background-image:url(${h.sheet})}`; for (const k of ['A', 'B']) if (h['fx' + k]) t += `.f${k}-${id}{background-image:url(${h['fx' + k]})}`; }
   css ||= document.head.appendChild(document.createElement('style')); if (css.textContent !== t) css.textContent = t;
 }
-return { MOVES, skins, skin, sprite, scene, ground, icon, item, prop, custom, builtin, big: id => sprite(id).startsWith('data:') && (custom[id] ? custom[id].startsWith('data:') || !!DRAWN[custom[id].slice(7)] : !!DRAWN[id]) };
+return { moving, MOVES, skins, skin, sprite, scene, ground, icon, item, prop, custom, builtin, big: id => sprite(id).startsWith('data:') && (custom[id] ? custom[id].startsWith('data:') || !!DRAWN[custom[id].slice(7)] : !!DRAWN[id]) };
 })();

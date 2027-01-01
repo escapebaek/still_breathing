@@ -74,6 +74,12 @@ const FOES = {
   dragon: { name: '붉은 용', hp: 620, atk: 40, def: 24, spd: 0.6, boss: 1, trait: 'boss', luck: -2 },
 };
 // 몬스터의 이름과 그림은 운영 화면에서 바꿀 수 있다. 서버에는 'cfoe' + 몬스터 아이디로 바뀐 값만 저장한다. 능력치는 바꾸지 않는다
+// 아직 나오지 않는 몬스터. 그림, 이름, 성향만 정해 두고 능력치는 등급별 기본값을 쓴다 (1~3 일반, 4 보스). 스테이지를 만들 때 위로 옮기며 따로 정한다
+const RANK = { 1: { hp: 60, atk: 15, def: 3, spd: 0.5 }, 2: { hp: 85, atk: 20, def: 8, spd: 0.5 }, 3: { hp: 120, atk: 27, def: 14, spd: 0.48 }, 4: { hp: 420, atk: 36, def: 26, spd: 0.5, boss: 1 } };
+`rat 굶주린_쥐 1 wild|raven 까마귀 1 fly|wasp 붉은_말벌 1 fly|snake 살무사 1 hunt|spider 독거미 1 hunt|toad 늪두꺼비 1 wild|worm 피거머리 1 wild|jelly 푸른젤리 1 wild|kobold 코볼트 1 hunt|shroom 독버섯 1 wild|imp 그림자_임프 1 hunt|eye 떠도는_눈 1 fly|skull 떠도는_해골 1 fly
+wolf 잿빛_늑대 2 hunt|scorp 왕전갈 2 wild|bear 회색_곰 2 wild|hobgob 홉고블린 2 hunt|gnoll 놀 2 hunt|orc 오크 2 wild|orcwiz 오크_주술사 2 hunt|ghoul 구울 2 hunt|mummy 미라 2 wild|wraith 원혼 2 fly|drake 늪_비룡 2 wild|fireel 불의_정령 2 wild|waterel 물의_정령 2 wild|ghost 장막_유령 2 fly|hound 지옥개 2 hunt|hgato 밤고양이 2 hunt|burner 불타는_망자 2 wild|revenan 붉은_망자 2 guard|fskull 불타는_해골 2 fly
+orcwar 오크_전사 3 guard|ogre 오우거 3 wild|troll 트롤 3 wild|wight 망령_기사 3 guard|vampire 흡혈귀 3 hunt|necro 강령술사 3 hunt|dknight 죽음의_기사 3 guard|reddev 붉은_악마 3 hunt|icedev 얼음_악마 3 guard|hellkni 지옥_기사 3 guard|gargoyl 가고일 3 guard|treant 고목_괴물 3 guard|horror 이름_없는_것 3 wild|death 침묵의_망령 3 fly|hbeast 뿔_악마 3 wild|nmare 악몽마 3 hunt|heretic 타락한_사제 3 hunt
+minotau 미노타우로스 4 boss|cyclops 외눈_거인 4 boss|giant 서리_거인 4 boss|lich 리치 4 boss|fiend 지옥_군주 4 boss|irongol 강철_골렘 4 boss|beast 붉은_야수 4 boss|hydra 히드라 4 boss|bonedra 뼈_용 4 boss|icedra 서리_용 4 boss|shadra 그림자_용 4 boss|demon 사슬_악마 4 boss`.split(/[|\n]/).forEach(t => { const [k, name, rank, trait] = t.split(' '); FOES[k] = { name: name.replaceAll('_', ' '), ...RANK[rank], trait, wait: 1 }; });
 const FOENAME = Object.fromEntries(Object.entries(FOES).map(([k, f]) => [k, f.name])), foeOf = id => { const k = /^cfoe([a-z]{3,8})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(FOENAME, k || '') ? k : null; };
 function cleanFoe(r) {
   const k = foeOf(r?.id); if (!k) return null;
