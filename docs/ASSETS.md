@@ -1,6 +1,6 @@
 # 가져다 쓴 무료 그림과 소리
 
-모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`와 `art/`, 소리는 `snd/`에 들어 있습니다.
+모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`와 `art/`(주점은 `art/tav/`), 소리는 `snd/`에 들어 있습니다.
 
 | 쓰는 곳 | 원본 | 만든 사람 | 고친 내용 |
 |---|---|---|---|
@@ -13,6 +13,10 @@
 | 움직이는 몬스터: 불타는 망자, 타락한 사제 | [Gothicvania Church](https://opengameart.org/content/gothicvania-church-pack) | ansimuz | 위와 같음 |
 | 움직이는 몬스터: 밤고양이, 붉은 망자 | [Gothicvania Cemetery](https://opengameart.org/content/gothicvania-cemetery-pack) | ansimuz | 위와 같음 |
 | 장비, 스킬, 전리품 아이콘 | [496 RPG icons](https://opengameart.org/content/496-pixel-art-icons-for-medievalfantasy-rpg) | Henrique Lazarini (7Soul1) | 그대로 |
+| 주점: 주인, 나무 상자, 통, 화덕 돌 | [Gothicvania Town](https://opengameart.org/content/gothicvania-town) | ansimuz | 색을 어둡고 탁하게 바꿈. 화덕은 우물 밑돌을 고침 |
+| 주점: 수상한 상인, 문밖의 달과 나무와 묘비 | [Gothicvania Cemetery](https://opengameart.org/content/gothicvania-cemetery-pack) | ansimuz | 사신상에 옷 색과 눈빛을 입힘. 문밖은 줄이고 붉게 바꿈 |
+| 주점: 나무 결, 돌 아치 문, 창문, 촛대 | [Pixel art castle tileset](https://opengameart.org/content/pixel-art-castle-tileset) | rubberduck | 잘라서 탁자, 계산대, 간판, 바닥으로 다시 짬 |
+| 주점: 맥주잔, 초, 해골, 쇠창살, 사슬 | [Misc dark fantasy scenery sprites](https://opengameart.org/content/misc-dark-fantasy-scenery-sprites) | ETTiNGRiNDER | 색을 맞춤 |
 | 효과음 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | 크기를 맞추고 mp3로 바꿈 |
 | 단추 소리 | [51 UI sound effects](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney | 위와 같음 |
 | 주점 음악 | [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind | 위와 같음 |

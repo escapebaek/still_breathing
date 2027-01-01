@@ -11,8 +11,8 @@ const TALE = [
   { art: () => bg(4) + sp('golem', 66, 14, 44, 'dark') + sp('skel', 12, 12, 30, 'dark') + sp('goblin', 30, 8, 30, 'dark') + sp('skel', 49, 12, 30, 'dark') + sp('bat', 22, 62, 16, 'dark fly') + sp('bat', 78, 72, 14, 'dark fly'), t: ['숨으로 싸우던 제국의 군대가 가장 먼저 무너졌다. 숨이 필요 없는 몬스터와 도적 떼가 대륙을 갈가리 찢었다.', '지켜 줄 이가 없는 사람들은 돈을 모아 칼을 샀다. 용병의 시대였다.'] },
   { art: () => bg(3) + sp('ber', 20, 12, 30) + sp('lan', 60, 14, 30, 'flip') + sp('arc', 81, 8, 32, 'flip'), t: ['몬스터에게 마을을 잃은 당신을 거둔 사람은 용병단장 <b>하겐</b>이었다.', '칼은 못 써도 셈은 빨랐다. 당신은 용병단의 장부지기가 됐다.'] },
   { art: () => bg(0) + sp('dragon', 33, 36, 56, 'dark fly wyrm'), c: 'red', t: ['얼마 전부터 <b class="bad">붉은 용</b>을 봤다는 소문이 돌았다. 하룻밤 새 지워진 마을도 여럿이라고 했다.', '겁에 질린 촌장들이 돈을 모아 찾아왔다. “붉은 용을 잡아 주시오.”'] },
-  { art: () => `<i class="bg brick" style="background-image:url(${Art.prop('wall')})"></i>` + pr('door', 31, 0, 92), c: 'dusk', t: ['하겐은 선금을 받고 서른두 명과 함께 떠났다.', '아무도 돌아오지 않았다.'] },
-  { art: () => `<i class="bg brick" style="background-image:url(${Art.prop('wall')})"></i>` + sp('rog', 34, 42, 30) + sp('mag', 52, 42, 30, 'flip') + pr('table', 20, 6, 52) + sp('war', 8, 8, 34) + sp('cle', 77, 8, 34, 'flip'), c: 'warm', t: ['선금은 이미 장비값으로 다 썼다. 용을 잡지 못하면 담보로 잡힌 이 주점도, 이 골짜기도 끝이다.', '계약서에 남은 이름은 당신뿐. 곁에는 출정에서 빠졌던 신참 네 명이 있다.'] },
+  { art: () => `<i class="bg brick" style="background-image:url(${Art.prop('wall')})"></i>` + pr('door', 24, 0, 117), c: 'dusk', t: ['하겐은 선금을 받고 서른두 명과 함께 떠났다.', '아무도 돌아오지 않았다.'] },
+  { art: () => `<i class="bg brick" style="background-image:url(${Art.prop('wall')})"></i>` + sp('rog', 34, 42, 30) + sp('mag', 52, 42, 30, 'flip') + pr('table', 20, 6, 52) + sp('war', 8, 8, 34) + sp('cle', 72, 8, 34, 'flip'), c: 'warm', t: ['선금은 이미 장비값으로 다 썼다. 용을 잡지 못하면 담보로 잡힌 이 주점도, 이 골짜기도 끝이다.', '계약서에 남은 이름은 당신뿐. 곁에는 출정에서 빠졌던 신참 네 명이 있다.'] },
   { art: () => gods, c: 'dream', t: ['그날 밤, 꿈에서 두 목소리를 들었다.', '<b class="gold">“숨을 아껴 두렴. 이제 한 해 남았단다.”</b>', '<b class="bad">“이번에는 누가 굴리게 될까?”</b>'] },
 ];
 let box = null, at = 0, end = null, timer = 0, due = 0, left = 0, held = false;   // due: 다음 장면으로 넘어갈 시각, left: 멈췄을 때 남은 시간, held: 사용자가 멈춤
