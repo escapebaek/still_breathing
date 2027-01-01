@@ -29,8 +29,6 @@ function render() {
   $('#back').hidden = view === 'home'; document.body.classList.toggle('home', view === 'home');
   head();
   document.body.classList.toggle('fight', view === 'map' && !!g.battle);   // 전투 중에는 메뉴를 숨기고 한 화면에 맞춘다
-  // 처음 시작한 사람에게 이야기를 보인다. 다 보거나 건너뛰면 첫 안내로 이어진다
-  if (g.seen === 0 && view !== 'admin' && !g.battle) Tale.open(() => { g.seen = 1; save(); tip(); }); else Tale.close();
   app.innerHTML = view === 'home' ? home() : view === 'hire' ? hire() : view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : g.run ? road() : map();
   if (view === 'admin') Admin.mounted();
   if (view === 'map' && g.battle) { mark(); paint(); } else tip();
@@ -60,6 +58,10 @@ function tip() {
   if (g.tut !== was) save();
   app.querySelectorAll('.lit').forEach(e => e.classList.remove('lit')); $('#back').classList.remove('lit');
   const s = TUT[g.tut - 1], off = !s || view === 'admin' || g.run || fx || Tale.on;   // 원정 중에는 쉬었다가 끝나면 이어진다
+  if (fresh() && view === 'home') {
+    box.hidden = false; document.body.classList.add('tipped'); if (tipAt === 'hello' + !!Cloud.user) return; tipAt = 'hello' + !!Cloud.user; box.classList.remove('high');
+    box.innerHTML = `<p>${Cloud.on && !Cloud.user ? '처음 오셨나요? 이미 계정이 있다면 로그인해서 이어 하세요.' : '용병단의 이야기를 시작합니다.'}</p><div><button class="go" data-hello>새로 시작</button>${Cloud.on && !Cloud.user ? '<button data-hello="in">로그인</button>' : ''}</div>`; return;
+  }
   box.hidden = !!off; document.body.classList.toggle('tipped', !off); if (off) { tipAt = ''; return; }
   const here = !s.go || s.go === view, home = view === 'home';
   const el = here ? s.on && $(val(s.on)) : home ? $(`.spot[data-go="${s.go}"]`) : $('#back');
@@ -72,6 +74,10 @@ function tip() {
   // 빛나는 곳을 가리지 않는 쪽에 놓는다
   if (el) { if (el.id !== 'back') el.scrollIntoView({ block: document.body.classList.contains('fight') ? 'nearest' : 'center' }); const r = el.getBoundingClientRect(); box.classList.toggle('high', r.bottom > innerHeight - box.offsetHeight - 12 && r.top > box.offsetHeight + 12); }
 }
+// 시작 이야기는 계정마다 한 번만. 틀자마자 본 것으로 적어 중간에 나가도 다시 뜨지 않는다
+// 로그인하지 않은 사람에게는 먼저 물어, 이미 계정이 있는 사람이 새 기기에서 또 보지 않게 한다
+function tale(then = tip) { g.seen = 1; save(); Tale.open(then); tip(); }
+const fresh = () => g.seen === 0 && !Tale.on;
 // 첫 화면. 주점 그림 속 물건이 곧 메뉴다. 크기는 도트 한 칸(--px) 기준이라 화면에 맞춰 함께 커진다
 function home() {
   const spot = (k, to, n, what, inner, note = '') => `<button class="spot ${k}" data-go="${to}" style="background-image:url(${Art.prop(k)})">${inner}<span class="sign"><b>${n}</b><small>${what}</small>${note}</span></button>`;
@@ -391,10 +397,12 @@ function join(h) { if (!E.place(g, h)) toast('파티가 가득 찼습니다. 먼
 const go = v => { stop(); scrollTo(0, 0); pos = put = null; adding = false; resetAsk = false; view = v; render(); play(); };
 document.addEventListener('click', ev => {
   if (dragged) { dragged = false; return; }
-  if (Tale.on) { const k = ev.target.closest('[data-tale]'); if (ev.target.closest('.tale')) Tale.step(k ? k.dataset.tale : 'next'); return; }   // 단추가 아닌 곳을 눌러도 다음 장면
+  if (Tale.on) { const k = ev.target.closest('[data-tale]'); if (ev.target.closest('.tale')) Tale.step(k ? k.dataset.tale : 'next'); return; }   // 기다리기 싫으면 아무 곳이나 눌러 다음 장면
   const t = ev.target.closest('button'); if (!t) return; const d = t.dataset, b = g.battle, prep = b && !b.go;
   if ('tip' in d) { g.tut = d.tip ? g.tut + 1 : 0; if (!d.tip) toast('안내는 원정 화면 아래에서 다시 볼 수 있습니다.'); tip(); return save(); }
-  if ('retale' in d) { Tale.open(tip); return tip(); }
+  if ('hello' in d) { if (d.hello) $('#lg').click(); else tale(); return; }
+  if (d.go && d.go !== 'admin' && fresh()) return tale(() => go(d.go));   // 물음에 답하지 않고 바로 메뉴를 눌러도 이야기를 먼저 본다
+  if ('retale' in d) return tale();
   if ('retut' in d) { g.tut = 1; tip(); return save(); }
   if (!d.bye) bye = null;
   if (!('home' in d)) homeAsk = false;
@@ -440,7 +448,7 @@ document.addEventListener('click', ev => {
   }
   else if (d.eq) { E.equip(g, sel, d.eq); render(); }
   else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } render(); }
-  else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); g.tut = 1; g.seen = 0; view = 'home'; if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
+  else if ('reset' in d) { if (resetAsk) { const { gift } = g; g = E.newGame(); g.tut = g.seen = 1; view = 'home'; if (gift) g.gift = gift; resetAsk = false; } else resetAsk = true; render(); }
   save();
 });
 // 캐릭터 목록이나 권한이 바뀌었을 때. 운영자 입력 중에는 폼을 다시 그리지 않는다
@@ -465,7 +473,7 @@ function start(s) {
   if (s?.view) ({ view, sel, fast, page = 'skill' } = s); else if (g.battle) view = 'map';
   if (!E.mercs(g).includes(sel)) sel = g.party[0] || E.mercs(g)[0];
   save(); render(); play();   // 새로 붙인 이름을 바로 저장한다
-  Cloud.boot({ load: x => { adopt(x); save(); results = []; look = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); }, note: toast, gift: rows => {
+  Cloud.boot({ load: x => { adopt(x); save(); results = []; look = null; go(view === 'home' && g.battle ? 'map' : view === 'admin' ? 'home' : view); if (Cloud.user && fresh()) tale(); }, made: () => { if (fresh()) tale(); }, note: toast, gift: rows => {
     const n = rows.filter(r => r.id > (g.gift || 0)); if (!n.length) return;
     const sum = n.reduce((a, r) => a + r.gold, 0); g.gold += sum; g.gift = n[n.length - 1].id; save(); $('#gold').textContent = `골드 ${g.gold}`; toast(`${sum}골드를 받았습니다!`);
     if (view !== 'admin' && !g.battle) render();

@@ -10,7 +10,7 @@ const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const slot = id => id ? `${GUEST}:${id}` : GUEST, metaKey = id => `merc-meta:${id}`;
 const me = Math.random().toString(36).slice(2, 12);                 // 이 탭의 이름표
 let mail = '', sb = null, uid = on ? ls.get(UID) : null, text = null, rev = 0, dirty = !!(uid && parse(ls.get(metaKey(uid)))?.dirty), live = false, google = false, status = 'wait', timer = 0, chain = Promise.resolve();
-let hook = { load() {}, note() {}, draw() {}, auth() {}, gift() {} };
+let hook = { load() {}, note() {}, draw() {}, auth() {}, gift() {}, made() {} };
 
 const remember = () => ls.set(metaKey(uid), JSON.stringify({ rev, dirty, w: me }));
 const say = s => { if (status !== s) { status = s; hook.draw(); } };
@@ -52,7 +52,7 @@ async function enter() {
     const s = parse(mine) || Engine.newGame(), { error } = await sb.from('saves').insert({ user_id: id, data: s, writer: me });
     if (error) throw error;
     rev = 1; live = true; dirty = ls.get(slot(id)) !== mine; remember(); if (dirty) later(EVERY_MS); else show();   // 올리는 사이에 더 진행했으면 다시 올린다
-    hook.note('로그인했습니다. 지금까지의 진행을 계정에 저장했어요.');
+    hook.note('로그인했습니다. 지금까지의 진행을 계정에 저장했어요.'); hook.made();   // 새 계정
   } else if (parse(mine) && m?.dirty && (m.rev === row.rev || m.w === row.writer)) {   // 아직 못 올린 내 기록이 더 새것
     rev = row.rev; dirty = live = true; remember(); show(); later(0);
   } else if (parse(mine) && m?.rev === row.rev) {
