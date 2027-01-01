@@ -36,17 +36,18 @@ const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id,
 // 운영자가 추가한 캐릭터 데이터 검사. 형식이 틀리면 null
 const LIMIT = { hp: [40, 250], mp: [20, 120], atk: [8, 60], def: [0, 50], spd: [0.2, 1.5] };
 const r3 = v => Math.round(v * 1000) / 1000, oldSpd = v => 0.55 * (v / 80) ** 0.7;   // 예전 속도(30~200)를 공격 속도로 바꾼다
+const text = (v, n) => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, n);
+const png = (v, n) => typeof v === 'string' && v.length <= n && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+const picOk = v => typeof v === 'string' && v.length <= 30000 && /^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(v);
 function cleanHero(r) {
   const o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r, w: o.w };   // 기본 캐릭터는 바꾼 값만 온다. 무기 종류는 장비와 동료 효과가 걸려 있어 바꾸지 않는다
-  const text = (v, n) => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, n);
-  if (!r || !/^c[a-z0-9]{5,20}$/.test(r.id) || !text(r.name, 10)) return null;
+  if (!r || foeOf(r.id) || !/^c[a-z0-9]{5,20}$/.test(r.id) || !text(r.name, 10)) return null;
   const base = baseOf(r.id);
-  if (base && !r.img) r = { ...r, img: '' }; else if (typeof r.img !== 'string' || r.img.length > 30000 || !/^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(r.img)) return null;
+  if (base && !r.img) r = { ...r, img: '' }; else if (!picOk(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
   const h = { name: text(r.name, 10), rare: [1, 2, 3].includes(+r.rare) ? +r.rare : 2, w: r.w, choke: own(CHOKE, r.choke) ? r.choke : { war: 'fury', rog: 'hide', mag: 'burst', cle: 'pray' }[r.w], A: r.A, An: text(r.An, 12), img: r.img };
   // 모션 시트와 스킬 효과 (없어도 된다). rows: 대기, 공격, 스킬, 맞음, 쓰러짐 줄에 그림이 있는지
-  const png = (v, n) => typeof v === 'string' && v.length <= n && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { h.sheet = r.sheet; h.rows = r.rows; }
   if (png(r.fxA, 80000)) h.fxA = r.fxA;
   if ([1, 2, 3, 4].includes(+r.range)) h.range = +r.range;   // 없으면 무기로 정한다
@@ -72,6 +73,15 @@ const FOES = {
   golem: { name: '바위골렘', hp: 330, atk: 33, def: 30, spd: 0.4, boss: 1, trait: 'boss' },
   dragon: { name: '붉은 용', hp: 620, atk: 40, def: 24, spd: 0.6, boss: 1, trait: 'boss', luck: -2 },
 };
+// 몬스터의 이름과 그림은 운영 화면에서 바꿀 수 있다. 서버에는 'cfoe' + 몬스터 아이디로 바뀐 값만 저장한다. 능력치는 바꾸지 않는다
+const FOENAME = Object.fromEntries(Object.entries(FOES).map(([k, f]) => [k, f.name])), foeOf = id => { const k = /^cfoe([a-z]{3,8})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(FOENAME, k || '') ? k : null; };
+function cleanFoe(r) {
+  const k = foeOf(r?.id); if (!k) return null;
+  const f = { name: text(r.name, 10) || FOENAME[k] };
+  if (r.img) { if (!picOk(r.img)) return null; f.img = r.img; }
+  if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { f.sheet = r.sheet; f.rows = r.rows; }
+  return f;
+}
 const TRAITS = {
   wild: { name: '제멋대로', desc: '가장 가까운 용병을 공격' },
   fly: { name: '비행', desc: '유닛을 넘어 날아가 가장 뒤의 용병을 공격' },
@@ -452,5 +462,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { ORIGIN, baseOf, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, pace, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, skillPower, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
