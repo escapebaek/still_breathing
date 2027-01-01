@@ -296,21 +296,25 @@ function motion(u, m) {
   const n = document.createElement('div'); n.innerHTML = body(u.kind, m); const x = n.firstChild; a.replaceWith(x);
   if (m !== 'down') setTimeout(() => { if (x.isConnected) { n.innerHTML = body(u.kind); x.replaceWith(n.firstChild); } }, { attack: 420, skill: 900, hurt: 300 }[m] * (fast ? .5 : 1));
 }
+// 무료 이펙트 그림(free.js). 운영 화면에서 올린 스킬 효과가 있으면 그것을 대신 쓴다
+const FX = { taunt: 'ward', guard: 'ward', snipe: 'bolt', plague: 'plague', spin: 'spin', stab: 'slash', gale: 'slash', fire: 'fire', ice: 'frost', heal: 'heal', bless: 'ring' };
+function spark(id, cls, size = 122, turn = '') { const f = document.createElement('i'); f.className = 'fxs ' + cls; f.style.cssText = `left:50%;top:60%;width:${size}%;--t:${fast ? .5 : 1};${turn}`; f.onanimationend = () => f.remove(); el(id)?.append(f); }
 let strong = false;   // 지금 나오는 피해가 스킬이나 폭주에서 나온 것인가
 function show(e) {
   const by = id => sim.units.find(x => x.id === id), u = by(e.id), t = by(e.to);
   if (['cast', 'hit', 'choke', 'event'].includes(e.k)) strong = e.k !== 'hit';
   // 흰색: 적이 받은 피해, 붉은색: 용병이 받은 피해, 노란 큰 글씨: 스킬, 파란색: 방어막이 막은 양
   if (e.k === 'dmg') { const dx = Math.random() * 36 - 18; if (e.n) pop(`${e.own ? 'own' : u.side === 'hero' ? 'in' : ''} ${strong ? 'big' : ''}`, u, `${e.own ? '아군 ' : ''}-${e.n}`, dx); else if (e.block) pop('wall', u, `막음 ${Math.round(e.block)}`, dx); flash(el(u.id), 'ow', 90); }
-  if (e.k === 'down') motion(u, 'down');
+  if (e.k === 'down') { motion(u, 'down'); spark(u.id, 'x-puff', 130); }
   if (e.k === 'heal' && e.n) pop('heal', u, `+${e.n}`);
   if (e.k === 'cast') {
     pop('cast', u, e.s); motion(u, 'skill'); if (e.fx === 'fire') ring(t, 1, 'zap'); if (e.fx === 'spin' || e.fx === 'taunt') ring(u, 2, 'zap');
-    if (Art.skins[u.kind]?.['fx' + e.slot]) e.hit.forEach(id => { const f = document.createElement('i'); f.className = `fxs f${e.slot}-${u.kind}`; f.style.cssText = `left:50%;top:40%;--t:${fast ? .5 : 1}`; f.onanimationend = () => f.remove(); el(id)?.append(f); });
+    const cls = Art.skins[u.kind]?.['fx' + e.slot] ? `f${e.slot}-${u.kind}` : 'x-' + (u.kind === 'golem' ? 'quake' : FX[e.fx]); e.hit.forEach(id => spark(id, cls, by(id)?.boss ? 90 : 150));
   }
-  if (e.k === 'choke' && u.choke === 'burst') ring(u, 2, 'boom');
+  if (e.k === 'choke' && u.choke === 'burst') { ring(u, 2, 'boom'); spark(u.id, 'x-dark', 190); }
   if (e.k === 'hit') {
     motion(u, 'attack'); flash(el(u.id), 'hit', 230);
+    const size = t.boss ? 50 : 86; if (u.range > 1) setTimeout(() => sim && spark(t.id, 'x-hit', size * .7), 170 * (fast ? .5 : 1)); else spark(t.id, 'x-slash', size, X(t.c, t.r) < X(u.c, u.r) ? 'scale:-1 1' : '');
     if (u.range > 1) { const p = document.createElement('i'), B = $('.hexb'); p.className = 'shot'; p.style.cssText = `left:${X(u.c, u.r)}%;top:${Y(u.r) - 5}%`; B.append(p); requestAnimationFrame(() => { p.style.left = X(t.c, t.r) + '%'; p.style.top = Y(t.r) - 5 + '%'; }); setTimeout(() => p.remove(), 190); }
   }
   if (e.k === 'event') strike(e.e, e.id && by(e.id));
