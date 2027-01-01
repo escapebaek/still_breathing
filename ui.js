@@ -1,7 +1,7 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
 const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' };   // 장비 등급, 용병 등급
-let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null, mp = 'run', course = 'basic', errand = 'watch', seatAt = null;   // adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
+let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null, mp = '', course = 'basic', errand = 'watch', seatAt = null;   // adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}" ${Art.big(id) ? 'class="cu"' : ''}>`;   // cu: 사람 비율로 그린 큰 그림. 머리 큰 도트보다 크게 보여준다
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
 const gear = i => `<img class="gi" src="${Art.item(i)}" alt="">`;
@@ -27,9 +27,11 @@ function head() {
 }
 // 화면에 맞는 배경음악
 const tune = () => Snd.music(Tale.on ? 'road' : view !== 'map' ? 'inn' : g.battle ? g.battle.foes.some(f => f.boss) ? 'boss' : 'battle' : 'road');
+const hub = () => view === 'map' && !g.battle && !mp;   // 문밖에서 네 구역을 고르는 화면
 function render() {
+  if (view === 'map' && g.battle) mp = g.battle.run ? 'run' : 'prac';   // 전투가 끝나면 그 전투를 시작한 구역으로 돌아간다
   $('#gold').textContent = `골드 ${g.gold}`;
-  $('#back').hidden = view === 'home'; document.body.classList.toggle('home', view === 'home');
+  $('#back').hidden = view === 'home'; document.body.classList.toggle('home', view === 'home' || hub());
   head();
   document.body.classList.toggle('fight', view === 'map' && !!g.battle);   // 전투 중에는 메뉴를 숨기고 한 화면에 맞춘다
   app.innerHTML = view === 'home' ? home() : view === 'hire' ? hire() : view === 'admin' ? Admin.html() : view === 'team' ? team() : view === 'gacha' ? gacha() : g.battle ? battle() : doors();
@@ -83,11 +85,14 @@ function tip() {
 function tale(then = tip) { g.seen = 1; save(); Tale.open(() => { then(); tune(); }); tip(); tune(); }
 const fresh = () => g.seen === 0 && !Tale.on;
 // 첫 화면. 주점 그림 속 물건이 곧 메뉴다. 크기는 도트 한 칸(--px) 기준이라 화면에 맞춰 함께 커진다
+// 레벨 체계 알림은 한 번 읽으면 끝. 저장과 브라우저 양쪽에 적어, 다른 기록을 불러와도 다시 뜨지 않는다
+const NEWS = 'merc-news', read1 = () => { try { return localStorage.getItem(NEWS) === 'lv30'; } catch { return false; } };
+const news = () => g.lvmsg && !read1(), newsOk = () => { if (!g.lvmsg) return; delete g.lvmsg; try { localStorage.setItem(NEWS, 'lv30'); } catch {} };
 function home() {
   const spot = (k, to, n, what, inner, note = '') => `<button class="spot ${k}" data-go="${to}" ${k === 'table' ? '' : `style="background-image:url(${Art.prop(k)})"`}>${inner}<span class="sign"><b>${n}</b><small>${what}</small>${note}</span></button>`;
   const on = g.battle && !g.battle.over;
   const deco = n => `<img class="${n}" src="${Art.prop(n)}" alt="">`, back = n => `style="background-image:url(${Art.prop(n)})"`, L = E.seated(g).map(h => h && face(h)), due = E.finished(g);
-  return `${g.lvmsg ? '<section class="box lvmsg"><p><b class="gold">레벨 체계가 바뀌었습니다.</b> 최대 레벨이 30으로 늘고 특성이 생겨, 모든 용병이 레벨 1부터 다시 시작합니다. 스킬, 장비, 강화는 그대로입니다.</p><button class="go" data-lvok>확인</button></section>' : ''}<div class="tav"><div class="stg"><i class="wall" ${back('wall')}></i><i class="floor" ${back('floor')}></i>${['moon', 'claw', 'web', 'stain', 'junk', 'post'].map(deco).join('')}${deco('chand')}<i class="beam" ${back('beam')}></i>
+  return `${news() ? '<section class="box lvmsg"><p><b class="gold">레벨 체계가 바뀌었습니다.</b> 최대 레벨이 30으로 늘고 특성이 생겨, 모든 용병이 레벨 1부터 다시 시작합니다. 스킬, 장비, 강화는 그대로입니다.</p><button class="go" data-lvok>확인</button></section>' : ''}<div class="tav"><div class="stg"><i class="wall" ${back('wall')}></i><i class="floor" ${back('floor')}></i>${['moon', 'claw', 'web', 'stain', 'junk', 'post'].map(deco).join('')}${deco('chand')}<i class="beam" ${back('beam')}></i>
   <i class="cold"></i><i class="glow"></i><i class="lamp"></i>${deco('cage')}<div class="fire">${deco('pit')}<i ${back('flame')}></i></div>
   ${spot('door', 'map', g.run && g.run.phase !== 'end' ? '원정 이어하기' : on ? '전투 이어하기' : '원정', '문밖으로', '<i class="night"><i></i><i></i><i></i></i>', due ? `<em class="due">받을 것 ${due}</em>` : '')}
   ${spot('bar', 'hire', '용병 구하기', '주점 주인', `<i class="tavkeep" ${back('keep')}></i>${deco('barf')}`)}
@@ -125,12 +130,33 @@ const partyOf = i => i === g.cur ? g.party : g.teams[i];
 const ptabs = () => `<div class="ptabs" role="group" aria-label="파티">${g.teams.map((_, i) => `<button data-team="${i}" aria-pressed="${i === g.cur}">${i + 1}파티 <small>${partyOf(i).length}/${E.SIZE}</small></button>`).join('')}</div>`;
 // 문밖 화면의 네 갈래. 원정 중에도 훈련소와 의뢰는 볼 수 있다
 const DOORS = { run: '원정', prac: '연습 전투', school: '훈련소', job: '의뢰' };
-const doors = () => `<div class="gtabs mtabs" role="group" aria-label="문밖에서 할 일">${Object.entries(DOORS).map(([k, n]) => { const c = k === 'school' ? g.train : k === 'job' ? g.jobs : [], d = c.filter(x => !E.leftOf(x)).length; return `<button data-mp="${k}" aria-pressed="${k === mp}">${n}${d ? ` <em class="due">완료 ${d}</em>` : c.length ? ` <small>${c.length}</small>` : ''}</button>`; }).join('')}</div>${{ run: () => g.run ? road() : depart(), prac, school, job }[mp]()}${mp === 'run' && g.run ? '' : tail()}`;
+// 장면 그림. 480x160칸이고 1칸은 캐릭터 그림의 한 칸과 같다. --x는 왼쪽에서, --b는 바닥에서 잰 칸 수
+const spr = (x, b, c, in_) => `<i class="${c}" style="--x:${x};--b:${b}">${in_}</i>`, pc = n => `<img src="art/out/${n}.png" alt="">`;
+const man = (h, x, b, flip) => h ? spr(x, b, flip ? 'man flip' : 'man', face(h)) : '';
+const torch = (x, b) => spr(x, b, 'torch', '');
+const SCENE = {
+  run: () => { const L = (g.run ? g.run.party.filter(h => g.heroes[h]) : E.ready(g)).slice(0, 3); return man(L[2], 200, 66) + spr(154, 24, 'art wagon', pc('wagon')) + spr(238, 23, 'horse', '') + man(L[0], 134, 14) + man(L[1], 364, 12, true); },
+  prac: () => { const L = E.ready(g).slice(0, 2); return [108, 198, 284].map(x => spr(x, 18, 'art dummy', pc('dummy'))).join('') + man(L[0], 180, 12) + man(L[1], 364, 8, true); },
+  school: () => { const L = g.train.map(x => x.id); return torch(146, 103) + torch(294, 103) + spr(318, 42, 'art sack', pc('bag')) + man(L[1], 236, 12) + man(L[2], 146, 8) + man(L[0], 368, 12, true); },
+  job: () => { const L = E.mercs(g).filter(h => !g.party.includes(h) && !E.away(g, h)).concat(E.ready(g)).slice(0, 2); return man(L[0], 116, 2) + man(L[1], 360, 2, true); },
+  hire: () => spr(220, 54, 'keep', '') + spr(132, 24, 'art', pc('counter')) + roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare).slice(0, 5).map((j, i) => spr(110 + i * 65, i % 2 ? 2 : 8, i > 2 ? 'man flip' : 'man', pic(j, E.HEROES[j].name))).join(''),
+  gacha: () => spr(208, 46, 'art', `<img src="${Art.prop('sell')}" alt="">`) + spr(165, 20, 'art', pc('stall')) + (page === 'gear' ? spr(318, 8, `chest ${results.length ? 'open' : ''}`, '') : page === 'shop' ? spr(212, 56, 'art', pc('goods')) : spr(336, 14, 'art float', pc('scroll'))),
+};
+const scene = (k, over = '') => `<div class="scn s-${k}"><div class="in" aria-hidden="true" style="background-image:url(art/out/${k}.png)">${SCENE[k]()}</div>${over}</div>`;
+const plate = (t, s) => `<span class="plate2" style="background-image:url(${Art.prop('sign')})"><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>`;
+const count = k => { const c = k === 'school' ? g.train : k === 'job' ? g.jobs : []; return [c.length, c.filter(x => !E.leftOf(x)).length]; };
+function doors() {
+  const due = k => { const [n, d] = count(k); return d ? ` <em class="due">완료 ${d}</em>` : ''; };
+  const sub = { run: g.run ? `${g.run.n}번째 칸에서 이어 가기` : '열 칸의 길, 돌아오지 못할 수도 있다', prac: `져도 죽지 않는다, ${Math.min(g.cleared, E.STAGES.length)}/${E.STAGES.length} 클리어`, school: `돈을 내고 경험치, ${g.train.length}/${E.DESKS}명 훈련 중`, job: `쉬는 파티로 돈벌이${g.jobs.length ? `, ${g.jobs.length}파티 나감` : ''}` };
+  if (!mp) return `<div class="zones">${Object.entries(DOORS).map(([k, n]) => `<button class="zone" data-mp="${k}">${scene(k, plate(n, sub[k]) + due(k))}</button>`).join('')}</div>`;
+  const tabs = `<div class="gtabs mtabs" role="group" aria-label="문밖에서 할 일"><button data-mp="" aria-pressed="false">전체</button>${Object.entries(DOORS).map(([k, n]) => `<button data-mp="${k}" aria-pressed="${k === mp}">${n}${due(k) || (count(k)[0] ? ` <small>${count(k)[0]}</small>` : '')}</button>`).join('')}</div>`;
+  return `${tabs}${scene(mp)}<div class="zbody z-${mp}">${{ run: () => g.run ? road() : depart(), prac, school, job }[mp]()}</div>${mp === 'run' && g.run ? '' : tail()}`;
+}
 const AWAY = { train: '훈련 중', job: '의뢰 중' }, tag = h => { const a = E.away(g, h); return a ? `<em class="away">${AWAY[a]}</em>` : ''; };
 const absent = () => { const n = g.party.length - E.ready(g).length; return n ? ` <b class="bad">${n}명은 훈련이나 의뢰로 자리를 비워 빼고 싸웁니다.</b>` : ''; };
 const depart = () => { const L = E.ready(g), out = absent(); return `<section class="box depart"><div><h2>원정</h2><p>열 칸을 이어서 갑니다. 상처와 숨은 다음 칸까지 이어지고, 길에서 얻은 전리품은 그 원정에서만 쓸 수 있습니다. 파티에서 네 명씩 골라 싸우고(<b class="gold">${E.WIDE}번째 칸부터는 다섯 명</b>), 전투가 끝날 때마다 다음에 나갈 용병을 바꿀 수 있습니다. 대신 파티가 네 명보다 크면 적도 강해집니다. 전멸해도 ${E.RUN.lives - 1}번까지는 다시 도전할 수 있습니다. <b class="bad">마지막 기회에서 전멸하면 그 전투에서 싸운 용병은 영구 사망합니다.</b></p>${g.runs ? `<p><small>${g.runs.n}번 중 ${g.runs.won}번 성공, 최고 기록 ${g.runs.best}칸</small></p>` : ''}${ptabs()}<p><small>${L.length ? `<span class="chips">${L.map(h => `<span>${face(h)}<em>Lv.${lvl(h)}</em></span>`).join('')}</span>파티와 장비는 출발할 때의 것이 끝까지 갑니다.${L.length > E.FIELD ? ` <b class="bad">${L.length}명이 떠나면 적이 ${Math.round((E.crowd(L.length) - 1) * 100)}% 강해지고, ${E.WIDE}번째 칸부터는 한 명이 더 서는 만큼 더 강해집니다.</b>` : ''}` : g.party.length ? '이 파티는 모두 자리를 비웠습니다.' : '빈 파티입니다. 편성에서 용병을 넣어 주세요.'}${out}</small></p></div><button class="go" data-run ${L.length ? '' : 'disabled'}>원정 떠나기</button></section>`; };
-const prac = () => { const L = E.ready(g), out = absent() + (g.run ? ' <b class="bad">원정을 끝내야 할 수 있습니다.</b>' : ''); return `<h2>연습 전투</h2><p><small>전투마다 체력은 모두 회복되고, 져도 용병이 죽지 않습니다. 이기면 경험치도 얻습니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
-${ptabs()}<p><small>${out}</small></p><div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared || !L.length || g.run ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드, 경험치 ${E.stageXp(i)}</small></button>`).join('')}</div>`; };
+const prac = () => { const L = E.ready(g), out = absent() + (g.run ? ' <b class="bad">원정을 끝내야 할 수 있습니다.</b>' : ''); return `<section class="box"><h2>연습 전투</h2><p><small>전투마다 체력은 모두 회복되고, 져도 용병이 죽지 않습니다. 이기면 경험치도 얻습니다. 골드는 주점에서 용병, 스킬, 장비를 얻는 데 씁니다.</small></p>
+${ptabs()}<p><small>${out}</small></p><div class="stages">${E.STAGES.map((s, i) => `<button data-stage="${i}" class="${i === g.cleared ? 'now' : ''}" ${i > g.cleared || !L.length || g.run ? 'disabled' : ''}><div>${s.foes.map(f => pic(f)).join('')}</div><b>${i + 1}. ${s.name}</b><br><small>${i < g.cleared ? '클리어' : i === g.cleared ? '도전 가능' : '이전 스테이지를 깨면 열림'} / 보상 ${E.reward(i, i >= g.cleared)}골드, 경험치 ${E.stageXp(i)}</small></button>`).join('')}</div></section>`; };
 const clock = ms => { const m = Math.ceil(ms / 6e4); return ms <= 0 ? '완료' : m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''} 남음` : `${m}분 남음`; };
 // 남은 시간 막대. 시간은 아래의 시계가 고쳐 쓴다
 const wait = x => `<span class="wait1" data-at="${x.at}" data-end="${x.end}"><i style="width:${100 * (1 - E.leftOf(x) / (x.end - x.at))}%"></i><b>${clock(E.leftOf(x))}</b></span>`;
@@ -306,7 +332,7 @@ const card = (x, i) => {
 const resBox = () => `<div class="res" aria-live="polite">${results.map(card).join('')}</div>`;
 function gacha() {
   return `<div class="gtabs" role="group" aria-label="가챠 종류">${Object.entries(PAGES).map(([k, n]) => `<button data-page="${k}" aria-pressed="${k === page}">${n}</button>`).join('')}</div>
-  ${page === 'shop' ? shopPage() : page === 'gear' ? gearPage(E.GACHA.gear) : skillPage(E.GACHA.skill)}
+  ${scene('gacha')}<div class="z-gacha">${page === 'shop' ? shopPage() : page === 'gear' ? gearPage(E.GACHA.gear) : skillPage(E.GACHA.skill)}</div>
   ${coin}`;
 }
 const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>';
@@ -314,10 +340,9 @@ const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>'
 const hodds = () => { const now = E.heroOdds(), K = Object.keys(E.HRANK).reverse(), no = K.filter(k => !now[k]).reverse(); return `<div class="odds">${K.filter(k => now[k]).map(k => `<span class="g${k}">${E.HRANK[k]} ${+now[k].toFixed(1)}%</span>`).join('')}</div>${no.length ? `<p><small>${no.map(k => E.HRANK[k]).join(', ')} 등급은 준비 중이라 아직 나오지 않습니다.</small></p>` : ''}`; };
 function hire() {
   const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, room = E.CAP - E.mercs(g).length;
-  return `<div class="banner" style="background-image:radial-gradient(circle at 50% 70%,#ff9a3c40,#0b040800 34%,#0b0408a0 75%),url(${Art.prop('floor')}),url(${Art.prop('wall')})">${all.slice(0, 5).map(h => pic(h, E.HEROES[h].name)).join('')}</div>
-  <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람입니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${hodds()}
+  return `${scene('hire')}<div class="z-hire">  <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람입니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${hodds()}
   <p>용병단 ${E.CAP - room}/${E.CAP}명${room < 5 ? `. ${room ? `${room}자리 남았습니다` : '가득 찼습니다'}. 편성에서 은퇴시키면 자리가 납니다.` : ''}</p>${pullBtns('hero', false, room)}</section>${resBox()}
-  <div class="dex">${all.map(h => { const H = E.HEROES[h], o = have(h); return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small>${rank(h)}</small><small>${o ? `${o}명 보유` : '미보유'}</small></div>`; }).join('')}</div>${coin}`;
+  <div class="dex">${all.map(h => { const H = E.HEROES[h], o = have(h); return `<div class="${o ? '' : 'no'}">${pic(h)}<b>${H.name}</b><small>${rank(h)}</small><small>${o ? `${o}명 보유` : '미보유'}</small></div>`; }).join('')}</div></div>${coin}`;
 }
 function skillPage(G) {
   const pool = E.skillPool(g), sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]).length, mine = crew(), any = mine.some(h => g.heroes[h].sk.A);
@@ -463,7 +488,7 @@ function strike(k, u) {
 
 // 파티에 넣는다. 빈자리를 채우는 중이면 가득 찰 때까지 이어서 고른다
 function join(h) { if (!E.place(g, h)) toast('파티가 가득 찼습니다. 먼저 한 명을 빼 주세요.'); sel = h; pos = put = null; if (g.party.length >= E.SIZE || g.party.length === E.mercs(g).length) adding = false; render(); }
-const go = v => { stop(); scrollTo(0, 0); seatAt = null; ask = ''; if (v === 'map' && view !== 'map') mp = g.run || g.battle?.run ? 'run' : g.tut && g.tut < 7 ? 'prac' : mp;  pos = put = null; adding = false; resetAsk = false; view = v; render(); play(); };
+const go = v => { stop(); scrollTo(0, 0); seatAt = null; ask = ''; if (view === 'home' && v !== 'home') newsOk(); if (v === 'map' && view !== 'map') mp = g.run || g.battle?.run ? 'run' : '';  pos = put = null; adding = false; resetAsk = false; view = v; render(); play(); };
 document.addEventListener('click', ev => {
   if (dragged) { dragged = false; return; }
   if (Tale.on) { const k = ev.target.closest('[data-tale]'); if (ev.target.closest('.tale')) Tale.step(k ? k.dataset.tale : 'next'); return; }   // 기다리기 싫으면 아무 곳이나 눌러 다음 장면
@@ -483,7 +508,7 @@ document.addEventListener('click', ev => {
   else if ('quit' in d && b && !b.over && !quitAsk && (b.run || b.go)) { quitAsk = true; t.textContent = b.run ? '골드 절반만' : '정말 후퇴'; setTimeout(() => { quitAsk = false; const q = $('[data-quit]'); if (q && g.battle && !g.battle.over) q.textContent = '후퇴'; }, 3000); }
   else if ('leave' in d || 'quit' in d) { quitAsk = false; if (b?.run && !b.over?.win && g.run.phase !== 'end') E.endRun(g, 'fled'); g.battle = null; go('map'); }
   else if ('on' in d) { g.battle = null; look = null; go('map'); }
-  else if (d.mp) { mp = d.mp; ask = ''; render(); }
+  else if ('mp' in d) { mp = d.mp; ask = ''; scrollTo(0, 0); render(); }
   else if (d.course) { course = d.course; render(); }
   else if (d.errand) { errand = d.errand; render(); }
   else if (d.enroll) { if (E.enroll(g, d.enroll, course)) { Snd.play('coin'); toast(`${josa(M(d.enroll).name, '이', '가')} 훈련을 시작했습니다.`); } render(); }
@@ -512,7 +537,7 @@ document.addEventListener('click', ev => {
   else if (d.perk) { const k = `${d.who}:${d.perk}`; if (ask === k) { E.setPerk(g, d.who, d.perk); ask = ''; } else ask = k; if (view === 'team') render(); else mark(); }
   else if (d.forget) { const k = `x${sel}${d.forget}`; if (ask === k) { E.forget(g, sel, +d.forget); ask = ''; } else ask = k; render(); }
   else if (d.buy) { if (E.buy(g, d.buy)) Snd.play('coin'); render(); }
-  else if ('lvok' in d) { delete g.lvmsg; render(); }
+  else if ('lvok' in d) { newsOk(); render(); }
   else if ('out' in d) { E.leave(g, sel); pos = put = null; render(); }
   else if ('bare' in d) { bare = !!d.bare; render(); }
   else if ('unpos' in d) { pos = put = null; render(); }

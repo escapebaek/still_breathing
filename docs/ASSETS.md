@@ -1,6 +1,6 @@
 # 가져다 쓴 무료 그림과 소리
 
-모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`와 `art/`(주점은 `art/tav/`), 소리는 `snd/`에 들어 있습니다.
+모두 CC0(퍼블릭 도메인)입니다. 상업적으로 쓸 수 있고 출처를 적지 않아도 되지만, 나중에 확인할 수 있게 남겨 둡니다. 그림은 `free.js`와 `art/`(주점은 `art/tav/`, 문밖과 가게 안은 `art/out/`), 소리는 `snd/`에 들어 있습니다.
 
 | 쓰는 곳 | 원본 | 만든 사람 | 고친 내용 |
 |---|---|---|---|
@@ -17,6 +17,15 @@
 | 주점: 수상한 상인, 문밖의 달과 나무와 묘비 | [Gothicvania Cemetery](https://opengameart.org/content/gothicvania-cemetery-pack) | ansimuz | 사신상에 옷 색과 눈빛을 입힘. 문밖은 줄이고 붉게 바꿈 |
 | 주점: 나무 결, 돌 아치 문, 창문, 촛대 | [Pixel art castle tileset](https://opengameart.org/content/pixel-art-castle-tileset) | rubberduck | 잘라서 탁자, 계산대, 간판, 바닥으로 다시 짬 |
 | 주점: 맥주잔, 초, 해골, 쇠창살, 사슬 | [Misc dark fantasy scenery sprites](https://opengameart.org/content/misc-dark-fantasy-scenery-sprites) | ETTiNGRiNDER | 색을 맞춤 |
+| 문밖: 마차, 상자, 통, 가로등, 멀리 보이는 마을 | [Gothicvania Town](https://opengameart.org/content/gothicvania-town) | ansimuz | 색을 어둡게 바꾸고 장면에 맞춰 놓음 |
+| 문밖: 붉은 달, 죽은 나무, 묘비 | [Gothicvania Cemetery](https://opengameart.org/content/gothicvania-cemetery-pack) | ansimuz | 위와 같음 |
+| 원정: 말 | [Horse](https://opengameart.org/content/horse-0) | Geecko | 두 배로 키워 다듬고 음영과 마구를 그려 넣음 |
+| 연습 전투: 허수아비 | [Dummy](https://opengameart.org/content/dummy-pixel-art) | ArlanTR | 색을 바꾸고 기둥과 칼자국을 더함 |
+| 연습 전투: 창 / 훈련소: 해골 깃발 | [Misc dark fantasy scenery sprites](https://opengameart.org/content/misc-dark-fantasy-scenery-sprites) | ETTiNGRiNDER | 색을 맞춤. 역기, 쇠공, 모래 자루, 짚단은 직접 그림 |
+| 의뢰: 양피지, 용병 명부 벽보 | [Old parchment paper](https://opengameart.org/content/old-parchment-paper) | cron | 도트로 줄이고 글줄과 핀을 그림 |
+| 가챠: 두루마리 | [Fantasy parchment set](https://opengameart.org/content/fantasy-parchment-set) | MELLE (Melissa Krautheim) | 도트로 줄임 |
+| 가챠: 보물 상자 | [Animated 2D pixel treasure chest](https://opengameart.org/content/animated-2d-pixel-treasure-chest) | beddedOtaku | 색을 바꿈 |
+| 상점: 금화 더미 | [Gold treasure icons](https://opengameart.org/content/gold-treasure-icons-16x16) | Bonsaiheldin | 그대로 |
 | 효과음 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | 크기를 맞추고 mp3로 바꿈 |
 | 단추 소리 | [51 UI sound effects](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney | 위와 같음 |
 | 주점 음악 | [The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | RandomMind | 위와 같음 |
