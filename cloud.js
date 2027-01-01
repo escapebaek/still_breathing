@@ -3,7 +3,7 @@
 const Cloud = (() => {
 const HOST = 'https://beijitpvknwpbogyfzer.supabase.co', PUB = 'sb_publishable_doAdQrhCMlvWdVLBlu2xIQ_XwCalrzB';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js', SRI = 'sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p';
-const GUEST = 'merc-proto-1', UID = 'merc-uid', EVERY_MS = 3000, RETRY_MS = 15000;
+const GUEST = 'merc-proto-1', UID = 'merc-uid', NOASK = 'merc-noask', EVERY_MS = 3000, RETRY_MS = 15000;
 const on = !window.claude && /^https?:$/.test(location.protocol);   // claude.ai 안이나 파일로 열면 로그인 없이 동작
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
@@ -160,9 +160,9 @@ async function submit(e) {
 }
 const signOut = () => run(async () => { try { await push(); } catch {} await sb?.auth.signOut({ scope: 'local' }); leave(); });
 const html = () => !on ? '<p style="margin-top:16px"><small>진행 상황은 이 브라우저에만 저장됩니다.</small></p>'
-  : uid ? ''
-  : `<div class="acct"><span><b>진행 상황을 계정에 저장하세요</b><br><small>지금은 이 브라우저에만 저장됩니다. 처음 로그인하면 지금 진행이 그대로 계정에 저장됩니다.</small></span><button class="go" data-cloud="in">로그인</button></div>`;
-document.addEventListener('click', e => { const t = e.target.closest('[data-cloud]'); if (!t) return; const a = t.dataset.cloud; if (a === 'google') signIn(); else if (a === 'close') box.close(); else if (a === 'out') { t.disabled = true; signOut(); } else ask(a); });
+  : uid || ls.get(NOASK) ? ''
+  : `<div class="acct"><span><b>진행 상황을 계정에 저장하세요</b><br><small>지금은 이 브라우저에만 저장됩니다. 처음 로그인하면 지금 진행이 그대로 계정에 저장됩니다.</small></span><button class="go" data-cloud="in">로그인</button><button data-cloud="hide">닫기</button></div>`;
+document.addEventListener('click', e => { const t = e.target.closest('[data-cloud]'); if (!t) return; const a = t.dataset.cloud; if (a === 'google') signIn(); else if (a === 'hide') { ls.set(NOASK, '1'); t.closest('.acct').remove(); } else if (a === 'close') box.close(); else if (a === 'out') { t.disabled = true; signOut(); } else ask(a); });
 
 // ---- 운영자가 추가한 캐릭터 ----
 const chars = {
