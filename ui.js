@@ -1,12 +1,13 @@
 {
 const E = Engine, $ = s => document.querySelector(s), app = $('#app');
-const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도' }, RN = { 1: '일반', 2: '희귀', 3: '전설' };   // 장비 등급, 용병 등급
+const roster = () => Object.keys(E.HEROES), LBL = { hp: '체력', mp: '숨', atk: '공격', def: '방어', spd: '공격 속도', rng: '사거리' }, RN = E.IRANK;   // RN: 장비 등급
 let g, view = 'home', sel = 'war', look = null, fast = false, results = [], page = 'skill', timer = 0, resetAsk = false, quitAsk = false, homeAsk = false, bye = null, adding = false, pos = null, put = null, bare = false, sim = null, mp = '', course = 'basic', errand = 'watch', seatAt = null, tmode = 'form', slotAt = null, itemAt = null, gall = false;   // tmode: 편성 화면의 탭, slotAt: 고른 장비 칸 [용병, 칸], itemAt: 고른 장비, gall: 모든 용병 보기, adding: 빈자리에 넣을 용병을 고르는 중, look: 전투에서 고른 유닛, pos: 비교할 파티 용병, put: 비교할 대기 용병, bare: 비교할 때 장비를 뺄지, sim: 진행 중인 싸움(arena.js). 저장하지 않는다
 const pic = (id, alt = '') => `<img src="${Art.sprite(id)}" alt="${alt}" ${Art.big(id) ? `class="cu${Art.wide(id) ? ' wd' : ''}"` : ''}>`;   // cu: 사람 비율로 그린 큰 그림. 머리 큰 도트보다 크게 보여준다
 // 클래스 이름표. 직업 이름이 클래스 이름과 같으면 이름표만 보인다
 const clt = j => { const C = E.classOf(j); return `<i class="cl c-${E.HEROES[j].cl}">${C.name}</i>`; }, jt = j => E.HEROES[j].title || E.HEROES[j].name, jn = j => jt(j) === E.classOf(j).name ? clt(j) : `<span class="jn">${jt(j)} </span>${clt(j)}`;   // jt: 이름이 정해진 영웅은 직업 대신 별명
 const gc = h => `g${J(h)?.rare || 1}`;   // 등급 색. 용병 이름에 쓴다
 const ico = n => `<img class="ic" src="${Art.icon(n)}" alt="">`;
+const kindOf = I => I.who ? E.WEAPONS[I.who] : E.SLOTS[I.slot];   // 무기는 종류, 나머지는 칸 이름
 const gear = i => `<img class="gi" src="${Art.item(i)}" alt="">`;
 const si = k => `<img class="si" src="${Art.item(k)}" alt="">`, boon = k => `<img class="ic" src="${Art.item('b_' + k)}" alt="">`;   // 스킬과 전리품 그림
 const M = h => g.heroes[h], J = h => E.HEROES[M(h).job], face = h => pic(M(h).job);   // 용병 한 사람, 그 직업, 그림
@@ -33,7 +34,7 @@ let inbox = [], mailNo = 0;
 const txt = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const present = x => x.t === 'gold' ? `<span><i class="coins"></i><b class="gold">${+x.n}골드</b></span>` : x.t === 'hero' ? own(E.HEROES, x.id) ? `<span>${pic(x.id)}<b class="g${E.HEROES[x.id].rare}">${E.HEROES[x.id].name}</b><small>${rank(x.id)} Lv.${+x.lv}${+x.sk ? ', 스킬 해금' : ''}${x.n > 1 ? `, ${+x.n}명` : ''}</small></span>` : '<span><b>떠난 용병</b><small>지금은 없는 캐릭터</small></span>'
-  : own(E.ITEMS, x.id) ? `<span>${gear(x.id)}<b class="r${E.ITEMS[x.id].rare}">${E.ITEMS[x.id].name}${x.n > 1 ? ` +${x.n - 1}` : ''}</b><small>${RN[E.ITEMS[x.id].rare]} ${E.SLOTS[E.ITEMS[x.id].slot]}${g.inv[x.id] ? ', 가진 장비가 강화됨' : ''}</small></span>` : '<span><b>없어진 장비</b></span>';
+  : own(E.ITEMS, x.id) ? `<span>${gear(x.id)}<b class="r${E.ITEMS[x.id].rare}">${E.ITEMS[x.id].name}${x.n > 1 ? ` +${x.n - 1}` : ''}</b><small>${RN[E.ITEMS[x.id].rare]} ${kindOf(E.ITEMS[x.id])}${g.inv[x.id] ? ', 가진 장비가 강화됨' : ''}</small></span>` : '<span><b>없어진 장비</b></span>';
 function mailbox() {
   const L = E.unread(g, inbox);
   return `<section class="box inbox"><div class="top"><h2>우편함 <small>${L.length}통</small></h2>${L.length > 1 ? '<button class="go" data-mail="all">모두 받기</button>' : ''}</div>
@@ -336,7 +337,7 @@ const meter = (h, k, T) => { const a = E.stats(g, h)[k], b = Math.min(a, E.stats
 // 왼쪽은 파티 용병, 오른쪽은 대기 용병. 바꾸면 좋아지는 값은 초록, 나빠지는 값은 붉은색
 function compare() {
   const A = E.stats(g, pos, bare), B = E.stats(g, put, bare), T = tops();
-  const who = (h, t) => `<div class="who"><small>${t}</small>${face(h)}<b class="${gc(h)}">${M(h).name}${plus(h)}</b><small>${jn(M(h).job)} ${rank(M(h).job)}</small>${xpBar(h)}${worn(h)}${skills(h)}<small>사거리 ${E.rangeOf(M(h).job)}칸</small></div>`;
+  const who = (h, t) => `<div class="who"><small>${t}</small>${face(h)}<b class="${gc(h)}">${M(h).name}${plus(h)}</b><small>${jn(M(h).job)} ${rank(M(h).job)}</small>${xpBar(h)}${worn(h)}${skills(h)}<small>무기 ${E.WEAPONS[E.HEROES[M(h).job].w]}</small></div>`;
   return `<section class="box vs"><div class="top"><h2>비교</h2><div class="pre" role="group" aria-label="비교 방식"><button data-bare="" aria-pressed="${!bare}">장비 포함</button><button data-bare="1" aria-pressed="${bare}">장비 빼고</button><button data-unpos>닫기</button></div></div>
   <div class="duel">${who(pos, '지금 파티')}<div class="rows">${Object.keys(LBL).map(k => { const n = sv(k, B[k] - A[k]); return `<div><b>${sv(k, A[k])}</b>${meter(pos, k, T)}<span class="lb">${ico(k)}${LBL[k]}<em class="${n > 0 ? 'up' : n < 0 ? 'dn' : ''}">${n > 0 ? `▲ ${n}` : n < 0 ? `▼ ${-n}` : '같음'}</em></span>${meter(put, k, T)}<b>${sv(k, B[k])}</b></div>`; }).join('')}</div>${who(put, '바꿀 용병')}</div>
   <button class="go wide" data-trade>${M(pos).name} 대신 ${M(put).name} 넣기</button><p><small>장비는 각자 그대로 끼고 있습니다.</small></p></section>`;
@@ -359,11 +360,11 @@ function picker() {
   const own = Object.keys(g.inv), by = (a, b) => E.ITEMS[b].rare - E.ITEMS[a].rare || g.inv[b] - g.inv[a];
   if (slotAt) {
     const [h, s] = slotAt, now = M(h).eq[s], L = own.filter(i => E.ITEMS[i].slot === s && E.fits(g, h, i) && i !== now).sort((a, b) => E.worth(g, h, b) - E.worth(g, h, a)), v = now ? E.worth(g, h, now) : 0;
-    return `<div class="top"><h3><span class="${gc(h)}">${M(h).name}</span>의 ${E.SLOTS[s]}</h3><button data-gx>닫기</button></div>${now ? `<div class="gnow">${gear(now)}<span><b class="r${E.ITEMS[now].rare}">${E.ITEMS[now].name}${plus1(now)}</b><br><small>${stTxt(E.itemStats(now, g.inv[now]))}</small></span><button data-geq="${now}">빼기</button></div>` : '<p><small>지금은 비어 있습니다.</small></p>'}
+    return `<div class="top"><h3><span class="${gc(h)}">${M(h).name}</span>의 ${E.SLOTS[s]}${s === 'w' ? ` <small>${E.WEAPONS[E.HEROES[M(h).job].w]}</small>` : ''}</h3><button data-gx>닫기</button></div>${now ? `<div class="gnow">${gear(now)}<span><b class="r${E.ITEMS[now].rare}">${E.ITEMS[now].name}${plus1(now)}</b><br><small>${stTxt(E.itemStats(now, g.inv[now]))}</small></span><button data-geq="${now}">빼기</button></div>` : '<p><small>지금은 비어 있습니다.</small></p>'}
     ${L.map((i, k) => { const w = E.wearer(g, i); return `<button class="item" data-geq="${i}">${gear(i)}<span><b class="r${E.ITEMS[i].rare}">${E.ITEMS[i].name}${plus1(i)}</b>${!k && E.worth(g, h, i) > v ? ' <em class="best">추천</em>' : ''}<br><small>${gainOf(h, i) || '지금과 같음'}</small></span>${w ? `<small class="from">${face(w)}${now && E.fits(g, w, now) ? `${josa(M(w).name, '과', '와')} 맞바꾸기` : `${M(w).name}에게서 가져오기`}</small>` : '<small>남는 장비</small>'}</button>`; }).join('') || `<p><small>바꿔 낄 ${E.SLOTS[s]}이(가) 없습니다. 장비 가챠에서 얻을 수 있습니다.</small></p>`}`.replace('무기이(가)', '무기가').replace('갑옷이(가)', '갑옷이').replace('장신구이(가)', '장신구가');
   }
-  if (itemAt) { const I = E.ITEMS[itemAt], w = E.wearer(g, itemAt); return `<div class="top"><h3 class="r${I.rare}">${I.name}${plus1(itemAt)}</h3><button data-gx>닫기</button></div><p>${stTxt(E.itemStats(itemAt, g.inv[itemAt]))}<br><small>${w ? `${josa(M(w).name, '이', '가')} 끼고 있습니다.` : '남는 장비입니다.'} 빛나는 칸을 누르면 그 용병이 낍니다.</small></p>${E.mercs(g).filter(h => E.fits(g, h, itemAt) && h !== w).sort((a, b) => g.party.includes(b) - g.party.includes(a)).slice(0, 8).map(h => `<button class="item" data-gto="${h}">${face(h)}<span><b class="${gc(h)}">${M(h).name}</b> <small>${jt(M(h).job)}${g.party.includes(h) ? ', 지금 파티' : ''}</small><br><small>${gainOf(h, itemAt) || '지금과 같음'}</small></span></button>`).join('')}`; }
-  return `<h3>가진 장비 <small>${own.length}/${Object.keys(E.ITEMS).length}종, 종류마다 하나뿐이라 한 명만 낄 수 있습니다</small></h3>${own.length ? Object.entries(E.SLOTS).map(([s, n]) => { const L = own.filter(i => E.ITEMS[i].slot === s).sort(by); return L.length ? `<h4>${n}</h4><div class="bagg">${L.map(i => { const w = E.wearer(g, i); return `<button class="gs q${E.ITEMS[i].rare}" data-gi="${i}" title="${stTxt(E.itemStats(i, g.inv[i]))}">${gear(i)}${w ? `<span class="wr">${face(w)}</span>` : ''}<small>${E.ITEMS[i].name}${plus1(i)}</small></button>`; }).join('')}</div>` : ''; }).join('') : '<p><small>아직 장비가 없습니다. 장비 가챠에서 얻을 수 있습니다.</small></p>'}`;
+  if (itemAt) { const I = E.ITEMS[itemAt], w = E.wearer(g, itemAt); return `<div class="top"><h3 class="r${I.rare}">${I.name}${plus1(itemAt)}</h3><button data-gx>닫기</button></div><p><small>${RN[I.rare]} ${kindOf(I)}</small><br>${stTxt(E.itemStats(itemAt, g.inv[itemAt]))}<br><small>${w ? `${josa(M(w).name, '이', '가')} 끼고 있습니다.` : '남는 장비입니다.'} 빛나는 칸을 누르면 그 용병이 낍니다.</small></p>${E.mercs(g).filter(h => E.fits(g, h, itemAt) && h !== w).sort((a, b) => g.party.includes(b) - g.party.includes(a)).slice(0, 8).map(h => `<button class="item" data-gto="${h}">${face(h)}<span><b class="${gc(h)}">${M(h).name}</b> <small>${jt(M(h).job)}${g.party.includes(h) ? ', 지금 파티' : ''}</small><br><small>${gainOf(h, itemAt) || '지금과 같음'}</small></span></button>`).join('')}`; }
+  return `<h3>가진 장비 <small>${own.length}/${Object.keys(E.ITEMS).length}종, 종류마다 하나뿐이라 한 명만 낄 수 있습니다</small></h3>${own.length ? Object.entries(E.SLOTS).map(([s, n]) => { const L = own.filter(i => E.ITEMS[i].slot === s).sort(by); return (s === 'w' ? Object.entries(E.WEAPONS).map(([k, t]) => [t, L.filter(i => E.ITEMS[i].who === k)]) : [[n, L]]).filter(x => x[1].length).map(([t, L]) => `<h4>${t}</h4><div class="bagg">${L.map(i => { const w = E.wearer(g, i); return `<button class="gs q${E.ITEMS[i].rare}" data-gi="${i}" title="${stTxt(E.itemStats(i, g.inv[i]))}">${gear(i)}${w ? `<span class="wr">${face(w)}</span>` : ''}<small>${E.ITEMS[i].name}${plus1(i)}</small></button>`; }).join('')}</div>`).join(''); }).join('') : '<p><small>아직 장비가 없습니다. 장비 가챠에서 얻을 수 있습니다.</small></p>'}`;
 }
 function gearRoom() {
   const L = gall ? E.mercs(g) : g.party, busy = g.run && g.run.phase !== 'end' ? '원정 중에 바꾼 장비는 다음 원정부터 적용됩니다.' : g.battle && !g.battle.over ? '전투 중에 바꾼 장비는 다음 전투부터 적용됩니다.' : '';
@@ -380,17 +381,19 @@ function team() {
   <div class="rows solo">${Object.keys(LBL).map(x => `<div><span class="lb">${ico(x)}${LBL[x]}</span>${meter(sel, x, T)}<b>${sv(x, s[x])}</b><em class="up">${s[x] > b0[x] ? `장비 +${sv(x, s[x] - b0[x])}` : ''}</em></div>`).join('')}</div>
   <div class="sk"><h3>${k.name} <small>${H.sk.A ? `숨 ${k.cost}` : '봉인됨. 스킬 가챠에서 얻습니다'}</small></h3><p>${k.desc}${power(k, s, E.perksOf(H))}</p>${innate(H.job)}</div>
   ${perks(sel)}
-  <details><summary>사거리, 클래스, 숨 효과</summary><p><b>사거리 ${E.rangeOf(H.job)}칸</b></p>${clRow(base.cl)}${one(`숨이 ${100 * E.CALM.at}% 이상이면 고른 숨`, calmTxt)}${one(`숨이 ${100 * E.AIR.low}% 미만이면 가쁜 숨`, lowTxt)}${one(`숨이 다하면 ${C.name}`, C.desc)}${base.luck ? one(`이벤트 주사위 ${base.luck > 0 ? '+' : ''}${base.luck}`, `함께 싸우면 ${base.luck > 0 ? '긍정' : '부정'} 이벤트가 더 자주 나옵니다.`) : ''}</details>${farewell()}</section>
+  <details><summary>사거리, 무기, 클래스, 숨 효과</summary><p><b>사거리 ${E.stats(g, sel).rng}칸</b>${E.stats(g, sel).rng > E.rangeOf(H.job) ? ' <small>장비로 늘어남</small>' : ''}, 무기 <b>${E.WEAPONS[base.w]}</b></p>${clRow(base.cl)}${one(`숨이 ${100 * E.CALM.at}% 이상이면 고른 숨`, calmTxt)}${one(`숨이 ${100 * E.AIR.low}% 미만이면 가쁜 숨`, lowTxt)}${one(`숨이 다하면 ${C.name}`, C.desc)}${base.luck ? one(`이벤트 주사위 ${base.luck > 0 ? '+' : ''}${base.luck}`, `함께 싸우면 ${base.luck > 0 ? '긍정' : '부정'} 이벤트가 더 자주 나옵니다.`) : ''}</details>${farewell()}</section>
   <section class="box"><div class="top"><h2><span class="${gc(sel)}">${H.name}</span>의 장비</h2><button data-tm="gear">장비 관리 열기</button></div><p><small>칸을 누르면 바꿔 낄 장비를 고릅니다.</small></p><div class="gslots big">${slots3(sel)}</div></section></div>${graves()}`;
 }
+const shut = new Set();   // 접어 둔 장비 종류
+document.addEventListener('toggle', e => { const k = e.target.dataset?.kd; if (k) shut[e.target.open ? 'delete' : 'add'](k); }, true);
 const PAGES = { skill: '스킬 가챠', gear: '장비 가챠', shop: '상점' };
 const rank = h => `<b class="g${E.HEROES[h].rare}">${E.HRANK[E.HEROES[h].rare]}</b>`;
 const pullBtns = (kind, off, room = 99) => { const c = E.GACHA[kind].cost; return `<div class="pulls">${[1, 5].map(n => `<button class="go" data-pull="${n}" ${off || room < n || g.gold < c * n ? 'disabled' : ''}>${n}회 뽑기<br><small>${c * n}골드</small></button>`).join('')}</div>`; };
-const odds = (r, N) => `<div class="odds">${[3, 2, 1].map(k => `<span class="r${k}">${N[k]} ${r[k]}%</span>`).join('')}</div>`;
+const odds = (r, N) => `<div class="odds">${Object.keys(r).reverse().map(k => `<span class="r${k}">${N[k]} ${r[k]}%</span>`).join('')}</div>`;
 const card = (x, i) => {
   const face = x.type === 'gear' ? gear(x.id) : pic(x.job);
-  const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? E.HEROES[x.job].title ? '새로운 영웅!' : '새로운 직업!' : '용병단에 합류') : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `경험치 +${x.xp}, Lv.${x.lv}`) : x.isNew ? `새 ${E.SLOTS[E.ITEMS[x.id].slot]}` : `+${x.lv - 1} 강화`;
-  return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}${x.job ? `<small>${x.type === 'skill' ? `${x.who}, ` : ''}${jt(x.job)}</small><br>` : ''}<b class="${x.type === 'hero' ? 'g' : 'r'}${x.rare}">${x.type === 'hero' ? `${E.HRANK[x.rare]} ` : ''}${x.name}</b><br><small>${note}</small></div>`;
+  const note = x.refund ? `최대 등급, ${x.refund}골드 환급` : x.type === 'hero' ? (x.isNew ? E.HEROES[x.job].title ? '새로운 영웅!' : '새로운 직업!' : '용병단에 합류') : x.type === 'skill' ? (x.isNew ? '스킬 해금!' : `경험치 +${x.xp}, Lv.${x.lv}`) : `${RN[x.rare]} ${kindOf(E.ITEMS[x.id])}, ${x.isNew ? '새 장비' : `+${x.lv - 1} 강화`}`;
+  return `<div class="${x.isNew ? 'new' : ''}" style="animation-delay:${i * .09}s">${face}${x.job ? `<small>${x.type === 'skill' ? `${x.who}, ` : ''}${jt(x.job)}</small><br>` : ''}<b class="${x.type === 'hero' ? 'g' : 'r'}${x.type === 'skill' ? x.isNew ? 5 : 3 : x.rare}">${x.type === 'hero' ? `${E.HRANK[x.rare]} ` : ''}${x.name}</b><br><small>${note}</small></div>`;
 };
 const resBox = () => `<div class="res" aria-live="polite">${results.map(card).join('')}</div>`;
 function gacha() {
@@ -402,7 +405,7 @@ const coin = '<p><small>게임에서 번 골드만 사용합니다.</small></p>'
 // 아직 용병이 없는 등급은 확률을 적지 않고 준비 중이라고만 알린다
 const hodds = () => { const now = E.heroOdds(), K = Object.keys(E.HRANK).reverse(), no = K.filter(k => !now[k]).reverse(); return `<div class="odds">${K.filter(k => now[k]).map(k => `<span class="g${k}">${E.HRANK[k]} ${+now[k].toFixed(1)}%</span>`).join('')}</div>${no.length ? `<p><small>${no.map(k => E.HRANK[k]).join(', ')} 등급은 준비 중이라 아직 나오지 않습니다.</small></p>` : ''}`; };
 let dexAt = null;
-const dexMore = h => { const H = E.HEROES[h], k = E.skillOf(h, 'A'), C = E.CHOKE[H.choke]; return `<div class="more">${pic(h)}<h3><span class="g${H.rare}">${H.name}</span> <small>${jn(h)} ${rank(h)}, 사거리 ${E.rangeOf(h)}칸</small></h3>${H.line ? `<p class="line">“${H.line}”</p>` : ''}<p><b>${si(k.id)}${k.name}</b> <small>스킬, 숨 ${k.cost}. 스킬 가챠에서 해금</small><br>${k.desc}</p>${innate(h)}<p><b class="bad">${C.name}</b> <small>숨이 다하면</small><br>${C.desc}</p></div>`; };
+const dexMore = h => { const H = E.HEROES[h], k = E.skillOf(h, 'A'), C = E.CHOKE[H.choke]; return `<div class="more">${pic(h)}<h3><span class="g${H.rare}">${H.name}</span> <small>${jn(h)} ${rank(h)}, 사거리 ${E.rangeOf(h)}칸, 무기 ${E.WEAPONS[H.w]}</small></h3>${H.line ? `<p class="line">“${H.line}”</p>` : ''}<p><b>${si(k.id)}${k.name}</b> <small>스킬, 숨 ${k.cost}. 스킬 가챠에서 해금</small><br>${k.desc}</p>${innate(h)}<p><b class="bad">${C.name}</b> <small>숨이 다하면</small><br>${C.desc}</p></div>`; };
 function hire() {
   const G = E.GACHA.hero, all = roster().sort((a, b) => E.HEROES[b].rare - E.HEROES[a].rare), have = j => E.mercs(g).filter(h => M(h).job === j).length, room = E.CAP - E.mercs(g).length;
   return `${scene('hire')}<div class="z-hire">  <section class="box"><h2>용병 구하기</h2><p>주점 주인이 떠돌이 용병을 소개해 줍니다. 같은 직업이라도 저마다 다른 사람이고, 이름난 영웅도 섞여 있습니다. 편성에서 한 명을 은퇴시키면 같은 직업의 동료가 최대 +4까지 강화되어 체력, 공격, 방어가 5%씩 올라갑니다.</p>${hodds()}
@@ -413,13 +416,15 @@ function skillPage(G) {
   const pool = E.skillPool(g), sealed = pool.filter(([h, s]) => !g.heroes[h].sk[s]).length, mine = crew(), any = mine.some(h => g.heroes[h].sk.A);
   return `<section class="box"><h2>스킬 두루마리</h2><p>보유한 용병 ${mine.length}명의 스킬 중 하나가 무작위로 나옵니다. <b>${G.party}%는 지금 파티에 있는 용병</b>의 스킬입니다. 봉인된 스킬이면 해금되고, 이미 배운 스킬이면 그 용병이 <b>경험치 ${E.SCROLL}</b>을 얻습니다. 스킬 효과는 용병 레벨을 따라 강해집니다.</p>
   <p class="gold">${!pool.length ? '모두 스킬을 배웠고 최대 레벨입니다.' : !any ? '첫 뽑기는 반드시 스킬이 해금됩니다.' : sealed ? `봉인된 스킬 확률 ${G.rate}%, 확정까지 ${Math.max(1, G.pity - g.pity.skill)}회` : '모두 해금했습니다. 이제 경험치만 나옵니다.'}</p>${pullBtns('skill', !pool.length)}</section>${resBox()}
-  <div class="skl">${mine.map(h => `<div>${face(h)}<b class="${gc(h)}">${M(h).name} <small class="jb">${jt(M(h).job)}${g.party.includes(h) ? ', 파티' : ''}</small></b>${xpBar(h)}${['A'].map(s => { const k = E.skillOf(M(h).job, s), lv = g.heroes[h].sk[s]; return `<span class="${lv ? '' : 'no'}" title="${k.desc}"><span>${si(k.id)}${k.name}</span><small class="${lv ? 'r2' : ''}">${lv ? '해금' : '봉인'}</small></span>`; }).join('')}</div>`).join('')}</div>`;
+  <div class="skl">${mine.map(h => `<div>${face(h)}<b class="${gc(h)}">${M(h).name} <small class="jb">${jt(M(h).job)}${g.party.includes(h) ? ', 파티' : ''}</small></b>${xpBar(h)}${['A'].map(s => { const k = E.skillOf(M(h).job, s), lv = g.heroes[h].sk[s]; return `<span class="${lv ? '' : 'no'}" title="${k.desc}"><span>${si(k.id)}${k.name}</span><small class="${lv ? 'r3' : ''}">${lv ? '해금' : '봉인'}</small></span>`; }).join('')}</div>`).join('')}</div>`;
 }
 function gearPage(G) {
-  const by = Object.keys(E.ITEMS), who = { war: '검', rog: '단검', mag: '지팡이', cle: '철퇴와 홀' };
-  return `<section class="box"><h2>장비 상자</h2><p>모든 무기, 갑옷, 장신구가 나옵니다. 같은 장비는 최대 +4까지 강화되고, 그 뒤에는 ${G.refund}골드를 돌려받습니다.</p>${odds(G.rate, RN)}
-  <p class="gold">전설 확정까지 ${G.pity - g.pity.gear}회</p>${pullBtns('gear')}</section>${resBox()}
-  <div class="dex gear">${by.map(i => { const I = E.ITEMS[i], o = g.inv[i]; return `<div class="${o ? '' : 'no'}">${gear(i)}<b class="r${I.rare}">${I.name}</b><small>${I.who ? who[I.who] : E.SLOTS[I.slot]}, ${stTxt(E.itemStats(i, o || 1))}</small><small>${o ? `보유 +${o - 1}` : '미보유'}</small></div>`; }).join('')}</div>`;
+  const L = Object.keys(E.ITEMS), able = E.gearPool(g), left = (n, a) => Math.max(1, n - a);
+  const cell = i => { const I = E.ITEMS[i], o = g.inv[i]; return `<div class="q${I.rare} ${o ? '' : 'no'}">${gear(i)}<b class="r${I.rare}">${I.name}</b><small>${RN[I.rare]}, ${stTxt(E.itemStats(i, o || 1))}</small><small>${o ? `보유 +${o - 1}` : '미보유'}</small></div>`; };
+  const part = (n, sub, K) => `<details class="kind" data-kd="${n}" ${shut.has(n) ? '' : 'open'}><summary>${n} <small>${K.filter(i => g.inv[i]).length}/${K.length}종${sub}</small></summary><div class="dex gear">${K.sort((a, b) => E.ITEMS[a].rare - E.ITEMS[b].rare).map(cell).join('')}</div></details>`;
+  return `<section class="box"><h2>장비 상자</h2><p>갑옷, 장신구, 그리고 <b>지금 데리고 있는 용병이 낄 수 있는 무기</b>가 나옵니다. 같은 장비는 최대 +4까지 강화되고, 그 뒤에는 ${G.refund}골드를 돌려받습니다.</p>${odds(G.rate, RN)}
+  <p class="gold">유물 이상 확정까지 ${left(G.soft, g.pity.soft || 0)}회, 전설 확정까지 ${left(G.pity, g.pity.gear)}회</p>${pullBtns('gear')}</section>${resBox()}
+  ${Object.entries(E.WEAPONS).map(([k, n]) => { const K = L.filter(i => E.ITEMS[i].who === k); return part(n, `${E.WHAT[k] ? `, ${E.WHAT[k]}` : ''}${able.includes(K[0]) ? '' : ', 쓸 수 있는 용병이 없어 나오지 않음'}`, K); }).join('')}${['a', 't'].map(x => part(E.SLOTS[x], '', L.filter(i => E.ITEMS[i].slot === x))).join('')}`;
 }
 
 // ---- 전투 진행 ----
@@ -652,7 +657,7 @@ document.addEventListener('click', ev => {
   else if ('gall' in d) { gall = !gall; slotAt = itemAt = null; render(); }
   else if ('auto' in d) { const n = E.autoEquip(g, g.party); slotAt = itemAt = null; toast(n ? `장비 ${n}칸을 바꿨습니다.` : '이미 가장 어울리는 장비입니다.'); render(); }
   else if ('strip' in d) { E.strip(g, g.party); slotAt = itemAt = null; render(); }
-  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } if (results.some(r => r.rare >= 3)) Snd.play('win'); render(); }
+  else if (d.pull) { results = []; for (let i = 0; i < +d.pull; i++) { const r = view === 'hire' ? E.pullHero(g) : page === 'gear' ? E.pullGear(g) : E.pullSkill(g); if (r) results.push(r); } if (results.some(r => r.rare >= (r.type === 'gear' ? 4 : 3))) Snd.play('win'); render(); }
   else if (d.dex) { dexAt = dexAt === d.dex ? null : d.dex; render(); }
   else if (d.mail) take(d.mail);
   else if ('reset' in d) { if (resetAsk) { const { mail } = g; g = E.newGame(); g.tut = g.seen = 1; view = 'home'; g.mail = mail; resetAsk = false; } else resetAsk = true; render(); }
