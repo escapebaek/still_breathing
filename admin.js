@@ -52,18 +52,18 @@ async function connect() {
   }, () => { clearTimeout(t); msg = '저장소 연결이 끊겼습니다. 페이지를 다시 열어 주세요.'; status(); });
 }
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
-const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="">` : '<small>그림 없음</small>';
+const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="" ${Art.wide(img.slice(7)) ? 'class="wd"' : ''}>` : '<small>그림 없음</small>';
 const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 등급
 const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i> <small>질식: ${E.CHOKE[h.choke].name}</small>`;
 const chokes = () => sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).map(([k, c]) => [k, `${c.name}${k === E.CLASS[d.cl].choke ? ` (${E.CLASS[d.cl].name} 기본)` : ''}: ${c.desc}`])), d.choke);
 const clfx = () => Object.entries(E.CLASS[d.cl].fx).map(([n, [, t]]) => `<span class="${n < 4 ? 'good' : 'bad'}"><b>${n}명</b> ${t}</span>`).join('');
 const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}${klass(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
-const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt="" ${Art.wide(k) ? 'class="wd"' : ''}></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
 const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
-const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="">` : face('');
+const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="" ${Art.wide(isOwn()) ? 'class="wd"' : ''}>` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
 // ---- 우편 보내기 ---- bag: 담은 선물, sure: 보내기 전에 한 번 더 확인하는 중, gkey: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
@@ -98,10 +98,11 @@ ${isFoe() ? '' : `<h3>등급</h3><label for="arare">용병 구하기에서 나�
 ${isOwn() ? '<button data-ad="orig">원래 그림으로</button>' : ''}<div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
 <h3>${isFoe() ? '모션' : '모션과 스킬 효과'} (없어도 됩니다)</h3><div id="amo">${moves()}</div>
-${isFoe() ? '' : `<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 때리는 횟수이고, 한 번에 공격의 ${100 / E.PACE}%만큼 피해를 줍니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
+${isFoe() ? '' : `<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 때리는 횟수이고, 한 번에 공격의 ${100 / E.PACE}%만큼 피해를 줍니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.filter(b => !E.ORIGIN[b].title).map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${show(k, E.LIMIT[k][0])}" max="${show(k, E.LIMIT[k][1])}" value="${show(k, d[k])}"><output id="o${k}">${show(k, d[k])}</output></div>`).join('')}`}
 </section><section class="box">${isFoe() ? '<h2>저장</h2>' : `<h2>스킬과 무기</h2>
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
+${E.INNATE[E.ORIGIN[isBase()]?.inn] ? `<p><small>고유 능력 ${E.INNATE[E.ORIGIN[isBase()].inn].name}: ${E.INNATE[E.ORIGIN[isBase()].inn].desc}. 스킬을 바꿔도 그대로입니다.</small></p>` : ''}
 <h3>클래스</h3><label for="acl">같은 클래스를 몇 명 세우느냐에 따라 효과가 걸립니다</label>${sel('acl', Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])), d.cl)}<div class="clr" id="aclfx">${clfx()}</div>
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과. 클래스를 바꾸면 그 클래스의 기본 효과로 바뀝니다</label><span id="achk">${chokes()}</span><p><small id="ackd">${E.CHOKE[d.choke].desc}</small></p>
 <h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 활처럼 멀리 쏘면 4칸</label>${sel('arange', { 0: '무기에 맞춤 (검, 단검 1칸 / 지팡이, 철퇴 3칸)', 1: '1칸', 2: '2칸 (창)', 3: '3칸', 4: '4칸 (활)' }, String(d.range || 0))}

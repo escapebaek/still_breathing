@@ -33,6 +33,8 @@
 | 전투 음악 | [Battle Theme A](https://opengameart.org/content/battle-theme-a) | cynicmusic | 위와 같음 |
 | 보스 음악 | [Boss Battle Theme](https://opengameart.org/content/boss-battle-theme) | CleytonKauffman | 위와 같음 |
 
+영웅 그림(`art/hero/`)은 무료 그림이 아니라 게임을 만드는 사람이 직접 준비한 것입니다.
+
 빼고 싶을 때: 몬스터는 `engine.js`의 `FOES` 목록과 `free.js`, 소리는 `sound.js`의 이름과 `snd/` 파일을 지웁니다.
 
 새 그림이나 소리를 가져올 때는 원본 페이지에 적힌 조건이 CC0인지 먼저 보고 이 표에 적어 주세요.
