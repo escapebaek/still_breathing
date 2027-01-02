@@ -12,9 +12,9 @@ const isBase = () => E.baseOf(d.id), isFoe = () => E.foeOf(d.id), isOwn = () => 
 function apply(list) {           // list: [{id, ...}] 서버나 캐시에서 온 값. 반드시 검사 후 사용
   for (const id in E.HEROES) if (!BASE.includes(id)) { delete E.HEROES[id]; delete Art.custom[id]; }
   for (const k of BASE) { E.HEROES[k] = { ...E.ORIGIN[k] }; delete Art.custom[k]; }
-  for (const k in E.FOES) { E.FOES[k].name = E.FOENAME[k]; delete Art.custom[k]; } looks = {};
+  for (const k in E.FOES) { Object.assign(E.FOES[k], { name: E.FOENAME[k], ...E.FOEBASE[k] }); delete Art.custom[k]; } looks = {};
   edits = list.filter(r => E.baseOf(r?.id) || E.foeOf(r?.id));
-  for (const r of edits) { const k = E.foeOf(r.id), f = k && E.cleanFoe(r); if (!f) continue; E.FOES[k].name = f.name; if (f.img) Art.custom[k] = f.img; if (f.sheet) looks[k] = f; }
+  for (const r of edits) { const k = E.foeOf(r.id), f = k && E.cleanFoe(r); if (!f) continue; for (const x of ['name', ...Object.keys(E.FOEBASE[k])]) E.FOES[k][x] = f[x]; if (f.img) Art.custom[k] = f.img; if (f.sheet) looks[k] = f; }
   for (const r of list) { const h = E.cleanHero(r), b = E.baseOf(r?.id), id = b || r.id; if (!h) continue; E.HEROES[id] = b ? { ...E.ORIGIN[b], range: undefined, ...h } : h; if (h.img) Art.custom[id] = h.img; }
   Art.skin({ ...E.HEROES, ...looks });
 }
@@ -57,12 +57,39 @@ const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 
 const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i> <small>질식: ${E.CHOKE[h.choke].name}</small>`;
 const chokes = () => sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).map(([k, c]) => [k, `${c.name}${k === E.CLASS[d.cl].choke ? ` (${E.CLASS[d.cl].name} 기본)` : ''}: ${c.desc}`])), d.choke);
 const clfx = () => Object.entries(E.CLASS[d.cl].fx).map(([n, [, t]]) => `<span class="${n < 4 ? 'good' : 'bad'}"><b>${n}명</b> ${t}</span>`).join('');
-const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}${klass(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
-const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
-const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt="" ${Art.wide(k) ? 'class="wd"' : ''}></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}${Art.lent(k) ? ' <small class="gold">임시 그림</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
-const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
-const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
-const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
+const stats = h => Object.keys(F).filter(k => h[k] !== undefined).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
+// ---- 목록 ---- 한 명씩 늘어놓고 찾기, 거르기, 정렬. 고르면 수정 화면으로 바뀌고, 거기서 이전과 다음으로 걸러진 목록을 차례로 넘긴다
+let tab = 'hero', open = false, dirty = '', leave = '', seen1 = [];
+const Q = { hero: { q: '', rare: '', cl: '', is: '', by: 'rare' }, foe: { q: '', at: '', boss: '', is: '', by: '' } };
+const PLACE = { run: '이번 달 원정', long: '이번 달 대원정', prac: '연습 전투' };
+const heroes = () => Object.keys(E.HEROES).map((k, i) => { const own = BASE.includes(k), id = own ? 'cbase' + k : k; return { k, id, i, h: E.HEROES[k], own, on: own && edits.some(r => r.id === id), lent: own && Art.lent(k) }; });
+const foes = () => Object.keys(E.FOES).map((k, i) => { const id = 'cfoe' + k, S = E.sights(k); return { k, id, i, h: E.FOES[k], S, at: new Set(S.map(x => x.kind)), on: edits.some(r => r.id === id) }; });
+const IS = { on: ['수정함', x => x.on], lent: ['임시 그림', x => x.lent], add: ['직접 추가', x => !x.own] };
+function picked(skip = '') {     // 걸러서 정렬한 목록. skip: 이 조건은 빼고 센다
+  const f = { ...Q[tab], ...(skip ? { [skip]: '' } : {}) }, q = f.q.trim().toLowerCase(), skill = h => h.An || E.SKILLS[h.A]?.name || '';
+  const L = tab === 'hero' ? heroes().filter(x => (!q || [x.h.name, x.h.title || '', skill(x.h)].some(t => t.toLowerCase().includes(q))) && (!f.rare || x.h.rare === +f.rare) && (!f.cl || x.h.cl === f.cl) && (!f.is || IS[f.is][1](x)))
+    : foes().filter(x => (!q || x.h.name.toLowerCase().includes(q) || E.FOENAME[x.k].includes(q)) && (!f.at || (f.at === 'none' ? !x.S.length : x.at.has(f.at))) && (!f.boss || !!x.h.boss === (f.boss === 'boss')) && (!f.is || x.on));
+  const by = f.by, name = (a, b) => a.h.name.localeCompare(b.h.name, 'ko');
+  return L.sort(by === 'name' ? name : by === 'rare' ? (a, b) => b.h.rare - a.h.rare || name(a, b) : by ? (a, b) => b.h[by] - a.h[by] || name(a, b) : (a, b) => b.S.length - a.S.length || a.i - b.i);
+}
+const pick = (k, o) => `<select data-q="${k}">${Object.entries(o).map(([v, n]) => `<option value="${v}" ${v === Q[tab][k] ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+const seg = (k, o) => { const L = picked(k), hit = { rare: (x, v) => x.h.rare === +v, at: (x, v) => v === 'none' ? !x.S.length : x.at.has(v) }[k]; return [['', '전체'], ...Object.entries(o)].map(([v, n]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${Q[tab][k] === v}"><span class="${k === 'rare' && v ? 'g' + v : ''}">${n}</span> <small>${v ? L.filter(x => hit(x, v)).length : L.length}</small></button>`).join(''); };
+const segs = () => tab === 'hero' ? seg('rare', E.HRANK) : seg('at', { ...PLACE, none: '안 나옴' });
+const tools = () => `<div class="tools"><label>이름${tab === 'hero' ? '이나 스킬' : ''} 찾기<input data-q="q" type="search" maxlength="20" autocomplete="off" value="${esc(Q[tab].q)}"></label>${tab === 'hero'
+  ? `<label>클래스${pick('cl', { '': '전체', ...Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])) })}</label><label>상태${pick('is', { '': '전체', ...Object.fromEntries(Object.entries(IS).map(([k, [n]]) => [k, n])) })}</label><label>정렬${pick('by', { rare: '등급 높은 순', name: '이름 순', ...Object.fromEntries(Object.entries(F).map(([k, [n]]) => [k, `${n} 높은 순`])) })}</label>`
+  : `<label>종류${pick('boss', { '': '전체', mob: '일반', boss: '보스' })}</label><label>상태${pick('is', { '': '전체', on: '수정함' })}</label><label>정렬${pick('by', { '': '나오는 곳 많은 순', name: '이름 순', ...Object.fromEntries(Object.keys(E.FOELIMIT).map(k => [k, `${F[k][0]} 높은 순`])) })}</label>`}</div>`;
+const undo = x => x.own === false ? `<button data-ad="del" data-id="${x.id}">${del === x.id ? '정말 삭제' : '삭제'}</button>` : x.on ? `<button data-ad="del" data-id="${x.id}">${del === x.id ? '정말 되돌리기' : '원래대로'}</button>` : '';
+const tag = t => ` <small class="gold">${t}</small>`;
+const row = x => `<div class="crow" data-row="${x.id}"><button class="ce" data-ad="edit" data-id="${x.id}"><span class="cface"><img src="${Art.sprite(x.k)}" alt="" ${Art.wide(x.k) ? 'class="wd"' : ''}></span><span>${tab === 'hero' ? `<b class="g${x.h.rare}">${esc(x.h.name)}</b>${grade(x.h)}${klass(x.h)}` : `<b>${esc(x.h.name)}</b> <small>${x.h.boss ? '보스' : E.TRAITS[x.h.trait].name}</small>`}${x.on ? tag('수정함') : ''}${x.lent ? tag('임시 그림') : ''}${x.own === false ? tag('직접 추가') : ''}<br><small>${stats(x.h)}</small>${x.S?.length ? `<br><small class="at">${[...x.at].map(k => PLACE[k]).join(', ')}</small>` : ''}</span></button>${tab === 'hero' ? `<button data-ad="give" data-id="${x.k}">받기</button>` : ''}${undo(x)}</div>`;
+const rows = () => { const L = picked(); seen1 = L.map(x => x.id); return L.map(row).join('') || '<p>조건에 맞는 것이 없습니다. <button data-ad="clear">조건 지우기</button></p>'; };
+const counted = () => { const f = Q[tab], on = f.q || f.rare || f.cl || f.is || f.at || f.boss; return `${seen1.length}${tab === 'hero' ? '명' : '종'}${on ? ' 찾음 <button data-ad="clear">조건 지우기</button>' : ''}`; };
+const listing = () => { const L = rows(); return `<section class="box roster"><div class="top"><h2>${tab === 'hero' ? '캐릭터' : '몬스터'}</h2>${tab === 'hero' ? '<button class="go" data-ad="new">캐릭터 추가</button>' : ''}</div>${tools()}<div class="segs" id="asegs" role="group" aria-label="${tab === 'hero' ? '등급' : '나오는 곳'}">${segs()}</div><p id="acount" role="status">${counted()}</p><div id="alist">${L}</div><p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p></section>`; };
+const lists = () => { if (!$('#alist')) return; $('#alist').innerHTML = rows(); $('#acount').innerHTML = counted(); $('#asegs').innerHTML = segs(); };
+// 몬스터가 나오는 곳과 그곳에서의 실제 수치
+const near = ([a, b], f) => { const x = f(a), y = f(b); return x === y ? x : `${x}~${y}`; };
+const might = h => Math.sqrt(h.hp * (1 + h.def / 60) * h.atk * h.spd);
+const power = () => { const k = isFoe(), B = E.FOEBASE[k], S = E.sights(k), F1 = E.FOES[k], r = Math.round(might(d) / might(B) * 100);
+  return `<p>이 몬스터의 세기: 원래의 <b class="${r > 100 ? 'bad' : 'gold'}">${r}%</b></p>${S.length ? `<div class="sight"><table><thead><tr><th>나오는 곳</th><th>체력</th><th>한 대 피해</th></tr></thead><tbody>${S.map(x => `<tr><td>${x.at}</td><td>${near(x.pow, p => Math.round(d.hp * E.LIFE * p * (F1.boss ? 0.8 : 1)))}</td><td>${near(x.pow, p => Math.round(d.atk * p / E.PACE))}</td></tr>`).join('')}</tbody></table></div><p><small>피해는 용병의 방어로 줄기 전 값입니다. 방어와 공격 속도는 어디서나 같습니다. 대원정의 저주와, 원정에 다섯 명 이상이 떠날 때 붙는 보정은 넣지 않았습니다.</small></p>` : '<p><small>지금은 어디에도 나오지 않습니다. 나오는 곳은 달마다 season.js에서 정합니다.</small></p>'}`; };
 const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="" ${Art.wideImg('sprite:' + isOwn()) ? 'class="wd"' : ''}>` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
@@ -90,8 +117,8 @@ async function mail() {
   try { const r = await Cloud.send(bag, note, gkey.key, who); if (r === 'ok') { gkey = {}; bag = []; gf.note = ''; } gdraw(r === 'ok' ? `${who === null ? '내' : `${who}의`} 우편함으로 보냈습니다.` : r === 'bad' ? '담은 선물을 확인해 주세요.' : '그 이메일로 가입한 유저가 없습니다.'); }
   catch (e) { gdraw(e.code === '42501' ? '운영자 계정만 보낼 수 있습니다.' : '보내지 못했습니다. 다시 눌러도 두 번 들어가지 않습니다.'); }
 }
-const html = () => `${post()}<div class="two"><section class="box"><h2>${isFoe() ? `몬스터 수정: ${esc(E.FOENAME[isFoe()])}` : isBase() ? `기본 캐릭터 수정: ${esc(E.ORIGIN[isBase()].name)}` : d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
-${isFoe() ? '<p><small>이름, 그림, 모션을 바꿀 수 있습니다. 능력치는 난이도가 흔들리지 않게 그대로 둡니다.</small></p>' : ''}${isOwn() ? '<p><small>저장하면 모든 유저의 게임에 반영됩니다. 이미 시작한 전투는 다음 전투부터 바뀝니다.</small></p>' : ''}
+const editor = () => `<div class="two"><section class="box"><h2>${isFoe() ? `몬스터 수정: ${esc(E.FOENAME[isFoe()])}` : isBase() ? `기본 캐릭터 수정: ${esc(E.ORIGIN[isBase()].name)}` : d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
+${isFoe() ? '<p><small>이름, 그림, 모션, 능력치, 성향을 바꿀 수 있습니다.</small></p>' : ''}${isOwn() ? '<p><small>저장하면 모든 유저의 게임에 반영됩니다. 이미 시작한 전투는 다음 전투부터 바뀝니다.</small></p>' : ''}
 <label for="aname">이름</label><input id="aname" maxlength="10" value="${esc(d.name)}" placeholder="예: 궁수">
 ${isFoe() ? '' : `<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries(Object.entries(E.HRANK).map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}`}
 <h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${mine()}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>오른쪽을 보는 그림. 영웅은 분홍 배경의 4:3 그림을 그대로 올리면 배경과 구석 표시를 지우고 크기를 맞춥니다. 작은 도트는 16×16~64×64.</small></div></div>
@@ -99,16 +126,19 @@ ${isOwn() ? '<button data-ad="orig">원래 그림으로</button>' : ''}<div id="
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
 <h3>${isFoe() ? '모션' : '모션과 스킬 효과'} (없어도 됩니다)</h3><div id="amo">${moves()}</div>
 ${isFoe() ? '' : `<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰입니다. 공격 속도는 1초에 때리는 횟수이고, 한 번에 공격의 ${100 / E.PACE}%만큼 피해를 줍니다.</small></p><div class="pre"><small>기준 불러오기</small>${BASE.filter(b => !E.ORIGIN[b].title).map(b => `<button data-ad="base" data-id="${b}">${E.HEROES[b].name}</button>`).join('')}</div>
-${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${show(k, E.LIMIT[k][0])}" max="${show(k, E.LIMIT[k][1])}" value="${show(k, d[k])}"><output id="o${k}">${show(k, d[k])}</output></div>`).join('')}`}
-</section><section class="box">${isFoe() ? '<h2>저장</h2>' : `<h2>스킬과 무기</h2>
+${sliders(E.LIMIT, E.ORIGIN[isBase()])}`}
+</section><section class="box">${isFoe() ? `<h2>능력치</h2><p><small>아래는 기본값이고, 나오는 곳의 세기를 곱해 실제 수치가 됩니다.</small></p>${sliders(E.FOELIMIT, E.FOEBASE[isFoe()])}${E.FOES[isFoe()].boss ? '' : `<h3>성향</h3><label for="atrait">누구를 노리는가</label>${sel('atrait', Object.fromEntries(['wild', 'fly', 'hunt', 'guard'].map(k => [k, `${E.TRAITS[k].name}: ${E.TRAITS[k].desc}`])), d.trait)}`}<h3>실제 수치</h3><div id="apow">${power()}</div>` : `<h2>스킬과 무기</h2>
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
 ${E.INNATE[E.ORIGIN[isBase()]?.inn] ? `<p><small>고유 능력 ${E.INNATE[E.ORIGIN[isBase()].inn].name}: ${E.INNATE[E.ORIGIN[isBase()].inn].desc}. 스킬을 바꿔도 그대로입니다.</small></p>` : ''}
 <h3>클래스</h3><label for="acl">같은 클래스를 몇 명 세우느냐에 따라 효과가 걸립니다</label>${sel('acl', Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])), d.cl)}<div class="clr" id="aclfx">${clfx()}</div>
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과. 클래스를 바꾸면 그 클래스의 기본 효과로 바뀝니다</label><span id="achk">${chokes()}</span><p><small id="ackd">${E.CHOKE[d.choke].desc}</small></p>
 <h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 활처럼 멀리 쏘면 4칸</label>${sel('arange', { 0: '무기에 맞춤 (검, 단검 1칸 / 지팡이, 철퇴 3칸)', 1: '1칸', 2: '2칸 (창)', 3: '3칸', 4: '4칸 (활)' }, String(d.range || 0))}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${isBase() ? `<p><small>${FAM[d.w]}. 기본 캐릭터의 무기 종류는 바꿀 수 없습니다.</small></p>` : sel('aw', FAM, d.w)}`}
-<div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
-<p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p><h2>몬스터</h2><div id="flist">${flist()}</div><h2>기본 캐릭터</h2><div id="blist">${blist()}</div><h2>추가한 캐릭터</h2><div id="clist">${list()}</div></section></div>`;
+
+<p id="amsg" role="status"><small>${ready ? '' : '저장소에 연결하는 중입니다.'}</small></p></section></div>`;
+const sliders = (L, o) => Object.keys(L).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.01 : 1}" min="${show(k, L[k][0])}" max="${show(k, L[k][1])}" value="${show(k, d[k])}"><output id="o${k}">${show(k, d[k])}</output>${o ? `<small>원래 ${show(k, o[k])}</small>` : ''}</div>`).join('');
+const bar = () => { const n = seen1.indexOf(d.id), at = i => seen1[i] ? `data-ad="edit" data-id="${seen1[i]}"` : 'disabled'; return `<div class="ebar"><button data-ad="back">목록으로</button>${n < 0 ? '' : `<span>${n + 1}/${seen1.length}</span><button ${at(n - 1)}>이전</button><button ${at(n + 1)}>다음</button>`}<button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '저장' : '캐릭터 추가'}</button><p id="aerr" class="err" role="alert"></p></div>`; };
+const html = () => `<div class="gtabs atabs" role="group" aria-label="운영 화면">${Object.entries({ hero: `캐릭터 <small>${Object.keys(E.HEROES).length}</small>`, foe: `몬스터 <small>${Object.keys(E.FOES).length}</small>`, ...(Cloud.on ? { mail: '우편 보내기' } : {}) }).map(([k, n]) => `<button data-atab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>${tab === 'mail' ? post() : open ? bar() + editor() : listing()}`;
 
 // ---- 모션과 효과 ----
 // 캐릭터 시트 384x240(48칸 가로 8, 세로 5줄), 효과 512x64(64칸 8개). 같은 비율로 확대한 그림도 받아 줄인다
@@ -260,14 +290,18 @@ async function save() {
     if (data.choke) data.cl = h.cl;   // 클래스 없이 온 질식 효과는 예전 것으로 보고 버리므로 함께 적는다
     if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); }
   }
-  if (foe) { data = { ...h }; if (h.name === E.FOENAME[foe]) delete data.name; if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); } }
-  try { await (Object.keys(data).length ? db.set(id, data) : db.del(id)); const n = h.name; d = blank(); src = null; note = ''; onChange('saved'); err(base || foe ? `${n} 수정 완료. 게임에 바로 반영됩니다.` : `${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 '받기'를 누르세요.`); }
+  if (foe) { const o = { name: E.FOENAME[foe], ...E.FOEBASE[foe] }; data = Object.fromEntries(Object.entries(h).filter(([k, v]) => v !== o[k])); if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); } }
+  try { await (Object.keys(data).length ? db.set(id, data) : db.del(id)); const n = h.name; d = { ...d, ...h, id, range: h.range || 0, An: h.An || '' }; if (!seen1.includes(id)) seen1 = []; src = null; note = ''; mark(); onChange('saved'); err(base || foe ? `${n} 수정 완료. 게임에 바로 반영됩니다.` : `${n} 저장 완료. 용병 구하기에 등장합니다. 바로 써 보려면 목록에서 받기를 누르세요.`); }
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
+const mark = () => { dirty = JSON.stringify(d); leave = ''; }, changed = () => open && JSON.stringify(d) !== dirty;
+// 고친 것을 저장하지 않고 떠나려 하면 한 번 묻는다
+const stay = to => { if (!changed() || leave === to) return false; leave = to; err('저장하지 않은 내용이 있습니다. 버리고 나가려면 한 번 더 누르세요.'); return true; };
 document.addEventListener('input', e => {
+  const q = e.target.dataset.q; if (q) { Q[tab][q] = e.target.value; lists(); return; }
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (f === 'to') { sure = false; return gdraw(''); } if (sure) { sure = false; $('[data-ad=gsend]').textContent = '우편 보내기'; $('#agmsg').textContent = gmsg = ''; } return; }
-  const m = /^a(name|hp|mp|atk|def|spd|w|cl|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
-  const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]);
+  const m = /^a(name|hp|mp|atk|def|spd|w|cl|choke|A|An|rare|range|trait)$/.exec(e.target.id); if (!m) return;
+  const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]); if ($('#apow')) $('#apow').innerHTML = power();
   if (k === 'cl') { d.choke = E.CLASS[d.cl].choke; $('#achk').innerHTML = chokes(); $('#aclfx').innerHTML = clfx(); } if (k === 'cl' || k === 'choke') $('#ackd').textContent = E.CHOKE[d.choke].desc;
 });
 document.addEventListener('change', e => {
@@ -281,6 +315,9 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   if (e.target.id === 'asheet' && opt.cell) { const c = e.target, r = c.getBoundingClientRect(), s = opt.cell * c.dataset.z; opt.x = Math.floor((e.clientX - r.left) * c.width / r.width / s); opt.y = Math.floor((e.clientY - r.top) * c.height / r.height / s); refresh(); return; }
+  const T = e.target.closest('[data-atab]')?.dataset.atab; if (T) { if (stay('tab' + T)) return; if (T !== tab) seen1 = []; tab = T; open = false; del = null; onChange('saved'); return; }
+  const S = e.target.closest('[data-seg]')?.dataset; if (S) { Q[tab][S.seg] = S.v; lists(); $(`[data-seg=${S.seg}][data-v="${S.v}"]`)?.focus(); return; }
+  if (e.target.closest('#adm')) open = false;
   const t = e.target.closest('[data-ad]'); if (!t) return; const a = t.dataset.ad, id = t.dataset.id;
   if (a === 'spr') { d.img = 'sprite:' + id; src = null; $('#atool').hidden = true; $('#aface').innerHTML = face(d.img); }
   if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = $('#o' + k).textContent = show(k, d[k]); } d.range = E.HEROES[id].range || 0; $('#arange').value = d.range; }
@@ -292,10 +329,13 @@ document.addEventListener('click', e => {
   if (a === 'bdel') { bag.splice(+id, 1); sure = false; gdraw(''); }
   if (a === 'gsend') mail();
   if (a === 'save') save();
-  if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
+  if (a === 'clear') { Q[tab] = { ...Q[tab], ...Object.fromEntries(Object.keys(Q[tab]).filter(k => k !== 'by').map(k => [k, ''])) }; onChange('saved'); }
+  if (a === 'back') { if (stay('back')) return; const id = d.id; open = false; onChange('saved'); $(`[data-row="${id}"]`)?.scrollIntoView({ block: 'center' }); }
+  if (a === 'new') { d = blank(); src = null; note = ''; open = true; mark(); onChange('saved'); scrollTo(0, 0); }
+  if (a === 'edit' && open && stay(id)) return;
   if (a === 'give') onChange('give', id);
-  if (a === 'edit' && E.foeOf(id)) { const k = E.foeOf(id); d = { ...blank(), img: Art.custom[k] || '', ...(looks[k] || Art.moving()[k]), name: E.FOES[k].name, id }; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
-  else if (a === 'edit') { d = { ...blank(), ...E.HEROES[E.baseOf(id) || id], id }; d.range ||= 0; src = null; note = ''; onChange('saved'); scrollTo(0, 0); }
+  if (a === 'edit' && E.foeOf(id)) { const k = E.foeOf(id); d = { ...blank(), img: Art.custom[k] || '', ...(looks[k] || Art.moving()[k]), name: E.FOES[k].name, ...Object.fromEntries(Object.keys(E.FOEBASE[k]).map(x => [x, E.FOES[k][x]])), id }; src = null; note = ''; open = true; mark(); onChange('saved'); scrollTo(0, 0); }
+  else if (a === 'edit') { d = { ...blank(), ...E.HEROES[E.baseOf(id) || id], id }; d.range ||= 0; src = null; note = ''; open = true; mark(); onChange('saved'); scrollTo(0, 0); }
   if (a === 'del') {
     if (del !== id) { del = id; lists(); return; }
     del = null; db.del(id).then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });

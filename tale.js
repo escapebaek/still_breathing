@@ -15,20 +15,21 @@ const TALE = [
   { art: () => `<i class="bg brick" style="background-image:url(${Art.prop('wall')})"></i>` + sp('rog', 34, 42, 30) + sp('mag', 52, 42, 30, 'flip') + pr('table', 20, 6, 52) + sp('war', 8, 8, 34) + sp('cle', 72, 8, 34, 'flip'), c: 'warm', t: ['선금은 이미 장비값으로 다 썼다. 용을 잡지 못하면 담보로 잡힌 이 주점도, 이 골짜기도 끝이다.', '계약서에 남은 이름은 당신뿐. 곁에는 출정에서 빠졌던 신참 네 명이 있다.'] },
   { art: () => gods, c: 'dream', t: ['그날 밤, 꿈에서 두 목소리를 들었다.', '<b class="gold">“숨을 아껴 두렴. 이제 한 해 남았단다.”</b>', '<b class="bad">“이번에는 누가 굴리게 될까?”</b>'] },
 ];
-let box = null, at = 0, end = null, timer = 0, due = 0, left = 0, held = false;   // due: 다음 장면으로 넘어갈 시각, left: 멈췄을 때 남은 시간, held: 사용자가 멈춤
+const scene = s => s.art ? s : { ...s, art: () => bg(s.bg) + s.who.map(a => sp(...a)).join('') };   // season.js의 장면은 그림과 자리만 적혀 있다
+let list = TALE, name = '', box = null, at = 0, end = null, timer = 0, due = 0, left = 0, held = false;   // due: 다음 장면으로 넘어갈 시각, left: 멈췄을 때 남은 시간, held: 사용자가 멈춤
 const span = s => 2200 + s.t.join('').replace(/<[^>]*>/g, '').length * 65;          // 글이 길수록 오래 보여준다
 function run() { clearTimeout(timer); box.classList.remove('held'); due = Date.now() + left; timer = setTimeout(() => step('next'), left); }
 function halt() { clearTimeout(timer); left = Math.max(600, due - Date.now()); box.classList.add('held'); }
 function draw() {
-  const s = TALE[at];
+  const s = scene(list[at]);
   box.innerHTML = `<div class="art ${s.c || ''}">${s.art()}</div><div class="say" aria-live="polite">${s.t.map((x, i) => `<p style="animation-delay:${.15 + i * .9}s">${x}</p>`).join('')}</div>
-  <div class="ctl"><button data-tale="skip">건너뛰기</button><span aria-label="${TALE.length}장면 중 ${at + 1}번째">${TALE.map((_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join('')}</span><button data-tale="hold" aria-pressed="${held}">${held ? '계속' : '멈춤'}</button></div>`;
+  <div class="ctl"><button data-tale="skip">건너뛰기</button><span aria-label="${list.length}장면 중 ${at + 1}번째">${list.map((_, i) => `<i class="${i < at ? 'on' : i === at ? 'now' : ''}"></i>`).join('')}</span><button data-tale="hold" aria-pressed="${held}">${held ? '계속' : '멈춤'}</button></div>`;
   left = span(s); box.style.setProperty('--d', left + 'ms'); if (held) { due = Date.now() + left; halt(); } else run();
 }
 const rest = v => document.querySelectorAll('header, main, #tip').forEach(e => e.inert = v);   // 이야기가 떠 있는 동안 뒤쪽 단추를 잠근다
-function open(done) { end = done; if (box) return; at = 0; box = document.createElement('div'); box.className = 'tale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', '시작 이야기'); document.body.append(box); rest(true); held = false; draw(); box.tabIndex = -1; box.focus({ preventScroll: true }); }
+function open(done, L = TALE, title = '시작 이야기') { if (box) return; end = done; list = L; name = title; at = 0; box = document.createElement('div'); box.className = 'tale'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', name); document.body.append(box); rest(true); held = false; draw(); box.tabIndex = -1; box.focus({ preventScroll: true }); }
 function close() { if (!box) return; clearTimeout(timer); box.remove(); box = null; rest(false); }
-function step(k) { if (!box) return; if (k === 'hold') { held = !held; held ? halt() : run(); const b = box.querySelector('[data-tale=hold]'); b.textContent = held ? '계속' : '멈춤'; b.setAttribute('aria-pressed', held); return; } if (k === 'next' && at < TALE.length - 1) { at++; draw(); } else { close(); end(); } }
+function step(k) { if (!box) return; if (k === 'hold') { held = !held; held ? halt() : run(); const b = box.querySelector('[data-tale=hold]'); b.textContent = held ? '계속' : '멈춤'; b.setAttribute('aria-pressed', held); return; } if (k === 'next' && at < list.length - 1) { at++; draw(); } else { close(); end(); } }
 document.addEventListener('keydown', e => { if (!box) return; if (e.key === 'Escape') step('skip'); else if (e.target === box && ['Enter', ' ', 'ArrowRight'].includes(e.key)) { e.preventDefault(); step('next'); } });
 document.addEventListener('visibilitychange', () => { if (box && !held) document.hidden ? halt() : run(); });   // 다른 창을 보는 동안은 넘어가지 않는다
 return { open, close, step, get on() { return !!box; } };
