@@ -351,6 +351,7 @@ function sync(g) {
   const b = g.battle; if (b && (b.v !== 4 || b.run && !r || b.heroes.some(u => !all.includes(u.id)) || b.foes.some(f => !FOES[f.kind]))) g.battle = null;
   if (g.battle) g.battle.bench = (g.battle.bench || []).filter(h => all.includes(h));
   if (r?.phase === 'fight' && !g.battle) r.phase = 'path';
+  if (r && r.phase !== 'end' && r.s !== SEASON.id) { endRun(g, 'home'); r.end.moved = 1; if (g.battle?.run) g.battle = null; }   // 달이 바뀌었다. 모은 골드는 모두 준다
   return g;
 }
 // slot 자리에 넣는다. 그 자리에 있던 용병은 빠지고, 이미 파티에 있던 용병이면 자리를 서로 바꾼다. 맨 끝 다음 자리면 새로 들어간다
@@ -542,7 +543,7 @@ function unit(g, id, run) {
   return u;
 }
 // 이번(전리품을 고르는 중이면 다음) 전투에 설 수 있는 사람 수
-const slots = g => { const r = g.run; return r && r.phase !== 'end' && r.n + (r.phase === 'loot') >= WIDE ? FIELD + 1 : FIELD; };
+const slots = g => { const r = g.run; return r && r.phase !== 'end' && isLong(r) ? LONG.party : r && r.phase !== 'end' && r.n + (r.phase === 'loot') >= WIDE ? FIELD + 1 : FIELD; };
 // 다음 전투에 설 용병들. 지난번에 싸웠거나 골라 둔 용병부터
 const lineup = (g, party) => { const last = g.line || []; return [...party.filter(h => last.includes(h)), ...party.filter(h => !last.includes(h))].slice(0, slots(g)); };
 // 원정 길 위에서 다음 전투에 설 용병을 바꾼다
@@ -610,19 +611,31 @@ function settle(g, s) {
 function again(g) { const b = g.battle; if (!b?.over || b.over.win || b.run && g.run.phase === 'end') return false; b.over = b.event = b.rep = null; b.go = false; return true; }
 // ---- 원정 ---- 10칸을 이어서 간다. 체력과 숨이 다음 칸으로 이어지고, 전리품은 그 원정에서만 쓴다
 // g.run = { n: 지금 칸(1부터), phase: path|fight|loot|camp|event|end, party, base: 출발할 때의 능력치, st: 남은 체력과 숨의 비율, sk: 쓸 수 있는 스킬, bag: 전리품 개수 }
-const cell = (name, scene, kinds, pow, sets) => ({ name, scene, kinds, pow, sets });
-const ROAD = [
-  cell('숲 어귀', 0, ['fight'], 1.4, [['slime', 'slime', 'slime', 'slime'], ['slime', 'slime', 'slime', 'bat']]),
-  cell('박쥐 굴', 1, ['fight'], 1.48, [['bat', 'bat', 'bat', 'slime', 'slime'], ['goblin', 'slime', 'slime', 'bat']]),
-  cell('갈림길', 3, ['fight', 'event'], 1.53, [['goblin', 'goblin', 'slime', 'bat'], ['goblin', 'goblin', 'goblin']]),
-  cell('고블린 야영지', 3, ['fight'], 1.29, [['goblin', 'goblin', 'goblin', 'bat', 'bat'], ['skel', 'skel', 'slime', 'slime']]),
-  cell('골렘의 문', 2, ['boss'], 1.18, [['golem', 'slime', 'slime']]),
-  cell('꺼져 가는 모닥불', 3, ['camp']),
-  cell('잊힌 묘지', 4, ['fight'], 2.0, [['skel', 'skel', 'goblin', 'goblin', 'bat'], ['skel', 'skel', 'skel', 'bat']]),
-  cell('무너진 예배당', 4, ['elite', 'event'], 2.25, [['skel', 'skel', 'skel', 'goblin', 'goblin']]),
-  cell('마지막 모닥불', 3, ['camp']),
-  cell('용의 둥지', 5, ['boss'], 1.84, [['dragon', 'bat', 'bat', 'bat']]),
-];
+const SEASON = root.Season, ROAD = SEASON.road;
+for (const C of [...ROAD, ...SEASON.deep.zones]) for (const k of [...(C.sets || []).flat(), ...(C.elite || []), ...(C.boss || [])]) delete FOES[k].wait;   // 이번 달에 나오는 몬스터
+// 대원정: 100층. 다섯 명이 가고, 언제 물러나도 그때까지의 보상을 모두 받는다. 전멸하면 절반이고 죽지는 않는다
+// pow, grow: n층의 세기 = pow * grow^(n-1). loot: 몇 층마다 전리품을 고르는가, gold: 100층을 깼을 때 더 주는 골드
+const LONG = { floors: 100, party: 5, pow: 1, grow: 1.0237, elite: 1.08, boss: 1.12, loot: 5, prize: 10000, keep: 0.5 };
+// 대원정의 두 번째 구역부터 열 층마다 하나씩 걸리는 저주. 같은 것이 잇달아 나오지는 않는다
+const CURSES = {
+  bone: { name: '단단한 뼈', desc: '적의 체력 +30%', hp: 1.3 },
+  hunger: { name: '굶주림', desc: '적의 공격 +25%', atk: 1.25 },
+  haste: { name: '서두르는 발소리', desc: '적의 공격 속도 +20%', spd: 1.2 },
+  shroud: { name: '두꺼운 수의', desc: '적의 방어 +15', def: 15 },
+  foul: { name: '썩은 공기', desc: '이긴 뒤 체력과 숨을 절반만 회복한다', rest: 0.5 },
+  hush: { name: '고요', desc: '아무 일도 일어나지 않는다' },
+};
+const isLong = r => r?.mode === 'long', lenOf = r => isLong(r) ? LONG.floors : ROAD.length;
+function floor(n) {
+  const Z = SEASON.deep.zones[Math.floor((n - 1) / 10)], k = n % 10 === 0 ? 'boss' : n % 10 === 5 ? 'elite' : 'fight';
+  return { name: Z.name, scene: Z.scene, kinds: [k], sets: k === 'fight' ? Z.sets : [Z[k]], t: LONG.pow * LONG.grow ** (n - 1) * (LONG[k] || 1) };
+}
+const cellOf = (r, n = r.n) => isLong(r) ? floor(n) : ROAD[n - 1];
+// 적 조합의 무게. 체력과 방어를 합친 버티는 힘과 초당 피해를 곱한 값이라, 칸의 세기를 이것으로 나누면 어떤 조합이든 비슷하게 어렵다
+const mass = L => Math.sqrt(L.reduce((n, k) => n + FOES[k].hp * (FOES[k].boss ? 0.8 : 1) * (1 + FOES[k].def / 60), 0) * L.reduce((n, k) => n + FOES[k].atk * FOES[k].spd, 0)) / 100;
+// 이야기. open: 열린 것, seen: 본 것. 달이 바뀌면 처음부터
+const story = g => g.story?.s === SEASON.id ? g.story : (g.story = { s: SEASON.id, open: [], seen: [] });
+const reveal = (g, k) => { const S = story(g); k = String(k); if (SEASON.tales[k] && !S.open.includes(k)) S.open.push(k); };
 const RUN = { pow: 0.96, lives: 3, heal: 0.12, air: 0.1, camp: 0.4, keep: 0.5, crowd: 0.028, wide: 1.17 };   // pow: 원정 전체 적의 세기, lives: 전멸해도 되는 횟수, keep: 전멸했을 때 남는 골드
 const BOONS = {
   atk: { name: '핏빛 숫돌', ic: 'atk', desc: '공격 +12%' },
@@ -640,36 +653,46 @@ const clamp = v => Math.max(0, Math.min(1, v));
 const each = (r, f) => r.party.forEach(h => f(r.st[h], h));
 const runStats = (g, h) => { const r = g.run, s = r.base[h], n = k => r.bag[k] || 0;
   return { ...s, hp: Math.round(s.hp * 1.15 ** n('hp')), atk: Math.round(s.atk * 1.12 ** n('atk')), def: s.def + 5 * n('def'), spd: r3(s.spd * 1.08 ** n('spd')) }; };
-function arrive(g, n, rnd) { const r = g.run, C = ROAD[n - 1]; r.n = n; r.phase = 'path'; r.foes = C.sets ? any(C.sets, rnd) : null; }
-function startRun(g, rnd = Math.random) {
-  const P = ready(g); if (g.run || g.battle || !P.length) return null;
+function arrive(g, n, rnd) { const r = g.run, C = cellOf(r, n); if (!isLong(r)) reveal(g, n - 1); r.n = n; if (isLong(r) && n > 1 && n % 10 === 1) r.curse = any(Object.keys(CURSES).filter(k => k !== r.curse), rnd); r.phase = 'path'; r.foes = C.sets ? any(C.sets, rnd) : null; }
+// mode: 'long'이면 대원정. 파티의 앞에서부터 다섯 명이 간다
+function startRun(g, rnd = Math.random, mode = '') {
+  const P = mode === 'long' ? ready(g).slice(0, LONG.party) : ready(g); if (g.run || g.battle || !P.length) return null;
   const all = f => Object.fromEntries(P.map(h => [h, f(h)]));
-  g.run = { party: P, base: all(h => stats(g, h)), st: all(() => ({ hp: 1, mp: 1 })), sk: all(h => ({ ...g.heroes[h].sk })), bag: {}, gold: 0, news: [], left: 0, lives: RUN.lives };
+  g.run = { party: P, base: all(h => stats(g, h)), st: all(() => ({ hp: 1, mp: 1 })), sk: all(h => ({ ...g.heroes[h].sk })), bag: {}, gold: 0, news: [], left: 0, lives: RUN.lives, s: SEASON.id, ...(mode === 'long' ? { mode } : {}) };
+  if (mode === 'long') reveal(g, 'in');
   arrive(g, 1, rnd);
   return g.run;
 }
 const runGold = (n, kind) => n === ROAD.length ? 1300 : (150 + 35 * n) * (kind === 'fight' ? 1 : 2);
+const floorGold = n => (30 + 4 * n) * (n % 10 === 0 ? 5 : n % 10 === 5 ? 2 : 1) + (n === LONG.floors ? LONG.prize : 0);   // 대원정의 층마다 받는 골드
+const floorXp = n => 10 + Math.floor(n / 4), floorRec = n => 10 + Math.floor(n * 0.3);
 function offer(r, n, rnd) { r.phase = 'loot'; r.left = n; r.offer = Object.keys(BOONS).map(k => [rnd(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(x => x[1]); }
 // 갈 곳을 고른다. kind는 그 칸의 kinds 중 하나
 function enter(g, kind, rnd = Math.random) {
-  const r = g.run, C = r && ROAD[r.n - 1]; if (!r || r.phase !== 'path' || !C.kinds.includes(kind)) return null;
+  const r = g.run, C = r && cellOf(r); if (!r || r.phase !== 'path' || !C.kinds.includes(kind)) return null;
   r.news = []; r.kind = kind;
   if (kind === 'camp' || kind === 'event') { r.phase = kind; return r; }
   r.phase = 'fight';
-  const b = spawn(g, { foes: r.foes, pow: C.pow * RUN.pow * crowd(r.party.length, r.n) }, C.scene, r.party, true, rnd);
-  Object.assign(b, { run: true, title: `${r.n}/${ROAD.length} ${C.name}`, hold: 1.5 * (r.bag.slow || 0) });
+  const b = spawn(g, { foes: r.foes, pow: C.t / mass(r.foes) * (isLong(r) ? 1 : RUN.pow * crowd(r.party.length, r.n)) }, C.scene, r.party, true, rnd);
+  const K = CURSES[r.curse]; if (K) for (const f of b.foes) { f.hp = f.max = Math.round(f.max * (K.hp || 1)); f.atk *= K.atk || 1; f.spd *= K.spd || 1; f.def += K.def || 0; }
+  Object.assign(b, { run: true, title: `${r.n}/${lenOf(r)} ${C.name}`, hold: 1.5 * (r.bag.slow || 0) });
   return r;
 }
 // 지면 기회를 하나 잃고 같은 전투를 다시 차릴 수 있다. 마지막 기회에서 지면 원정이 끝나고 그 전투에서 싸운 용병이 영구 사망한다. 대기석의 용병은 살아서 돌아온다
 function afterFight(g, win) {
-  const b = g.battle, r = g.run, gold = win ? runGold(r.n, r.kind) : 0, rnd = Math.random;
+  const b = g.battle, r = g.run, long = isLong(r), gold = win ? long ? floorGold(r.n) : runGold(r.n, r.kind) : 0, rnd = Math.random;
   if (!win) { r.lives--; b.over = { win, gold, left: r.lives }; if (r.lives <= 0) endRun(g, 'lost'); return; }
-  r.gold += gold; b.over = { win, gold, ...train(g, roadXp(r.n, r.kind), ROADREC) };
+  r.gold += gold; b.over = { win, gold, ...(long ? train(g, floorXp(r.n), floorRec(r.n)) : train(g, roadXp(r.n, r.kind), ROADREC)) };
+  const Q = CURSES[r.curse]?.rest || 1;
   b.rep.forEach(u => { const s = r.st[u.id];
     if (u.hp <= 0) { s.hp = 0; s.mp = 0.5; r.news.push(`${g.heroes[u.id].name}: 체력 1로 겨우 돌아왔다`); }   // 0이면 다음 전투를 체력 1로 시작한다
-    else { s.hp = clamp(u.hp + RUN.heal + 0.08 * (r.bag.heal || 0)); s.mp = clamp(u.br + RUN.air + 0.2 * (r.bag.air || 0)); } });
+    else { s.hp = clamp(u.hp + Q * (RUN.heal + 0.08 * (r.bag.heal || 0))); s.mp = clamp(u.br + Q * (RUN.air + 0.2 * (r.bag.air || 0))); } });
   b.bench.forEach(h => { const s = r.st[h]; s.hp = clamp(s.hp + RUN.heal); s.mp = clamp(s.mp + RUN.air); });
-  if (r.n === ROAD.length) return endRun(g, 'won');
+  if (r.n === lenOf(r)) return endRun(g, 'won');
+  if (long) {
+    if (r.kind === 'boss') { each(r, s => { s.hp = clamp(s.hp + RUN.camp); s.mp = 1; }); r.news.push('보스를 쓰러뜨리고 한숨 돌렸다. 모두 체력 40%와 숨 전부 회복'); }
+    return r.n % LONG.loot === 0 ? offer(r, 1, rnd) : arrive(g, r.n + 1, rnd);
+  }
   offer(r, r.kind === 'fight' ? 1 : 2, rnd);
 }
 function takeLoot(g, k, rnd = Math.random) {
@@ -708,13 +731,14 @@ function bury(g, ids, at) {
   g.dead = g.dead.slice(-60);
   const b = g.battle; sync(g); g.battle = b;   // 끝난 전투의 결과 화면은 남겨 둔다
 }
-// how: won, home(스스로 돌아옴), lost(전멸), fled(전투 중 후퇴)
+// how: won, home(스스로 돌아옴), lost(전멸), fled(전투 중 후퇴). 대원정은 후퇴해도 모두 받고, 전멸해도 죽지 않는다
 function endRun(g, how) {
   const r = g.run; if (!r || r.phase === 'end') return;
-  const gold = Math.round(r.gold * (how === 'won' || how === 'home' ? 1 : RUN.keep)), S = g.runs ||= { n: 0, won: 0, best: 0 };
-  g.gold += gold; S.n++; if (how === 'won') S.won++; S.best = Math.max(S.best, how === 'won' ? ROAD.length : r.n - 1);
+  const long = isLong(r), all = how === 'won' || how === 'home' || long && how === 'fled', gold = Math.round(r.gold * (all ? 1 : long ? LONG.keep : RUN.keep)), S = g[long ? 'longs' : 'runs'] ||= { n: 0, won: 0, best: 0 };
+  g.gold += gold; S.n++; if (how === 'won') S.won++; S.best = Math.max(S.best, how === 'won' ? lenOf(r) : r.n - 1);
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
-  if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
+  if (how === 'won') { reveal(g, long ? 'out' : ROAD.length); if (long) { (g.goods ||= {}).skin = (g.goods.skin || 0) + 1; r.end.skin = 1; } }
+  if (how === 'lost' && !long) { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
