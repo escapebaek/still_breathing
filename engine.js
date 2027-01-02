@@ -168,7 +168,7 @@ const FOES = {
   golem: { name: '바위골렘', hp: 330, atk: 33, def: 30, spd: 0.4, boss: 1, trait: 'boss' },
   dragon: { name: '붉은 용', hp: 620, atk: 40, def: 24, spd: 0.6, boss: 1, trait: 'boss', luck: -2 },
 };
-// 몬스터의 이름과 그림은 운영 화면에서 바꿀 수 있다. 서버에는 'cfoe' + 몬스터 아이디로 바뀐 값만 저장한다. 능력치는 바꾸지 않는다
+// 몬스터의 이름, 그림, 능력치, 성향은 운영 화면에서 바꿀 수 있다. 서버에는 'cfoe' + 몬스터 아이디로 바뀐 값만 저장한다. 아래 값은 원래 값이고, 이 값은 세기 1일 때다
 // 아직 나오지 않는 몬스터. 그림, 이름, 성향만 정해 두고 능력치는 등급별 기본값을 쓴다 (1~3 일반, 4 보스). 스테이지를 만들 때 위로 옮기며 따로 정한다
 const RANK = { 1: { hp: 60, atk: 15, def: 3, spd: 0.5 }, 2: { hp: 85, atk: 20, def: 8, spd: 0.5 }, 3: { hp: 120, atk: 27, def: 14, spd: 0.48 }, 4: { hp: 420, atk: 36, def: 26, spd: 0.5, boss: 1 } };
 `rat 굶주린_쥐 1 wild|raven 까마귀 1 fly|wasp 붉은_말벌 1 fly|snake 살무사 1 hunt|spider 독거미 1 hunt|toad 늪두꺼비 1 wild|worm 피거머리 1 wild|jelly 푸른젤리 1 wild|kobold 코볼트 1 hunt|shroom 독버섯 1 wild|imp 그림자_임프 1 hunt|eye 떠도는_눈 1 fly|skull 떠도는_해골 1 fly
@@ -176,9 +176,12 @@ wolf 잿빛_늑대 2 hunt|scorp 왕전갈 2 wild|bear 회색_곰 2 wild|hobgob �
 orcwar 오크_전사 3 guard|ogre 오우거 3 wild|troll 트롤 3 wild|wight 망령_기사 3 guard|vampire 흡혈귀 3 hunt|necro 강령술사 3 hunt|dknight 죽음의_기사 3 guard|reddev 붉은_악마 3 hunt|icedev 얼음_악마 3 guard|hellkni 지옥_기사 3 guard|gargoyl 가고일 3 guard|treant 고목_괴물 3 guard|horror 이름_없는_것 3 wild|death 침묵의_망령 3 fly|hbeast 뿔_악마 3 wild|nmare 악몽마 3 hunt|heretic 타락한_사제 3 hunt
 minotau 미노타우로스 4 boss|cyclops 외눈_거인 4 boss|giant 서리_거인 4 boss|lich 리치 4 boss|fiend 지옥_군주 4 boss|irongol 강철_골렘 4 boss|beast 붉은_야수 4 boss|hydra 히드라 4 boss|bonedra 뼈_용 4 boss|icedra 서리_용 4 boss|shadra 그림자_용 4 boss|demon 사슬_악마 4 boss`.split(/[|\n]/).forEach(t => { const [k, name, rank, trait] = t.split(' '); FOES[k] = { name: name.replaceAll('_', ' '), ...RANK[rank], trait, wait: 1 }; });
 const FOENAME = Object.fromEntries(Object.entries(FOES).map(([k, f]) => [k, f.name])), foeOf = id => { const k = /^cfoe([a-z]{3,8})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(FOENAME, k || '') ? k : null; };
+const FOEBASE = Object.fromEntries(Object.entries(FOES).map(([k, { hp, atk, def, spd, trait }]) => [k, { hp, atk, def, spd, trait }])), FOELIMIT = { hp: [20, 1500], atk: [5, 120], def: [0, 90], spd: [0.2, 1.5] };
 function cleanFoe(r) {
   const k = foeOf(r?.id); if (!k) return null;
-  const f = { name: text(r.name, 10) || FOENAME[k] };
+  const f = { name: text(r.name, 10) || FOENAME[k], ...FOEBASE[k] };
+  for (const s in FOELIMIT) { const v = r[s], [a, b] = FOELIMIT[s]; if (typeof v === 'number' && isFinite(v)) f[s] = Math.min(b, Math.max(a, s === 'spd' ? Math.round(v * 1000) / 1000 : Math.round(v))); }
+  if (!FOES[k].boss && ['wild', 'fly', 'hunt', 'guard'].includes(r.trait)) f.trait = r.trait;
   if (r.img) { if (!picOk(r.img)) return null; f.img = r.img; }
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { f.sheet = r.sheet; f.rows = r.rows; }
   return f;
@@ -613,7 +616,7 @@ function again(g) { const b = g.battle; if (!b?.over || b.over.win || b.run && g
 // g.run = { n: 지금 칸(1부터), phase: path|fight|loot|camp|event|end, party, base: 출발할 때의 능력치, st: 남은 체력과 숨의 비율, sk: 쓸 수 있는 스킬, bag: 전리품 개수 }
 const SEASON = root.Season, ROAD = SEASON.road;
 for (const C of [...ROAD, ...SEASON.deep.zones]) for (const k of [...(C.sets || []).flat(), ...(C.elite || []), ...(C.boss || [])]) delete FOES[k].wait;   // 이번 달에 나오는 몬스터
-// 대원정: 100층. 다섯 명이 가고, 언제 물러나도 그때까지의 보상을 모두 받는다. 전멸하면 절반이고 죽지는 않는다
+// 대원정: 100층. 다섯 명이 가고, 언제 물러나도 그때까지의 보상을 모두 받는다. 마지막 기회에서 전멸하면 절반만 받고 싸운 다섯 명이 영구 사망한다
 // pow, grow: n층의 세기 = pow * grow^(n-1). loot: 몇 층마다 전리품을 고르는가, gold: 100층을 깼을 때 더 주는 골드
 const LONG = { floors: 100, party: 5, pow: 1, grow: 1.0237, elite: 1.08, boss: 1.12, loot: 5, prize: 10000, keep: 0.5 };
 // 대원정의 두 번째 구역부터 열 층마다 하나씩 걸리는 저주. 같은 것이 잇달아 나오지는 않는다
@@ -631,8 +634,16 @@ function floor(n) {
   return { name: Z.name, scene: Z.scene, kinds: [k], sets: k === 'fight' ? Z.sets : [Z[k]], t: LONG.pow * LONG.grow ** (n - 1) * (LONG[k] || 1) };
 }
 const cellOf = (r, n = r.n) => isLong(r) ? floor(n) : ROAD[n - 1];
-// 적 조합의 무게. 체력과 방어를 합친 버티는 힘과 초당 피해를 곱한 값이라, 칸의 세기를 이것으로 나누면 어떤 조합이든 비슷하게 어렵다
-const mass = L => Math.sqrt(L.reduce((n, k) => n + FOES[k].hp * (FOES[k].boss ? 0.8 : 1) * (1 + FOES[k].def / 60), 0) * L.reduce((n, k) => n + FOES[k].atk * FOES[k].spd, 0)) / 100;
+// 적 조합의 무게. 원래 능력치로 잰다. 그래서 운영 화면에서 몬스터를 강하게 고치면 그만큼 실제로 어려워진다. 체력과 방어를 합친 버티는 힘과 초당 피해를 곱한 값이라, 칸의 세기를 이것으로 나누면 어떤 조합이든 비슷하게 어렵다
+const mass = L => Math.sqrt(L.reduce((n, k) => n + FOEBASE[k].hp * (FOES[k].boss ? 0.8 : 1) * (1 + FOEBASE[k].def / 60), 0) * L.reduce((n, k) => n + FOEBASE[k].atk * FOEBASE[k].spd, 0)) / 100;
+// 몬스터가 나오는 곳과 그곳의 세기 [가장 약할 때, 가장 강할 때]. 원정은 네 명이 떠났을 때의 값
+const sights = k => {
+  const L = [], add = (kind, at, P) => P.length && L.push({ kind, at, pow: [Math.min(...P), Math.max(...P)] }), has = S => S.filter(x => x.includes(k));
+  STAGES.forEach((S, i) => S.foes.includes(k) && add('prac', `연습 ${i + 1}. ${S.name}`, [S.pow]));
+  ROAD.forEach((C, i) => add('run', `원정 ${i + 1}번째 칸, ${C.name}`, has(C.sets || []).map(x => C.t / mass(x) * RUN.pow)));
+  SEASON.deep.zones.forEach((Z, z) => { const P = [], N = []; for (let n = z * 10 + 1; n <= z * 10 + 10; n++) { const C = floor(n); has(C.sets).forEach(x => { P.push(C.t / mass(x)); N.push(n); }); } add('long', `대원정 ${N[0]}${N.at(-1) > N[0] ? `~${N.at(-1)}` : ''}층, ${Z.name}`, P); });
+  return L;
+};
 // 이야기. open: 열린 것, seen: 본 것. 달이 바뀌면 처음부터
 const story = g => g.story?.s === SEASON.id ? g.story : (g.story = { s: SEASON.id, open: [], seen: [] });
 const reveal = (g, k) => { const S = story(g); k = String(k); if (SEASON.tales[k] && !S.open.includes(k)) S.open.push(k); };
@@ -725,20 +736,20 @@ function search(g, look, rnd = Math.random) {
   return r;
 }
 // 영구 사망. 이름, 강화, 스킬, 경험치는 g.dead에 남겨 둔다 (나중에 부활 티켓으로 되살릴 때 쓴다). 장비는 돌려받는다. 남은 용병이 모자라면 신병이 채운다
-function bury(g, ids, at) {
+function bury(g, ids, at, deep) {
   g.dead ||= [];
-  for (const id of ids) { const { job, name, lv, sk, xp } = g.heroes[id]; g.dead.push({ id, job, name, lv, sk, xp: xp || 0, at }); delete g.heroes[id]; }
+  for (const id of ids) { const { job, name, lv, sk, xp } = g.heroes[id]; g.dead.push({ id, job, name, lv, sk, xp: xp || 0, at, ...(deep ? { deep: 1 } : {}) }); delete g.heroes[id]; }
   g.dead = g.dead.slice(-60);
   const b = g.battle; sync(g); g.battle = b;   // 끝난 전투의 결과 화면은 남겨 둔다
 }
-// how: won, home(스스로 돌아옴), lost(전멸), fled(전투 중 후퇴). 대원정은 후퇴해도 모두 받고, 전멸해도 죽지 않는다
+// how: won, home(스스로 돌아옴), lost(전멸), fled(전투 중 후퇴). 대원정은 싸우다 후퇴해도 모두 받는다
 function endRun(g, how) {
   const r = g.run; if (!r || r.phase === 'end') return;
   const long = isLong(r), all = how === 'won' || how === 'home' || long && how === 'fled', gold = Math.round(r.gold * (all ? 1 : long ? LONG.keep : RUN.keep)), S = g[long ? 'longs' : 'runs'] ||= { n: 0, won: 0, best: 0 };
   g.gold += gold; S.n++; if (how === 'won') S.won++; S.best = Math.max(S.best, how === 'won' ? lenOf(r) : r.n - 1);
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'won') { reveal(g, long ? 'out' : ROAD.length); if (long) { (g.goods ||= {}).skin = (g.goods.skin || 0) + 1; r.end.skin = 1; } }
-  if (how === 'lost' && !long) { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
+  if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n, long); }
 }
-root.Engine = { SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, FOEBASE, FOELIMIT, sights, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
