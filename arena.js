@@ -6,10 +6,11 @@ const cube = (c, r) => [c - (r - (r & 1)) / 2, r];
 function dist(a, b) { const [q, r] = cube(a.c, a.r), [s, t] = cube(b.c, b.r), x = q - s, y = r - t; return (Math.abs(x) + Math.abs(y) + Math.abs(x + y)) / 2; }
 const near = (c, r) => (r & 1 ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]] : [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]]).map(([x, y]) => [c + x, r + y]).filter(([x, y]) => x >= 0 && x < W && y >= 0 && y < H);
 function start(b) {
-  const s = { t: 0, units: [], ev: [], over: null, event: b.event?.k || null }, K = E.kins(b.heroes.map(h => h.job));
+  const s = { t: 0, units: [], ev: [], over: null, event: b.event?.k || null }, m = E.mods(b.heroes.map(h => h.job));
+  s.regen = m.regen;
   const add = o => s.units.push({ cd: 0.4, sk: 1, step: 0, stun: 0, sh: 0, buffs: {}, hits: 0, struck: 0, kills: 0, dealt: 0, healed: 0, chokes: 0, oops: 0, i: s.units.length, ...o });
-  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, hp: h.hp, max: h.max, atk: h.atk, def: h.def + (K.includes('war') ? 10 : 0), rate: h.spd * E.PACE * (K.includes('rog') ? 1.15 : 1) * (h.pk?.includes('quick') ? 1.18 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR.back * (K.includes('mag') ? 1.4 : 1), sh: (h.sh || 0) + (h.pk?.includes('hide') ? Math.round(h.max * 0.18) : 0), pk: h.pk || [], choke: E.HEROES[h.job].choke,
-    skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: h.pk?.includes('thrift') ? Math.round(S.cost * 9) / 10 : S.cost, mult: S.mult || 1, shield: S.shield, pw: h.pk?.includes('keen') ? 1.12 : 1 }; }) });
+  for (const h of b.heroes) add({ id: h.id, side: 'hero', kind: h.job, name: h.name, c: h.c, r: h.r, hp: Math.max(1, Math.round(h.hp * m.start)), max: h.max, atk: h.atk * m.atk, def: h.def + m.def, rate: h.spd * E.PACE * m.rate * (h.pk?.includes('quick') ? 1.18 : 1), range: E.rangeOf(h.job), br: h.br, maxbr: h.mp, air: AIR.back * m.air, leak: m.leak, taken: m.taken, low: m.low, cpw: m.pw, sh: (h.sh || 0) + (h.pk?.includes('hide') ? Math.round(h.max * 0.18) : 0), pk: h.pk || [], choke: E.HEROES[h.job].choke,
+    skills: ['A'].filter(k => h.sk[k]).map(k => { const S = E.skillOf(h.job, k); return { slot: k, id: S.id, name: S.name, cost: h.pk?.includes('thrift') ? Math.round(S.cost * 9) / 10 : S.cost, mult: S.mult || 1, shield: S.shield, pw: m.pw * (h.pk?.includes('keen') ? 1.12 : 1) }; }) });
   for (const f of b.foes) add({ ...f, side: 'foe', rate: f.spd * E.PACE, range: f.kind === 'dragon' ? 3 : 1, sk: 5, buffs: b.hold ? { frozen: b.hold } : {} });
   return s;
 }
@@ -30,11 +31,11 @@ const calm = (s, u) => u.side === 'hero' && !mad(s, u) && u.br >= u.maxbr * E.CA
 // 피해 = 공격 × 배수 × 60 ÷ (60 + 상대 방어). pierce면 방어를 무시한다. 방어막이 먼저 깎이고 남은 만큼 체력이 준다
 function hurt(s, u, t, mult, pierce, air = 1) {
   if (t.hp <= 0) return;
-  const n = Math.max(1, Math.round(u.atk * mult * fervor(s, u, t) * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : soak(t.def)) * (mad(s, t) ? 1.5 : 1) * (calm(s, u) ? 1 + E.CALM.hit : 1) * (calm(s, t) ? 1 - E.CALM.guard : 1)));
+  const n = Math.max(1, Math.round(u.atk * mult * fervor(s, u, t) * (has(s, u, 'bless') ? 1 + 0.3 * u.buffs.blessPw : 1) * (has(s, u, 'weak') ? 0.6 : 1) * (u.side === 'foe' && s.dark > s.t ? 1.2 : 1) * (pierce ? 1 : soak(mad(s, t) && t.choke === 'open' ? 0 : t.def)) * (t.taken || 1) * (u.low && t.side !== u.side && t.hp <= t.max / 2 ? u.low : 1) * (calm(s, u) ? 1 + E.CALM.hit : 1) * (calm(s, t) ? 1 - E.CALM.guard : 1)));
   const own = u.side === t.side, d = drop(s, t, n, u.id, own);
   if (own) u.oops += d; else { u.dealt += d; if (t.hp <= 0) u.kills++; if (perk(u, 'blood') && u.hp > 0) u.hp = Math.min(u.max, u.hp + Math.round(d * 0.15)); }
   if (t.hp > 0 && !own) t.struck++;
-  if (t.hp > 0 && t.side === 'hero' && !mad(s, t)) gasp(s, t, air * AIR.leak);     // 맞으면 숨이 샌다
+  if (t.hp > 0 && t.side === 'hero' && !mad(s, t)) gasp(s, t, air * AIR.leak * t.leak);     // 맞으면 숨이 샌다
 }
 function drop(s, t, n, by, own, min = 0) {
   const block = Math.min(t.sh, n), d = Math.min(t.hp - min, n - block); t.sh -= block; t.hp -= d;
@@ -45,14 +46,20 @@ function drop(s, t, n, by, own, min = 0) {
 }
 function gasp(s, u, n) { u.br = Math.max(0, u.br - n); if (!u.br && !mad(s, u)) choke(s, u); }
 function choke(s, u) {
-  u.stun = s.t + AIR.sec * (perk(u, 'wake') ? 0.5 : 1); u.chokes++; u.goal = null; s.ev.push({ k: 'choke', id: u.id, s: E.CHOKE[u.choke].name });
+  const C = E.CHOKE[u.choke], mates = alive(s, 'hero').filter(x => x !== u); u.stun = s.t + (C.sec || AIR.sec) * (perk(u, 'wake') ? 0.5 : 1); u.chokes++; u.goal = null; s.ev.push({ k: 'choke', id: u.id, s: C.name });
+  if (u.choke === 'swing') mates.filter(x => dist(x, u) <= 1).forEach(x => hurt(s, u, x, 1.8));
+  if (u.choke === 'open') { u.sh = 0; alive(s, 'foe').forEach(x => { if (x.tauntBy === u.id) x.buffs.taunted = 0; }); }
+  if (u.choke === 'ebb') { const t = best(mates, x => x.hp / x.max); if (t) u.oops += drop(s, t, Math.round(u.atk * 2), u.id, true, 1); }
+  if (u.choke === 'seen') alive(s, 'foe').forEach(x => { x.tauntBy = u.id; x.buffs.taunted = u.stun; });
+  if (u.choke === 'drain') mates.forEach(x => { if (!mad(s, x)) x.br = Math.max(Math.min(x.br, 1), x.br - x.maxbr * 0.2); });
   if (u.choke === 'hide') u.hidden = true;
   if (u.choke === 'burst') alive(s).filter(x => x !== u && dist(x, u) <= 2).forEach(x => hurt(s, u, x, 2.4));
-  if (u.choke === 'pray') { u.hp = Math.max(1, u.hp - Math.round(u.max * 0.2)); const t = best(alive(s, 'hero').filter(x => x !== u && !mad(s, x)), x => x.br / x.maxbr); if (t) t.br = Math.min(t.maxbr, t.br + t.maxbr * 0.3); }
+  if (u.choke === 'pray') { u.hp = Math.max(1, u.hp - Math.round(u.max * 0.2)); const t = best(mates.filter(x => !mad(s, x)), x => x.br / x.maxbr); if (t) t.br = Math.min(t.maxbr, t.br + t.maxbr * 0.3); }
 }
 // 누구를 노릴까. 도발 > 성향 > 가장 가까운 상대. 한번 정하면 쓰러지거나 닿지 않을 때까지 유지한다
 function pick(s, u) {
   if (mad(s, u) && u.choke === 'fury') return best(alive(s).filter(x => x !== u && !x.hidden), x => dist(u, x) * 10 + (x.side === u.side ? 0 : 1));
+  if (mad(s, u) && u.choke === 'astray') return best(alive(s, 'hero').filter(x => x !== u && dist(u, x) <= u.range), x => x.hp / x.max);
   const L = foesOf(s, u); if (!L.length) return null;
   const T = u.side === 'foe' && L.find(x => x.id === u.tauntBy && has(s, u, 'taunted')); if (T) return T;
   const cur = L.find(x => x.id === u.goal), trait = u.side === 'foe' && E.FOES[u.kind].trait;
@@ -126,6 +133,8 @@ function tick(s) {
   if (s.over) return s;
   s.ev = []; s.t = +(s.t + DT).toFixed(2);
   if (s.event && s.t >= E.EVENT_AT) { const k = s.event; s.event = null; fate(s, k); }
+  // 힐러 클래스 효과: 1초마다 모두의 체력이 차거나 닳는다. 닳아서 쓰러지지는 않는다
+  if (s.regen && Math.round(s.t * 10) % 10 === 0) for (const u of alive(s, 'hero')) { const n = Math.round(u.max * Math.abs(s.regen)); if (s.regen > 0) { if (u.hp < u.max) mend(s, u, n); } else { const d = Math.min(u.hp - 1, n); if (d > 0) { u.hp -= d; s.ev.push({ k: 'dmg', id: u.id, by: null, n: d, block: 0, own: false }); } } }
   for (const u of s.units) {
     if (u.hp <= 0) continue;
     const m = mad(s, u);
@@ -135,7 +144,7 @@ function tick(s) {
     }
     if (has(s, u, 'frozen')) continue;
     u.cd -= DT; u.sk -= DT; u.step -= DT;
-    if (u.step > 0 || m && u.choke !== 'fury') continue;
+    if (u.step > 0 || m && !E.CHOKE[u.choke].act) continue;
     const t = pick(s, u); if (!t) continue; u.goal = t.id;
     if (u.side === 'hero' && !m && u.sk <= 0 && u.br > 0) { const K = choose(s, u, t); if (K) { cast(s, u, t, K); continue; } }
     if (dist(u, t) > u.range) { const p = path(s, u, t); if (p) { [u.c, u.r] = p; u.step = u.kind === 'bat' ? 0.7 : STEP; } continue; }
@@ -143,7 +152,7 @@ function tick(s) {
       u.sk = 6; u.cd = E.PACE / u.rate; const L = alive(s, 'hero').filter(x => dist(x, t) <= 1); s.ev.push({ k: 'cast', id: u.id, to: t.id, s: u.kind === 'dragon' ? '불길' : '내려치기', fx: 'fire', hit: L.map(x => x.id) }); L.forEach(x => hurt(s, u, x, 1.8)); continue;
     }
     // 40초부터는 모두 점점 빨라져 싸움이 늘어지지 않는다
-    if (u.cd <= 0) { u.cd = Math.max(u.cd, -DT) + 1 / (u.rate * haste(s, u) * (s.t > 40 ? 1 + (s.t - 40) / 10 : 1)); u.hits++; s.ev.push({ k: 'hit', id: u.id, to: t.id }); hurt(s, u, t, (m ? 1.8 : 1) * (u.hits === 1 && perk(u, 'first') ? 5 : 1) * (u.after ? 2 : 1) / E.PACE, false, 1 / E.PACE); u.after = false; }
+    if (u.cd <= 0) { u.cd = Math.max(u.cd, -DT) + 1 / (u.rate * haste(s, u) * (s.t > 40 ? 1 + (s.t - 40) / 10 : 1)); u.hits++; s.ev.push({ k: 'hit', id: u.id, to: t.id }); hurt(s, u, t, (m ? E.CHOKE[u.choke].mult || 1 : 1) * (u.hits === 1 && perk(u, 'first') ? 5 : 1) * (u.after ? 2 : 1) / E.PACE, false, 1 / E.PACE); u.after = false; }
   }
   const h = alive(s, 'hero').length, f = alive(s, 'foe').length;
   if (!h || !f || s.t >= LIMIT) s.over = { win: !f && h > 0 };

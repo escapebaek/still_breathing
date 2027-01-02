@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['공격 속도', 0.55] };
 const FAM = { war: '검 (전사 무기)', rog: '단검 (도적 무기)', mag: '지팡이 (마법사 무기)', cle: '철퇴와 홀 (사제 무기)' };
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }, bits = 0, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 0, w: 'war', choke: 'fury', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 0, w: 'war', cl: 'war', choke: 'swing', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
 let d = blank(), edits = [], looks = {};     // edits: 고친 기본 캐릭터와 몬스터 [{id: 'cbasewar', 바꾼 값만}], looks: 몬스터의 모션 시트
 const isBase = () => E.baseOf(d.id), isFoe = () => E.foeOf(d.id), isOwn = () => isBase() || isFoe(), show = (k, v) => k === 'spd' ? +(v * E.PACE).toFixed(2) : v;   // 공격 속도는 실제로 때리는 횟수로 보여준다
 
@@ -54,9 +54,12 @@ async function connect() {
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
 const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="">` : '<small>그림 없음</small>';
 const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 등급
-const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
+const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i> <small>질식: ${E.CHOKE[h.choke].name}</small>`;
+const chokes = () => sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).map(([k, c]) => [k, `${c.name}${k === E.CLASS[d.cl].choke ? ` (${E.CLASS[d.cl].name} 기본)` : ''}: ${c.desc}`])), d.choke);
+const clfx = () => Object.entries(E.CLASS[d.cl].fx).map(([n, [, t]]) => `<span class="${n < 4 ? 'good' : 'bad'}"><b>${n}명</b> ${t}</span>`).join('');
+const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}${klass(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
-const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
 const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
@@ -99,7 +102,8 @@ ${isFoe() ? '' : `<h3>능력치</h3><p><small>체력은 게임에서 4배로 쓰
 ${Object.keys(F).map(k => `<div class="rng"><label for="a${k}">${F[k][0]}</label><input id="a${k}" type="range" step="${k === 'spd' ? 0.05 : 1}" min="${show(k, E.LIMIT[k][0])}" max="${show(k, E.LIMIT[k][1])}" value="${show(k, d[k])}"><output id="o${k}">${show(k, d[k])}</output></div>`).join('')}`}
 </section><section class="box">${isFoe() ? '<h2>저장</h2>' : `<h2>스킬과 무기</h2>
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
-<h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과</label>${sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).filter(([, c]) => !c.unique).map(([k, c]) => [k, `${c.name}: ${c.desc}`])), d.choke)}
+<h3>클래스</h3><label for="acl">같은 클래스를 몇 명 세우느냐에 따라 효과가 걸립니다</label>${sel('acl', Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])), d.cl)}<div class="clr" id="aclfx">${clfx()}</div>
+<h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과. 클래스를 바꾸면 그 클래스의 기본 효과로 바뀝니다</label><span id="achk">${chokes()}</span><p><small id="ackd">${E.CHOKE[d.choke].desc}</small></p>
 <h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 활처럼 멀리 쏘면 4칸</label>${sel('arange', { 0: '무기에 맞춤 (검, 단검 1칸 / 지팡이, 철퇴 3칸)', 1: '1칸', 2: '2칸 (창)', 3: '3칸', 4: '4칸 (활)' }, String(d.range || 0))}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${isBase() ? `<p><small>${FAM[d.w]}. 기본 캐릭터의 무기 종류는 바꿀 수 없습니다.</small></p>` : sel('aw', FAM, d.w)}`}
 <div class="end"><p id="aerr" class="err" role="alert"></p><div><button class="go" id="asave" data-ad="save" ${ready ? '' : 'disabled'}>${d.id ? '수정 저장' : '캐릭터 추가'}</button><button data-ad="new">${d.id ? '새로 만들기' : '비우기'}</button></div></div>
@@ -227,6 +231,7 @@ async function save() {
   let data = h;
   if (base) {   // 원래와 다른 값만 저장한다. 나중에 게임의 기본값이 바뀌어도 고치지 않은 값은 따라간다
     const o = { img: '', An: '', ...E.ORIGIN[base] }; data = Object.fromEntries(Object.entries({ ...h, range: h.range || 0 }).filter(([k, v]) => v !== (k === 'range' ? o.range || 0 : o[k])));
+    if (data.choke) data.cl = h.cl;   // 클래스 없이 온 질식 효과는 예전 것으로 보고 버리므로 함께 적는다
     if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); }
   }
   if (foe) { data = { ...h }; if (h.name === E.FOENAME[foe]) delete data.name; if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); } }
@@ -235,8 +240,9 @@ async function save() {
 }
 document.addEventListener('input', e => {
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (f === 'to') { sure = false; return gdraw(''); } if (sure) { sure = false; $('[data-ad=gsend]').textContent = '우편 보내기'; $('#agmsg').textContent = gmsg = ''; } return; }
-  const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
+  const m = /^a(name|hp|mp|atk|def|spd|w|cl|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]);
+  if (k === 'cl') { d.choke = E.CLASS[d.cl].choke; $('#achk').innerHTML = chokes(); $('#aclfx').innerHTML = clfx(); } if (k === 'cl' || k === 'choke') $('#ackd').textContent = E.CHOKE[d.choke].desc;
 });
 document.addEventListener('change', e => {
   const i = e.target.id;
