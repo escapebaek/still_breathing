@@ -1,50 +1,50 @@
 // 게임 규칙만 담은 파일. 화면(ui.js)과 분리되어 있어 밸런스 시뮬레이션에도 그대로 쓴다.
 (function (root) {
 const HRANK = { 1: 'N', 2: 'R', 3: 'SR', 4: 'SSR', 5: 'EX' };   // 용병 등급. HEROES의 rare
-const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실제로는 PACE번에 나누어 때린다. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
-  war: { name: '전사', rare: 1, w: 'war', cl: 'war', choke: 'swing', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, A: 'taunt' },
-  rog: { name: '도적', rare: 1, w: 'rog', cl: 'sin', choke: 'seen', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, A: 'stab' },
-  mag: { name: '마법사', rare: 1, men: true, w: 'mag', cl: 'mage', choke: 'burst', hp: 72, mp: 60, atk: 32, def: 5, spd: 0.45, A: 'fire' },
-  cle: { name: '사제', rare: 1, w: 'cle', cl: 'heal', choke: 'ebb', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 0.5, A: 'heal' },
+const HEROES = {      // w: 낄 수 있는 무기(WEAPONS). range: 사거리. 무기와 상관없이 캐릭터마다 정해져 있다. spd: 1초에 공격력 100%만큼 때리는 횟수. 실제로는 PACE번에 나누어 때린다. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
+  war: { name: '전사', rare: 1, w: 'war', cl: 'war', choke: 'swing', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, range: 1, A: 'taunt' },
+  rog: { name: '도적', rare: 1, w: 'rog', cl: 'sin', choke: 'seen', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, range: 1, A: 'stab' },
+  mag: { name: '마법사', rare: 1, men: true, w: 'mag', cl: 'mage', choke: 'burst', hp: 72, mp: 60, atk: 32, def: 5, spd: 0.45, range: 3, A: 'fire' },
+  cle: { name: '사제', rare: 1, w: 'cle', cl: 'heal', choke: 'ebb', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 0.5, range: 3, A: 'heal' },
   // 아래부터는 캐릭터 가챠로 얻는다
-  arc: { name: '궁수', rare: 2, w: 'rog', cl: 'arch', choke: 'astray', hp: 80, mp: 45, atk: 26, def: 6, spd: 0.65, range: 4, A: 'snipe' },
-  lan: { name: '창병', rare: 2, w: 'war', cl: 'tank', choke: 'open', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
-  hex: { name: '주술사', rare: 2, w: 'mag', cl: 'sup', choke: 'drain', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
-  ber: { name: '광전사', rare: 2, men: true, w: 'war', cl: 'war', choke: 'swing', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
+  arc: { name: '궁수', rare: 2, w: 'bow', cl: 'arch', choke: 'astray', hp: 80, mp: 45, atk: 26, def: 6, spd: 0.65, range: 4, A: 'snipe' },
+  lan: { name: '창병', rare: 2, w: 'pol', cl: 'tank', choke: 'open', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
+  hex: { name: '주술사', rare: 2, w: 'mag', cl: 'sup', choke: 'drain', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, range: 3, A: 'plague' },
+  ber: { name: '광전사', rare: 2, men: true, w: 'pol', cl: 'war', choke: 'swing', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, range: 1, A: 'gale', An: '광란' },
   // 이름이 정해진 영웅. title: 별명, line: 대사, inn: 뽑자마자 갖고 있는 고유 능력(INNATE). 같은 영웅을 또 뽑으면 이름이 같다
   // R
-  bar: { name: '바르토', title: '문짝 방패', rare: 2, w: 'war', cl: 'tank', choke: 'open', hp: 150, mp: 40, atk: 18, def: 22, spd: 0.42, A: 'hold', line: '방패 살 돈이 어딨어. 이거라도 안 들었으면 벌써 시체였지.' },
-  cam: { name: '카밀라', title: '녹슨 식칼', rare: 2, w: 'rog', cl: 'war', choke: 'swing', hp: 108, mp: 42, atk: 27, def: 9, spd: 0.58, A: 'gash', line: '사람이나 짐승이나 급소는 비슷해. 힘만 덜 들이면 그만이지.' },
-  ric: { name: '리코', title: '불발탄', rare: 2, w: 'mag', cl: 'arch', choke: 'dud', hp: 78, mp: 50, atk: 27, def: 5, spd: 0.5, range: 3, A: 'fuse', line: '어, 심지가 생각보다 빨리 타네? 다들 머리 숙여!' },
-  mar: { name: '마르타', title: '야매 약사', rare: 2, w: 'cle', cl: 'heal', choke: 'dose', hp: 92, mp: 60, atk: 18, def: 9, spd: 0.5, A: 'tonic', line: '쓰라리다고? 다행이네. 아직 숨은 붙어 있다는 뜻이니까.' },
-  tin: { name: '틴', title: '시체 까마귀', rare: 2, w: 'rog', cl: 'sup', choke: 'hide', hp: 86, mp: 46, atk: 21, def: 8, spd: 0.62, range: 3, A: 'hook', line: '싸움은 형님들이 하셔. 난 뒤에서 발목만 잡을 테니까.' },
+  bar: { name: '바르토', title: '문짝 방패', rare: 2, w: 'etc', cl: 'tank', choke: 'open', hp: 150, mp: 40, atk: 18, def: 22, spd: 0.42, range: 1, A: 'hold', line: '방패 살 돈이 어딨어. 이거라도 안 들었으면 벌써 시체였지.' },
+  cam: { name: '카밀라', title: '녹슨 식칼', rare: 2, w: 'rog', cl: 'war', choke: 'swing', hp: 108, mp: 42, atk: 27, def: 9, spd: 0.58, range: 1, A: 'gash', line: '사람이나 짐승이나 급소는 비슷해. 힘만 덜 들이면 그만이지.' },
+  ric: { name: '리코', title: '불발탄', rare: 2, w: 'etc', cl: 'arch', choke: 'dud', hp: 78, mp: 50, atk: 27, def: 5, spd: 0.5, range: 3, A: 'fuse', line: '어, 심지가 생각보다 빨리 타네? 다들 머리 숙여!' },
+  mar: { name: '마르타', title: '야매 약사', rare: 2, w: 'etc', cl: 'heal', choke: 'dose', hp: 92, mp: 60, atk: 18, def: 9, spd: 0.5, range: 3, A: 'tonic', line: '쓰라리다고? 다행이네. 아직 숨은 붙어 있다는 뜻이니까.' },
+  tin: { name: '틴', title: '시체 까마귀', rare: 2, w: 'etc', cl: 'sup', choke: 'hide', hp: 86, mp: 46, atk: 21, def: 8, spd: 0.62, range: 3, A: 'hook', line: '싸움은 형님들이 하셔. 난 뒤에서 발목만 잡을 테니까.' },
   // SR
-  kae: { name: '카엘', title: '찢어진 깃발', rare: 3, w: 'war', cl: 'war', choke: 'fury', hp: 132, mp: 44, atk: 28, def: 16, spd: 0.5, range: 2, A: 'lance', inn: 'oath', line: '깃발은 찢어졌어도, 창끝은 아직 녹슬지 않았다.' },
-  rol: { name: '로란드', title: '붉은 사자', rare: 3, w: 'war', cl: 'tank', choke: 'open', hp: 160, mp: 42, atk: 20, def: 26, spd: 0.42, A: 'bulwark', inn: 'riposte', line: '문장이 벗겨질 때까지는 한 걸음도 물러서지 않는다.' },
-  rin: { name: '린', title: '침묵의 추적자', rare: 3, w: 'rog', cl: 'sup', choke: 'astray', hp: 82, mp: 50, atk: 28, def: 7, spd: 0.58, range: 4, A: 'curse', inn: 'muzzle', line: '가장 시끄러운 놈부터 입을 다물게 해야지.' },
-  eth: { name: '에단', title: '야전 연금술사', rare: 3, w: 'cle', cl: 'heal', choke: 'dose', hp: 96, mp: 62, atk: 20, def: 10, spd: 0.52, A: 'stim', inn: 'censer', line: '부작용은 살아서 돌아간 뒤에 따져.' },
-  jac: { name: '잭', title: '성벽 폭파공', rare: 3, w: 'mag', cl: 'mage', choke: 'dud', hp: 82, mp: 60, atk: 33, def: 6, spd: 0.45, A: 'bomb', inn: 'spare', line: '불꽃이 보이면 일단 숙여. 아군도 예외 없어.' },
-  bea: { name: '베아트리체', title: '몰락한 검술 교관', rare: 3, w: 'war', cl: 'tank', choke: 'seen', hp: 128, mp: 46, atk: 25, def: 12, spd: 0.62, A: 'lunge', inn: 'parry', line: '방패로 막는 건 둔한 놈들이나 하는 짓이야.' },
-  kir: { name: '키라', title: '항구의 해결사', rare: 3, w: 'rog', cl: 'sin', choke: 'fury', hp: 96, mp: 46, atk: 27, def: 8, spd: 0.74, A: 'leap', inn: 'scent', line: '피 냄새가 나기 시작하면, 내 차례지.' },
-  ast: { name: '아스트리드', title: '북부의 장궁', rare: 3, w: 'rog', cl: 'arch', choke: 'astray', hp: 88, mp: 46, atk: 31, def: 7, spd: 0.55, range: 4, A: 'piercer', inn: 'aim', line: '바람 계산은 끝났어. 다음 화살은 안 빗나가.' },
-  iso: { name: '이솔데', title: '추방된 마도사', rare: 3, w: 'mag', cl: 'mage', choke: 'chill', hp: 80, mp: 66, atk: 32, def: 6, spd: 0.48, A: 'rimefield', inn: 'rime', line: '숨이 얼어붙을 때까지, 얌전히 서 있어.' },
+  kae: { name: '카엘', title: '찢어진 깃발', rare: 3, w: 'pol', cl: 'war', choke: 'fury', hp: 132, mp: 44, atk: 28, def: 16, spd: 0.5, range: 2, A: 'lance', inn: 'oath', line: '깃발은 찢어졌어도, 창끝은 아직 녹슬지 않았다.' },
+  rol: { name: '로란드', title: '붉은 사자', rare: 3, w: 'war', cl: 'tank', choke: 'open', hp: 160, mp: 42, atk: 20, def: 26, spd: 0.42, range: 1, A: 'bulwark', inn: 'riposte', line: '문장이 벗겨질 때까지는 한 걸음도 물러서지 않는다.' },
+  rin: { name: '린', title: '침묵의 추적자', rare: 3, w: 'bow', cl: 'sup', choke: 'astray', hp: 82, mp: 50, atk: 28, def: 7, spd: 0.58, range: 4, A: 'curse', inn: 'muzzle', line: '가장 시끄러운 놈부터 입을 다물게 해야지.' },
+  eth: { name: '에단', title: '야전 연금술사', rare: 3, w: 'etc', cl: 'heal', choke: 'dose', hp: 96, mp: 62, atk: 20, def: 10, spd: 0.52, range: 3, A: 'stim', inn: 'censer', line: '부작용은 살아서 돌아간 뒤에 따져.' },
+  jac: { name: '잭', title: '성벽 폭파공', rare: 3, w: 'etc', cl: 'mage', choke: 'dud', hp: 82, mp: 60, atk: 33, def: 6, spd: 0.45, range: 3, A: 'bomb', inn: 'spare', line: '불꽃이 보이면 일단 숙여. 아군도 예외 없어.' },
+  bea: { name: '베아트리체', title: '몰락한 검술 교관', rare: 3, w: 'war', cl: 'tank', choke: 'seen', hp: 128, mp: 46, atk: 25, def: 12, spd: 0.62, range: 1, A: 'lunge', inn: 'parry', line: '방패로 막는 건 둔한 놈들이나 하는 짓이야.' },
+  kir: { name: '키라', title: '항구의 해결사', rare: 3, w: 'rog', cl: 'sin', choke: 'fury', hp: 96, mp: 46, atk: 27, def: 8, spd: 0.74, range: 1, A: 'leap', inn: 'scent', line: '피 냄새가 나기 시작하면, 내 차례지.' },
+  ast: { name: '아스트리드', title: '북부의 장궁', rare: 3, w: 'bow', cl: 'arch', choke: 'astray', hp: 88, mp: 46, atk: 31, def: 7, spd: 0.55, range: 4, A: 'piercer', inn: 'aim', line: '바람 계산은 끝났어. 다음 화살은 안 빗나가.' },
+  iso: { name: '이솔데', title: '추방된 마도사', rare: 3, w: 'mag', cl: 'mage', choke: 'chill', hp: 80, mp: 66, atk: 32, def: 6, spd: 0.48, range: 3, A: 'rimefield', inn: 'rime', line: '숨이 얼어붙을 때까지, 얌전히 서 있어.' },
   cla: { name: '클라라', title: '종군 사제', rare: 3, w: 'cle', cl: 'heal', choke: 'pray', hp: 118, mp: 58, atk: 21, def: 18, spd: 0.5, range: 2, A: 'aegis', inn: 'hymn', line: '기도는 전투가 끝난 뒤에 해. 지금은 방패막이가 더 필요하니까.' },
   // SSR
-  val: { name: '발레리우스', title: '마지막 근위 사령관', rare: 4, w: 'war', cl: 'tank', choke: 'fall', hp: 185, mp: 46, atk: 23, def: 30, spd: 0.45, A: 'sunwall', inn: 'martyr', line: '내가 무릎 꿇는 순간이, 이 전열이 무너지는 순간이다.' },
-  dam: { name: '다미안', title: '저주받은 대검', rare: 4, w: 'war', cl: 'war', choke: 'fury', hp: 140, mp: 46, atk: 33, def: 14, spd: 0.56, A: 'reave', inn: 'boil', line: '피가 끓어오를수록, 숨은 더 또렷해지지.' },
-  sel: { name: '셀레네', title: '폭풍의 궁수', rare: 4, w: 'rog', cl: 'arch', choke: 'surge', hp: 92, mp: 52, atk: 31, def: 8, spd: 0.6, range: 4, A: 'storm', inn: 'chain', line: '도망쳐 봤자야. 번개는 언제나 가장 먼저 닿으니까.' },
-  mal: { name: '말라카이', title: '영혼 사신', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', hp: 92, mp: 72, atk: 34, def: 8, spd: 0.48, A: 'erode', inn: 'harvest', line: '죽은 자들도 아직 써먹을 데는 많아.' },
-  oph: { name: '오필리아', title: '숨결의 성녀', rare: 4, w: 'cle', cl: 'heal', choke: 'hush', luck: 1, hp: 106, mp: 72, atk: 22, def: 12, spd: 0.5, A: 'grace', inn: 'revive', line: '아직 끝이 아니야. 눈을 떠, 아직 숨 쉬고 있잖아.' },
-  rox: { name: '록산나', title: '불도끼', rare: 4, w: 'war', cl: 'war', choke: 'burst', hp: 148, mp: 46, atk: 30, def: 12, spd: 0.6, A: 'inferno', inn: 'heat', line: '갑옷 따윈 무거워서 벗어 던졌어. 맞기 전에 찍어 누르면 그만이야.' },
-  fre: { name: '프레야', title: '서리 창', rare: 4, w: 'war', cl: 'tank', choke: 'chill', hp: 160, mp: 48, atk: 27, def: 22, spd: 0.52, A: 'frostwall', inn: 'charge', line: '차가운 바람을 견딜 수 있는 자만 내 뒤에 서라.' },
-  nis: { name: '니샤', title: '맹독 처형인', rare: 4, w: 'rog', cl: 'sin', choke: 'venom', hp: 104, mp: 50, atk: 30, def: 9, spd: 0.75, A: 'fang', inn: 'toxin', line: '독이 퍼지는 건 순식간이야. 비명 지를 틈도 없을걸?' },
-  ves: { name: '베스페라', title: '심연의 마녀', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', luck: -1, hp: 96, mp: 70, atk: 33, def: 8, spd: 0.5, A: 'siphon', inn: 'brand', line: '생명력이 넘치는 걸 보니 반갑네. 조금 나눠 받도록 하지.' },
-  kal: { name: '칼리아', title: '황금 무희', rare: 4, w: 'rog', cl: 'sup', choke: 'spell', hp: 106, mp: 64, atk: 26, def: 11, spd: 0.6, range: 2, A: 'dance', inn: 'rhythm', line: '내 춤이 끝날 때까지, 넌 손끝 하나 못 움직일 거야.' },
-  aur: { name: '아우렐리아', title: '이단 성기사', rare: 4, w: 'war', cl: 'tank', choke: 'quake', hp: 165, mp: 46, atk: 28, def: 24, spd: 0.45, A: 'smash', inn: 'anvil', line: '방패는 필요 없어. 이 갑주와 망치만으로도 충분하니까.' },
-  say: { name: '사야', title: '멸문한 검희', rare: 4, w: 'rog', cl: 'sin', choke: 'swing', hp: 115, mp: 48, atk: 33, def: 11, spd: 0.6, A: 'iai', inn: 'keen', line: '베기 거추장스러운 옷은 다 벗어 던졌어. 한 합에 끝내지.' },
-  rav: { name: '레이븐', title: '뇌전 격투가', rare: 4, w: 'rog', cl: 'war', choke: 'surge', hp: 122, mp: 46, atk: 23, def: 12, spd: 0.95, A: 'rip', inn: 'static', line: '갑옷 틈새를 노릴 필요도 없어. 그냥 통째로 찢어버리면 되니까.' },
-  zar: { name: '자라', title: '밀림의 전사장', rare: 4, w: 'rog', cl: 'arch', choke: 'astray', hp: 108, mp: 48, atk: 32, def: 10, spd: 0.56, range: 3, A: 'javelin', inn: 'hunt', line: '문명인들은 쓸데없이 껴입는 걸 좋아하더군. 사냥감보다 느려터질 텐데.' },
-  lil: { name: '릴리아나', title: '홍염의 철선', rare: 4, w: 'mag', cl: 'mage', choke: 'beguile', hp: 95, mp: 68, atk: 32, def: 7, spd: 0.5, A: 'fandance', inn: 'lure', line: '눈을 떼지 못하는 걸 보니, 이미 내 손아귀 안이네.' },
+  val: { name: '발레리우스', title: '마지막 근위 사령관', rare: 4, w: 'war', cl: 'tank', choke: 'fall', hp: 185, mp: 46, atk: 23, def: 30, spd: 0.45, range: 1, A: 'sunwall', inn: 'martyr', line: '내가 무릎 꿇는 순간이, 이 전열이 무너지는 순간이다.' },
+  dam: { name: '다미안', title: '저주받은 대검', rare: 4, w: 'war', cl: 'war', choke: 'fury', hp: 140, mp: 46, atk: 33, def: 14, spd: 0.56, range: 1, A: 'reave', inn: 'boil', line: '피가 끓어오를수록, 숨은 더 또렷해지지.' },
+  sel: { name: '셀레네', title: '폭풍의 궁수', rare: 4, w: 'bow', cl: 'arch', choke: 'surge', hp: 92, mp: 52, atk: 31, def: 8, spd: 0.6, range: 4, A: 'storm', inn: 'chain', line: '도망쳐 봤자야. 번개는 언제나 가장 먼저 닿으니까.' },
+  mal: { name: '말라카이', title: '영혼 사신', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', hp: 92, mp: 72, atk: 34, def: 8, spd: 0.48, range: 3, A: 'erode', inn: 'harvest', line: '죽은 자들도 아직 써먹을 데는 많아.' },
+  oph: { name: '오필리아', title: '숨결의 성녀', rare: 4, w: 'cle', cl: 'heal', choke: 'hush', luck: 1, hp: 106, mp: 72, atk: 22, def: 12, spd: 0.5, range: 3, A: 'grace', inn: 'revive', line: '아직 끝이 아니야. 눈을 떠, 아직 숨 쉬고 있잖아.' },
+  rox: { name: '록산나', title: '불도끼', rare: 4, w: 'pol', cl: 'war', choke: 'burst', hp: 148, mp: 46, atk: 30, def: 12, spd: 0.6, range: 1, A: 'inferno', inn: 'heat', line: '갑옷 따윈 무거워서 벗어 던졌어. 맞기 전에 찍어 누르면 그만이야.' },
+  fre: { name: '프레야', title: '서리 창', rare: 4, w: 'pol', cl: 'tank', choke: 'chill', hp: 160, mp: 48, atk: 27, def: 22, spd: 0.52, range: 1, A: 'frostwall', inn: 'charge', line: '차가운 바람을 견딜 수 있는 자만 내 뒤에 서라.' },
+  nis: { name: '니샤', title: '맹독 처형인', rare: 4, w: 'rog', cl: 'sin', choke: 'venom', hp: 104, mp: 50, atk: 30, def: 9, spd: 0.75, range: 1, A: 'fang', inn: 'toxin', line: '독이 퍼지는 건 순식간이야. 비명 지를 틈도 없을걸?' },
+  ves: { name: '베스페라', title: '심연의 마녀', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', luck: -1, hp: 96, mp: 70, atk: 33, def: 8, spd: 0.5, range: 3, A: 'siphon', inn: 'brand', line: '생명력이 넘치는 걸 보니 반갑네. 조금 나눠 받도록 하지.' },
+  kal: { name: '칼리아', title: '황금 무희', rare: 4, w: 'etc', cl: 'sup', choke: 'spell', hp: 106, mp: 64, atk: 26, def: 11, spd: 0.6, range: 2, A: 'dance', inn: 'rhythm', line: '내 춤이 끝날 때까지, 넌 손끝 하나 못 움직일 거야.' },
+  aur: { name: '아우렐리아', title: '이단 성기사', rare: 4, w: 'pol', cl: 'tank', choke: 'quake', hp: 165, mp: 46, atk: 28, def: 24, spd: 0.45, range: 1, A: 'smash', inn: 'anvil', line: '방패는 필요 없어. 이 갑주와 망치만으로도 충분하니까.' },
+  say: { name: '사야', title: '멸문한 검희', rare: 4, w: 'war', cl: 'sin', choke: 'swing', hp: 115, mp: 48, atk: 33, def: 11, spd: 0.6, range: 1, A: 'iai', inn: 'keen', line: '베기 거추장스러운 옷은 다 벗어 던졌어. 한 합에 끝내지.' },
+  rav: { name: '레이븐', title: '뇌전 격투가', rare: 4, w: 'etc', cl: 'war', choke: 'surge', hp: 122, mp: 46, atk: 23, def: 12, spd: 0.95, range: 1, A: 'rip', inn: 'static', line: '갑옷 틈새를 노릴 필요도 없어. 그냥 통째로 찢어버리면 되니까.' },
+  zar: { name: '자라', title: '밀림의 전사장', rare: 4, w: 'pol', cl: 'arch', choke: 'astray', hp: 108, mp: 48, atk: 32, def: 10, spd: 0.56, range: 3, A: 'javelin', inn: 'hunt', line: '문명인들은 쓸데없이 껴입는 걸 좋아하더군. 사냥감보다 느려터질 텐데.' },
+  lil: { name: '릴리아나', title: '홍염의 철선', rare: 4, w: 'etc', cl: 'mage', choke: 'beguile', hp: 95, mp: 68, atk: 32, def: 7, spd: 0.5, range: 3, A: 'fandance', inn: 'lure', line: '눈을 떼지 못하는 걸 보니, 이미 내 손아귀 안이네.' },
 };
 // 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
 const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
@@ -134,31 +134,92 @@ const text = (v, n) => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 
 const png = (v, n) => typeof v === 'string' && v.length <= n && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
 const picOk = v => typeof v === 'string' && v.length <= 30000 && /^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(v);
 function cleanHero(r) {
-  const cl = r?.cl, o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r, w: o.w };   // 기본 캐릭터는 바꾼 값만 온다. 무기 종류는 장비가 걸려 있어 바꾸지 않는다
+  const cl = r?.cl, o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r };   // 기본 캐릭터는 바꾼 값만 온다
   if (!r || foeOf(r.id) || !/^c[a-z0-9]{5,20}$/.test(r.id) || !text(r.name, 10)) return null;
   const base = baseOf(r.id);
   if (base && !r.img) r = { ...r, img: '' }; else if (!picOk(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  if (!own(SKILLS, r.A) || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
+  if (!own(SKILLS, r.A) || !own(WEAPONS, r.w)) return null;
   const h = { name: text(r.name, 10), rare: HRANK[+r.rare] ? +r.rare : 2, w: r.w, cl: own(CLASS, r.cl) ? r.cl : OLDCL[r.w], A: r.A, An: text(r.An, 12), img: r.img };
   h.choke = own(CLASS, cl) && own(CHOKE, r.choke) ? r.choke : CLASS[h.cl].choke;   // 클래스 없이 저장된 질식 효과는 예전 것이라 쓰지 않는다
   // 모션 시트와 스킬 효과 (없어도 된다). rows: 대기, 공격, 스킬, 맞음, 쓰러짐 줄에 그림이 있는지
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { h.sheet = r.sheet; h.rows = r.rows; }
   if (png(r.fxA, 80000)) h.fxA = r.fxA;
-  if ([1, 2, 3, 4].includes(+r.range)) h.range = +r.range;   // 없으면 무기로 정한다
+  h.range = [1, 2, 3, 4].includes(+r.range) ? +r.range : { mag: 3, cle: 3 }[r.w] || 1;   // 사거리를 적지 않던 예전 캐릭터는 그때 무기로 정하던 값을 쓴다
   const spd = +r.spd >= 10 ? oldSpd(+r.spd) : +r.spd;
   for (const k in LIMIT) { const v = Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], (k === 'spd' ? spd : +r[k]) || 0)); h[k] = k === 'spd' ? Math.round(v * 100) / 100 : Math.round(v); }
   return h;
 }
 const SLOTS = { w: '무기', a: '갑옷', t: '장신구' };
 const it = (name, slot, rare, st, who) => ({ name, slot, rare, st, who });
+const IRANK = { 1: '일반', 2: '고급', 3: '희귀', 4: '유물', 5: '전설' };   // 장비 등급. ITEMS의 rare
+// 무기 종류. 어디에도 들지 않는 무기는 기타(etc)로 둔다
+const WEAPONS = { war: '검', pol: '창과 도끼', rog: '단검', bow: '활', mag: '지팡이', cle: '철퇴와 홀', etc: '기타' }, WHAT = { etc: '권갑, 표창, 폭탄, 약병, 부채' };
+// 아이디는 영문 세 글자와 숫자 하나(1~9). 서버의 우편 검사가 이 모양만 받는다. rng를 적으면 낀 용병의 사거리가 그만큼 늘어난다
 const ITEMS = {
-  war1: it('낡은 장검', 'w', 1, { atk: 3 }, 'war'), war2: it('기사의 대검', 'w', 2, { atk: 4, def: 2 }, 'war'), war3: it('용살검', 'w', 3, { atk: 6, hp: 10 }, 'war'),
-  rog1: it('녹슨 단검', 'w', 1, { atk: 2, spd: 0.02 }, 'rog'), rog2: it('쌍둥이 칼날', 'w', 2, { atk: 3, spd: 0.03 }, 'rog'), rog3: it('그림자 송곳니', 'w', 3, { atk: 5, spd: 0.05 }, 'rog'),
-  mag1: it('참나무 지팡이', 'w', 1, { atk: 3 }, 'mag'), mag2: it('수정 지팡이', 'w', 2, { atk: 4, mp: 4 }, 'mag'), mag3: it('별의 지팡이', 'w', 3, { atk: 6, mp: 10 }, 'mag'),
-  cle1: it('나무 철퇴', 'w', 1, { atk: 2, hp: 6 }, 'cle'), cle2: it('은빛 홀', 'w', 2, { atk: 3, mp: 5 }, 'cle'), cle3: it('새벽의 성배', 'w', 3, { atk: 4, mp: 10, spd: 0.03 }, 'cle'),
-  arm1: it('가죽 갑옷', 'a', 1, { def: 3, hp: 6 }), arm2: it('사슬 갑옷', 'a', 2, { def: 4, hp: 8 }), arm3: it('수호자의 판금', 'a', 3, { def: 6, hp: 16 }),
-  tri1: it('여행자의 반지', 't', 1, { spd: 0.03 }), tri2: it('고요의 목걸이', 't', 2, { mp: 6, spd: 0.03 }), tri3: it('질주의 부적', 't', 3, { spd: 0.05, atk: 2 }),
+  war1: it('낡은 장검', 'w', 1, { atk: 3 }, 'war'),
+  war4: it('수습 기사의 검', 'w', 2, { atk: 3, def: 2 }, 'war'),
+  war2: it('기사의 대검', 'w', 3, { atk: 4, def: 2 }, 'war'),
+  war5: it('서리 대검', 'w', 4, { atk: 5, def: 2, hp: 4 }, 'war'),
+  war6: it('채찍 장검', 'w', 4, { atk: 4, rng: 1 }, 'war'),
+  war3: it('용살검', 'w', 5, { atk: 6, hp: 10 }, 'war'),
+  war7: it('여명의 성검', 'w', 5, { atk: 5, def: 4, hp: 8 }, 'war'),
+  pol1: it('나무 창', 'w', 1, { atk: 3 }, 'pol'),
+  pol2: it('벌목 도끼', 'w', 2, { atk: 4 }, 'pol'),
+  pol3: it('용병의 미늘창', 'w', 3, { atk: 4, hp: 6 }, 'pol'),
+  pol4: it('기병창', 'w', 4, { atk: 4, hp: 4, rng: 1 }, 'pol'),
+  pol5: it('처형인의 도끼', 'w', 4, { atk: 6, hp: 2 }, 'pol'),
+  pol6: it('산을 쪼갠 도끼', 'w', 5, { atk: 7, hp: 8 }, 'pol'),
+  pol7: it('천둥 망치', 'w', 5, { atk: 6, def: 5 }, 'pol'),
+  rog1: it('녹슨 단검', 'w', 1, { atk: 2, spd: 0.02 }, 'rog'),
+  rog4: it('사냥꾼의 칼', 'w', 2, { atk: 3, spd: 0.02 }, 'rog'),
+  rog2: it('쌍둥이 칼날', 'w', 3, { atk: 3, spd: 0.03 }, 'rog'),
+  rog5: it('독사의 단검', 'w', 4, { atk: 4, spd: 0.04 }, 'rog'),
+  rog6: it('줄 달린 비수', 'w', 4, { atk: 3, spd: 0.03, rng: 1 }, 'rog'),
+  rog3: it('그림자 송곳니', 'w', 5, { atk: 5, spd: 0.05 }, 'rog'),
+  rog7: it('피 마시는 칼', 'w', 5, { atk: 6, hp: 8, spd: 0.03 }, 'rog'),
+  bow1: it('사냥 활', 'w', 1, { atk: 2, spd: 0.02 }, 'bow'),
+  bow2: it('물푸레 장궁', 'w', 2, { atk: 3, spd: 0.02 }, 'bow'),
+  bow3: it('뿔 활', 'w', 3, { atk: 4, spd: 0.02 }, 'bow'),
+  bow4: it('매깃 장궁', 'w', 4, { atk: 4, rng: 1 }, 'bow'),
+  bow5: it('서리 활', 'w', 4, { atk: 4, spd: 0.04 }, 'bow'),
+  bow6: it('폭풍의 활', 'w', 5, { atk: 5, spd: 0.05 }, 'bow'),
+  bow7: it('용뼈 대궁', 'w', 5, { atk: 6, rng: 1 }, 'bow'),
+  mag1: it('참나무 지팡이', 'w', 1, { atk: 3 }, 'mag'),
+  mag4: it('도제의 마도서', 'w', 2, { atk: 3, mp: 4 }, 'mag'),
+  mag2: it('수정 지팡이', 'w', 3, { atk: 4, mp: 4 }, 'mag'),
+  mag5: it('뼈 지팡이', 'w', 4, { atk: 5, mp: 6 }, 'mag'),
+  mag6: it('봉인된 금서', 'w', 4, { atk: 6 }, 'mag'),
+  mag3: it('별의 지팡이', 'w', 5, { atk: 6, mp: 10 }, 'mag'),
+  mag7: it('천리안 지팡이', 'w', 5, { atk: 5, mp: 6, rng: 1 }, 'mag'),
+  cle1: it('나무 철퇴', 'w', 1, { atk: 2, hp: 6 }, 'cle'),
+  cle4: it('순례자의 철퇴', 'w', 2, { atk: 3, hp: 6 }, 'cle'),
+  cle2: it('은빛 홀', 'w', 3, { atk: 3, mp: 5, hp: 4 }, 'cle'),
+  cle5: it('푸른 보석 홀', 'w', 4, { atk: 4, mp: 7 }, 'cle'),
+  cle6: it('낡은 기도서', 'w', 4, { atk: 3, mp: 6, hp: 10 }, 'cle'),
+  cle3: it('새벽의 성배', 'w', 5, { atk: 4, mp: 10, spd: 0.03 }, 'cle'),
+  cle7: it('해무리 홀', 'w', 5, { atk: 5, mp: 6, hp: 12 }, 'cle'),
+  etc1: it('낡은 권갑', 'w', 1, { atk: 2, hp: 6 }, 'etc'),
+  etc2: it('불붙는 약병', 'w', 2, { atk: 4 }, 'etc'),
+  etc3: it('무쇠 표창', 'w', 3, { atk: 4, spd: 0.02 }, 'etc'),
+  etc4: it('가시 권갑', 'w', 4, { atk: 5, def: 3 }, 'etc'),
+  etc5: it('휴대 대포', 'w', 4, { atk: 4, hp: 4, rng: 1 }, 'etc'),
+  etc6: it('현자의 영약', 'w', 5, { atk: 5, mp: 10, spd: 0.02 }, 'etc'),
+  etc7: it('불새 깃 부채', 'w', 5, { atk: 6, spd: 0.03 }, 'etc'),
+  arm1: it('가죽 갑옷', 'a', 1, { def: 3, hp: 6 }),
+  arm4: it('누빈 겉옷', 'a', 2, { def: 3, hp: 8 }),
+  arm2: it('사슬 갑옷', 'a', 3, { def: 4, hp: 8 }),
+  arm5: it('거인 뼈 갑주', 'a', 4, { def: 4, hp: 14 }),
+  arm6: it('강철 판금', 'a', 4, { def: 6, hp: 8 }),
+  arm3: it('수호자의 판금', 'a', 5, { def: 6, hp: 16 }),
+  arm7: it('화룡 비늘 갑옷', 'a', 5, { def: 5, hp: 14, atk: 2 }),
+  tri1: it('여행자의 반지', 't', 1, { spd: 0.03 }),
+  tri4: it('토끼발', 't', 2, { spd: 0.03, hp: 4 }),
+  tri2: it('고요의 목걸이', 't', 3, { mp: 6, spd: 0.03 }),
+  tri5: it('날개 목걸이', 't', 4, { spd: 0.04, hp: 8 }),
+  tri6: it('사파이어 훈장', 't', 4, { mp: 8, def: 4, hp: 4 }),
+  tri3: it('질주의 부적', 't', 5, { spd: 0.05, atk: 2 }),
+  tri7: it('왕가의 훈장', 't', 5, { atk: 3, def: 3, hp: 10 }),
 };
 const FOES = {
   slime: { name: '슬라임', hp: 62, atk: 15, def: 3, spd: 0.4, trait: 'wild' },
@@ -207,7 +268,7 @@ const MAXLV = 5;
 const GACHA = {
   hero: { cost: 200, rate: { 1: 50, 2: 33, 3: 12, 4: 4, 5: 1 }, refund: 80 },
   skill: { cost: 150, rate: 60, pity: 3, party: 70 },
-  gear: { cost: 100, rate: { 1: 55, 2: 32, 3: 13 }, pity: 10, refund: 40 },
+  gear: { cost: 100, rate: { 1: 45, 2: 28, 3: 16, 4: 8, 5: 3 }, pity: 40, soft: 10, refund: 40 },
 };
 
 // ---- 용병 ---- g.heroes[아이디] = 한 사람. job은 직업(HEROES의 키). 아이디는 계정 안에서 고유하고 은퇴해도 다시 쓰지 않는다 (기본 4명은 직업 이름이 아이디)
@@ -336,7 +397,8 @@ function sync(g) {
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
   // 레벨 체계를 30까지로 바꾸면서 모든 용병을 한 번 레벨 1로 되돌린다
   const relv = !(g.lvv >= 2); if (relv) { if (Object.values(g.heroes).some(H => H.xp > 0)) g.lvmsg = 1; for (const H of Object.values(g.heroes)) { H.xp = 0; delete H.pk; } g.lvv = 2; if (g.battle && !g.battle.over) g.battle = null; }
-  for (const h in g.heroes) { const H = g.heroes[h]; delete H.save; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {}; }
+  for (const h in g.heroes) { const H = g.heroes[h]; delete H.save; if (HEROES[H.job]) H.name ||= pickName(g, H.job, Math.random); else H.eq = {};
+    for (const k in H.eq) if (!hasOwn(ITEMS, H.eq[k]) || !g.inv[H.eq[k]] || !fits(g, h, H.eq[k])) delete H.eq[k]; }   // 무기 종류가 바뀐 용병은 안 맞는 무기를 내려놓는다. 장비는 그대로 갖고 있다
   for (const job of PARTY) if (mercs(g).length < 4) recruit(g, job);
   g.train = (g.train || []).filter(x => mercs(g).includes(x.id) && hasOwn(SCHOOL, x.k)); g.seat = (g.seat || []).map(h => g.heroes[h] ? h : null);
   g.jobs = (g.jobs || []).map(x => ({ ...x, ids: x.ids.filter(h => mercs(g).includes(h)) })).filter(x => x.ids.length && hasOwn(JOBS, x.k));
@@ -382,7 +444,7 @@ const newGame = () => sync({
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, (k === 'spd' ? r3 : Math.round)(v * (k === 'hp' ? LIFE : 1) * (1 + 0.1 * (lv - 1)))]));
 function stats(g, id, bare) {          // bare: 장비를 뺀 능력치
-  const { hp, mp, atk, def, spd } = HEROES[g.heroes[id].job], m = (1 + 0.05 * (g.heroes[id].lv - 1)) * (1 + GROW * (level(g.heroes[id]).L - 1)), up = v => Math.round(v * m), s = { hp: up(hp) * LIFE, mp, atk: up(atk), def: up(def), spd };
+  const { hp, mp, atk, def, spd, range: rng } = HEROES[g.heroes[id].job], m = (1 + 0.05 * (g.heroes[id].lv - 1)) * (1 + GROW * (level(g.heroes[id]).L - 1)), up = v => Math.round(v * m), s = { hp: up(hp) * LIFE, mp, atk: up(atk), def: up(def), spd, rng };
   if (!bare) for (const e of Object.values(g.heroes[id].eq)) if (e) for (const [k, v] of Object.entries(itemStats(e, g.inv[e]))) s[k] = r3(s[k] + v);
   return s;
 }
@@ -396,10 +458,10 @@ function equip(g, hero, item) {
   if (w && old && fits(g, w, old)) g.heroes[w].eq[s] = old;            // 다른 용병이 끼던 것이면 서로 바꾼다
 }
 const fits = (g, id, item) => !ITEMS[item].who || ITEMS[item].who === HEROES[g.heroes[id].job].w;
-// 장비 추천 점수. 공격력 × 공격 속도와 버티는 힘(체력, 방어)이 몇 배가 되는지로 잰다. 앞에서 싸우는 전사 계열은 버티는 힘을 더 친다
+// 장비 추천 점수. 공격력 × 공격 속도와 버티는 힘(체력, 방어)이 몇 배가 되는지로 잰다. 사거리 한 칸은 0.08로 친다. 앞에서 싸우는 전사와 탱커는 버티는 힘을 더 친다
 function worth(g, id, item) {
   const s = stats(g, id, true), a = itemStats(item, g.inv[item]), n = k => s[k] + (a[k] || 0), ln = (x, y) => Math.log(x / y);
-  return ln(n('atk') * n('spd'), s.atk * s.spd) + (HEROES[g.heroes[id].job].w === 'war' ? 1.2 : 0.5) * ln(n('hp') * (60 + n('def')), s.hp * (60 + s.def)) + 0.5 * ln(n('mp'), s.mp);
+  return ln(n('atk') * n('spd'), s.atk * s.spd) + (['war', 'tank'].includes(HEROES[g.heroes[id].job].cl) ? 1.2 : 0.5) * ln(n('hp') * (60 + n('def')), s.hp * (60 + s.def)) + 0.5 * ln(n('mp'), s.mp) + 0.08 * (a.rng || 0);
 }
 // ids의 용병에게 장비를 가장 어울리게 나눈다. 다른 파티에 있는 용병의 장비는 건드리지 않는다. 바뀐 칸 수를 돌려준다
 function autoEquip(g, ids) {
@@ -440,12 +502,15 @@ function pullSkill(g, rnd = Math.random) {
   if (isNew) { H.sk[s] = 1; g.pity.skill = 0; } else H.xp = (H.xp || 0) + SCROLL;
   return { type: 'skill', hero: h, job: g.heroes[h].job, who: g.heroes[h].name, slot: s, name: skillOf(g.heroes[h].job, s).name, rare: isNew ? 3 : 2, isNew, xp: isNew ? 0 : SCROLL, lv: level(H).L };
 }
+// 무기는 지금 데리고 있는 용병이 낄 수 있는 것만 나온다
+const gearPool = g => { const W = new Set(mercs(g).map(h => HEROES[g.heroes[h].job].w)); return Object.keys(ITEMS).filter(i => !ITEMS[i].who || W.has(ITEMS[i].who)); };
 function pullGear(g, rnd = Math.random) {
   const G = GACHA.gear; if (g.gold < G.cost) return null;
   g.gold -= G.cost;
-  const rare = ++g.pity.gear >= G.pity ? 3 : rollRare(G.rate, () => true, rnd);
-  if (rare === 3) g.pity.gear = 0;
-  const id = any(Object.keys(ITEMS).filter(i => ITEMS[i].rare === rare), rnd), had = g.inv[id] || 0, out = { type: 'gear', id, name: ITEMS[id].name, rare, isNew: !had };
+  g.pity.gear++; g.pity.soft = (g.pity.soft || 0) + 1;      // gear: 전설이 안 나온 횟수, soft: 유물 이상이 안 나온 횟수
+  const rare = g.pity.gear >= G.pity ? 5 : rollRare(G.rate, k => g.pity.soft < G.soft || k >= 4, rnd);
+  if (rare === 5) g.pity.gear = 0; if (rare >= 4) g.pity.soft = 0;
+  const id = any(gearPool(g).filter(i => ITEMS[i].rare === rare), rnd), had = g.inv[id] || 0, out = { type: 'gear', id, name: ITEMS[id].name, rare, isNew: !had };
   if (had >= MAXLV) { g.gold += G.refund; out.refund = G.refund; } else g.inv[id] = had + 1;
   out.lv = g.inv[id];
   return out;
@@ -454,7 +519,7 @@ function pullGear(g, rnd = Math.random) {
 // ---- 전투 ---- 자리를 정하고 시작을 누르면 스스로 싸운다. 여기서는 전투를 차리고 결과를 정산한다. 싸움 자체는 arena.js
 // g.battle = { v: 4, stage, heroes, foes, event, hold, go: 시작했나, over: 결과 }. 싸움에는 무작위가 없어서 이것만 저장하면 같은 결과가 다시 나온다
 const COLS = 7, ROWS = 8, MINE = 4;        // 위 4줄(0~3)이 적, 아래 4줄(4~7)이 아군
-const rangeOf = job => HEROES[job].range || { war: 1, rog: 1, mag: 3, cle: 3 }[HEROES[job].w];
+const rangeOf = job => HEROES[job].range;   // 장비를 뺀 사거리. 장비까지 더한 값은 stats().rng
 // 고른 숨: 숨이 at 이상 남아 있는 용병은 주는 피해가 늘고 받는 피해가 준다. 스킬이 없거나 숨을 아끼는 용병이 버티는 힘이다
 const CALM = { at: 0.8, hit: 0.5, guard: 0.5 };
 // 숨의 흐름. back: 초당 회복, leak: 일반 공격 두 번에 맞아 새는 숨(스킬은 한 번에), low 미만이면 가쁜 숨이라 공격 속도에 slow를 곱한다, sec: 질식 시간, wake: 깨어날 때의 숨
@@ -498,7 +563,7 @@ const CLASS = {
   sup: { name: '서포터', choke: 'drain', fx: { 2: [{ air: 1.3 }, '숨 회복 +30%'], 3: [{ air: 1.7 }, '숨 회복 +70%'], 4: [{ air: 0.3 }, '저마다 다른 박자로 숨을 쉰다. 숨 회복 -70%'], 5: [{ air: 0 }, '저마다 다른 박자로 숨을 쉰다. 숨이 회복되지 않는다'] } },
   arch: { name: '궁수', choke: 'astray', fx: { 2: [{ rate: 1.12 }, '공격 속도 +12%'], 3: [{ rate: 1.25 }, '공격 속도 +25%'], 4: [{ rate: 0.6 }, '사선이 겹친다. 공격 속도 -40%'], 5: [{ rate: 0.4 }, '사선이 겹친다. 공격 속도 -60%'] } },
 };
-const OLDCL = { war: 'war', rog: 'sin', mag: 'mage', cle: 'heal' };   // 클래스를 정하기 전에 저장한 캐릭터는 무기로 짐작한다
+const OLDCL = { war: 'war', rog: 'sin', mag: 'mage', cle: 'heal', pol: 'war', bow: 'arch', etc: 'sup' };   // 클래스를 정하기 전에 저장한 캐릭터는 무기로 짐작한다
 const classOf = job => CLASS[HEROES[job].cl];
 // 판에 선 직업들의 클래스별 인원과 걸린 효과. on이 없으면 아직 효과가 없다. [{ k, n, name, on, good, next }]
 const bonds = jobs => Object.entries(CLASS).map(([k, C]) => { const n = jobs.filter(j => HEROES[j].cl === k).length, lv = Math.min(n, 5); return { k, n, name: C.name, on: C.fx[lv]?.[1], good: lv < 4, mod: C.fx[lv]?.[0], next: C.fx[lv + 1]?.[1] }; }).filter(x => x.n);
@@ -535,7 +600,7 @@ function layout(foes, rnd) {
 function seats(g, party) {
   const out = {}, free = (c, r) => !Object.values(out).some(p => p[0] === c && p[1] === r), ok = p => Array.isArray(p) && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[0] < COLS && p[1] >= MINE && p[1] < ROWS;
   for (const h of party) { const p = g.heroes[h].at; if (ok(p) && free(p[0], p[1])) out[h] = p.slice(); }
-  for (const h of party) if (!out[h]) { const far = rangeOf(g.heroes[h].job) > 2, c = [3, 4, 2, 5, 1].find(c => free(c, far ? 6 : 4)); out[h] = [c, far ? 6 : 4]; }
+  for (const h of party) if (!out[h]) { const far = stats(g, h).rng > 2, c = [3, 4, 2, 5, 1].find(c => free(c, far ? 6 : 4)); out[h] = [c, far ? 6 : 4]; }
   return out;
 }
 const startBattle = (g, n, rnd = Math.random) => spawn(g, STAGES[n], n, ready(g), false, rnd);
@@ -618,7 +683,7 @@ const SEASON = root.Season, ROAD = SEASON.road;
 for (const C of [...ROAD, ...SEASON.deep.zones]) for (const k of [...(C.sets || []).flat(), ...(C.elite || []), ...(C.boss || [])]) delete FOES[k].wait;   // 이번 달에 나오는 몬스터
 // 대원정: 100층. 다섯 명이 가고, 언제 물러나도 그때까지의 보상을 모두 받는다. 마지막 기회에서 전멸하면 절반만 받고 싸운 다섯 명이 영구 사망한다
 // pow, grow: n층의 세기 = pow * grow^(n-1). loot: 몇 층마다 전리품을 고르는가, gold: 100층을 깼을 때 더 주는 골드
-const LONG = { floors: 100, party: 5, pow: 1, grow: 1.0237, elite: 1.08, boss: 1.12, loot: 5, prize: 10000, keep: 0.5 };
+const LONG = { floors: 100, party: 5, pow: 1, grow: 1.0245, elite: 1.08, boss: 1.12, loot: 5, prize: 10000, keep: 0.5 };
 // 대원정의 두 번째 구역부터 열 층마다 하나씩 걸리는 저주. 같은 것이 잇달아 나오지는 않는다
 const CURSES = {
   bone: { name: '단단한 뼈', desc: '적의 체력 +30%', hp: 1.3 },
@@ -751,5 +816,5 @@ function endRun(g, how) {
   if (how === 'won') { reveal(g, long ? 'out' : ROAD.length); if (long) { (g.goods ||= {}).skin = (g.goods.skin || 0) + 1; r.end.skin = 1; } }
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n, long); }
 }
-root.Engine = { SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, FOEBASE, FOELIMIT, sights, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { IRANK, WEAPONS, WHAT, gearPool, SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, FOEBASE, FOELIMIT, sights, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
