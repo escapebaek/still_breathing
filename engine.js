@@ -2,15 +2,15 @@
 (function (root) {
 const HRANK = { 1: 'N', 2: 'R', 3: 'SR', 4: 'SSR', 5: 'EX' };   // 용병 등급. HEROES의 rare
 const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실제로는 PACE번에 나누어 때린다. A: 하나뿐인 스킬. An을 적으면 그 이름으로 부른다
-  war: { name: '전사', rare: 1, w: 'war', choke: 'fury', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, A: 'taunt' },
-  rog: { name: '도적', rare: 1, w: 'rog', choke: 'hide', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, A: 'stab' },
-  mag: { name: '마법사', rare: 1, men: true, w: 'mag', choke: 'burst', hp: 72, mp: 60, atk: 32, def: 5, spd: 0.45, A: 'fire' },
-  cle: { name: '사제', rare: 1, w: 'cle', choke: 'pray', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 0.5, A: 'heal' },
+  war: { name: '전사', rare: 1, w: 'war', cl: 'war', choke: 'swing', hp: 130, mp: 40, atk: 22, def: 20, spd: 0.45, A: 'taunt' },
+  rog: { name: '도적', rare: 1, w: 'rog', cl: 'sin', choke: 'seen', hp: 85, mp: 40, atk: 21, def: 8, spd: 0.75, A: 'stab' },
+  mag: { name: '마법사', rare: 1, men: true, w: 'mag', cl: 'mage', choke: 'burst', hp: 72, mp: 60, atk: 32, def: 5, spd: 0.45, A: 'fire' },
+  cle: { name: '사제', rare: 1, w: 'cle', cl: 'heal', choke: 'ebb', luck: 1, hp: 92, mp: 60, atk: 17, def: 11, spd: 0.5, A: 'heal' },
   // 아래부터는 캐릭터 가챠로 얻는다
-  arc: { name: '궁수', rare: 2, w: 'rog', choke: 'hide', hp: 80, mp: 45, atk: 26, def: 6, spd: 0.65, range: 4, A: 'snipe' },
-  lan: { name: '창병', rare: 2, w: 'war', choke: 'fury', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
-  hex: { name: '주술사', rare: 2, w: 'mag', choke: 'burst', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
-  ber: { name: '광전사', rare: 2, men: true, w: 'war', choke: 'fury', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
+  arc: { name: '궁수', rare: 2, w: 'rog', cl: 'arch', choke: 'astray', hp: 80, mp: 45, atk: 26, def: 6, spd: 0.65, range: 4, A: 'snipe' },
+  lan: { name: '창병', rare: 2, w: 'war', cl: 'tank', choke: 'open', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
+  hex: { name: '주술사', rare: 2, w: 'mag', cl: 'sup', choke: 'drain', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
+  ber: { name: '광전사', rare: 2, men: true, w: 'war', cl: 'war', choke: 'swing', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
 };
 // 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
 const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
@@ -41,13 +41,14 @@ const text = (v, n) => String(v ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, 
 const png = (v, n) => typeof v === 'string' && v.length <= n && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
 const picOk = v => typeof v === 'string' && v.length <= 30000 && /^(sprite:[a-z]{3,8}|data:image\/png;base64,[A-Za-z0-9+/=]+)$/.test(v);
 function cleanHero(r) {
-  const o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r, w: o.w };   // 기본 캐릭터는 바꾼 값만 온다. 무기 종류는 장비와 동료 효과가 걸려 있어 바꾸지 않는다
+  const cl = r?.cl, o = ORIGIN[baseOf(r?.id)]; if (o) r = { ...o, ...r, w: o.w };   // 기본 캐릭터는 바꾼 값만 온다. 무기 종류는 장비가 걸려 있어 바꾸지 않는다
   if (!r || foeOf(r.id) || !/^c[a-z0-9]{5,20}$/.test(r.id) || !text(r.name, 10)) return null;
   const base = baseOf(r.id);
   if (base && !r.img) r = { ...r, img: '' }; else if (!picOk(r.img)) return null;
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !['war', 'rog', 'mag', 'cle'].includes(r.w)) return null;
-  const h = { name: text(r.name, 10), rare: HRANK[+r.rare] ? +r.rare : 2, w: r.w, choke: own(CHOKE, r.choke) ? r.choke : { war: 'fury', rog: 'hide', mag: 'burst', cle: 'pray' }[r.w], A: r.A, An: text(r.An, 12), img: r.img };
+  const h = { name: text(r.name, 10), rare: HRANK[+r.rare] ? +r.rare : 2, w: r.w, cl: own(CLASS, r.cl) ? r.cl : OLDCL[r.w], A: r.A, An: text(r.An, 12), img: r.img };
+  h.choke = own(CLASS, cl) && own(CHOKE, r.choke) ? r.choke : CLASS[h.cl].choke;   // 클래스 없이 저장된 질식 효과는 예전 것이라 쓰지 않는다
   // 모션 시트와 스킬 효과 (없어도 된다). rows: 대기, 공격, 스킬, 맞음, 쓰러짐 줄에 그림이 있는지
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { h.sheet = r.sheet; h.rows = r.rows; }
   if (png(r.fxA, 80000)) h.fxA = r.fxA;
@@ -128,7 +129,7 @@ const PERKS = {
   first: { lv: 10, ax: 'atk', name: '첫 일격', desc: '전투에서 처음 때리는 일반 공격의 피해가 5배' },
   hide: { lv: 10, ax: 'def', name: '두꺼운 가죽', desc: '최대 체력의 18%만큼 방어막을 두르고 싸움을 시작한다' },
   quick: { lv: 10, ax: 'spd', name: '빠른 손', desc: '공격 속도 +18%' },
-  wake: { lv: 10, ax: 'air', name: '질긴 숨통', desc: '숨이 다해도 3초가 아니라 1.5초 만에 깨어난다' },
+  wake: { lv: 10, ax: 'air', name: '질긴 숨통', desc: '질식이 절반만 이어진다 (3초면 1.5초)' },
   keen: { lv: 10, ax: 'skl', name: '갈고닦은 기술', desc: '스킬의 피해, 치유, 방어막 +12%' },
   exec: { lv: 20, ax: 'atk', name: '마무리', desc: '체력이 40% 이하인 적에게 주는 피해 +30%' },
   last: { lv: 20, ax: 'def', name: '버티기', desc: '전투마다 한 번, 쓰러질 공격을 버티고 체력 20%로 일어선다' },
@@ -361,21 +362,39 @@ const rangeOf = job => HEROES[job].range || { war: 1, rog: 1, mag: 3, cle: 3 }[H
 const CALM = { at: 0.8, hit: 0.5, guard: 0.5 };
 // 숨의 흐름. back: 초당 회복, leak: 일반 공격 두 번에 맞아 새는 숨(스킬은 한 번에), low 미만이면 가쁜 숨이라 공격 속도에 slow를 곱한다, sec: 질식 시간, wake: 깨어날 때의 숨
 const AIR = { back: 2.1, leak: 2.5, low: 0.3, slow: 0.8, sec: 3, wake: 0.6 };
-// 숨이 0이 되면 나오는 질식 효과. 1~3성은 이 공용 4종을 나눠 쓴다
+// 숨이 0이 되면 나오는 질식 효과. 클래스마다 기본값이 있고(CLASS의 choke) 운영 화면에서 바꿀 수 있다. 질식한 동안은 스킬을 쓰지 못하고 숨도 차지 않는다
+// sec: 이어지는 시간(없으면 AIR.sec), act: 그동안에도 움직이고 공격하나(없으면 꼼짝 못한다), mult: 그동안 일반 공격의 배수. 효과는 arena.js
 const CHOKE = {
-  fury: { name: '격분', desc: '3초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
-  hide: { name: '숨기', desc: '3초 동안 공격을 멈추고 숨는다. 적은 다른 아군을 노린다' },
+  swing: { name: '헛손질', desc: '옆 칸의 아군을 모두 한 번씩 180%로 벤다. 3초 동안 움직이지 못한다' },
+  open: { name: '무너진 방패', sec: 2, act: true, desc: '2초 동안 방어가 0이 된다. 두르고 있던 방어막과 도발도 사라진다' },
   burst: { name: '폭주', desc: '2칸 안의 적과 아군 모두에게 240% 피해. 3초 동안 움직이지 못한다' },
-  pray: { name: '기도', desc: '자기 체력 20%를 바쳐 숨이 가장 적은 동료의 숨을 30% 회복한다. 3초 동안 움직이지 못한다' },
+  ebb: { name: '거꾸로 흐른 기도', desc: '가장 다친 동료의 체력을 공격의 200%만큼 깎는다(쓰러뜨리지는 않는다). 3초 동안 움직이지 못한다' },
+  seen: { name: '들킨 그림자', desc: '3초 동안 움직이지 못하고, 모든 적이 이 용병을 노린다' },
+  astray: { name: '눈먼 화살', act: true, desc: '3초 동안 사거리 안에서 가장 다친 아군을 공격한다' },
+  drain: { name: '숨 도둑', desc: '다른 아군 모두의 숨을 20%씩 빼앗는다(질식시키지는 않는다). 3초 동안 움직이지 못한다' },
+  // 아래는 어느 클래스의 기본값도 아니지만 운영 화면에서 고를 수 있다
+  fury: { name: '격분', act: true, mult: 1.8, desc: '3초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
+  hide: { name: '숨기', desc: '3초 동안 공격을 멈추고 숨는다. 적은 다른 아군을 노린다' },
+  pray: { name: '희생', desc: '자기 체력 20%를 바쳐 숨이 가장 적은 동료의 숨을 30% 회복한다. 3초 동안 움직이지 못한다' },
 };
-// 같은 계열이 2명 이상이면 네 명 모두에게 붙는 동료 효과. 계열은 무기로 정한다
-const KIN = {
-  war: { name: '전사단', desc: '방어 +10' },
-  rog: { name: '사냥꾼', desc: '공격 속도 +15%' },
-  mag: { name: '술사회', desc: '숨 회복 +40%' },
+// 클래스. 판에 같은 클래스가 2명, 3명이면 아군 모두에게 좋은 효과, 4명, 5명이면 심각한 나쁜 효과가 붙는다(좋은 효과는 사라진다)
+// 효과: atk 공격, rate 공격 속도, air 숨 회복, pw 스킬 위력, leak 맞을 때 새는 숨, taken 받는 피해, start 시작 체력에 곱한다. def는 방어에 더한다
+// regen: 1초마다 차는(음수면 닳는) 최대 체력의 비율, low: 체력이 절반 이하인 적에게 주는 피해의 배수
+const CLASS = {
+  war: { name: '전사', choke: 'swing', fx: { 2: [{ atk: 1.1 }, '공격 +10%'], 3: [{ atk: 1.25 }, '공격 +25%'], 4: [{ taken: 1.5 }, '서로 앞다투다 빈틈이 생긴다. 받는 피해 +50%'], 5: [{ taken: 2 }, '서로 앞다투다 빈틈이 생긴다. 받는 피해 2배'] } },
+  tank: { name: '탱커', choke: 'open', fx: { 2: [{ def: 10 }, '방어 +10'], 3: [{ def: 25 }, '방어 +25'], 4: [{ atk: 0.6 }, '아무도 나서지 않는다. 공격 -40%'], 5: [{ atk: 0.35 }, '아무도 나서지 않는다. 공격 -65%'] } },
+  mage: { name: '마법사', choke: 'burst', fx: { 2: [{ pw: 1.2 }, '스킬의 피해, 치유, 방어막 +20%'], 3: [{ pw: 1.45 }, '스킬의 피해, 치유, 방어막 +45%'], 4: [{ leak: 3 }, '마력이 공기를 태운다. 맞을 때 새는 숨 3배'], 5: [{ leak: 5 }, '마력이 공기를 태운다. 맞을 때 새는 숨 5배'] } },
+  heal: { name: '힐러', choke: 'ebb', fx: { 2: [{ regen: 0.005 }, '1초마다 최대 체력의 0.5% 회복'], 3: [{ regen: 0.012 }, '1초마다 최대 체력의 1.2% 회복'], 4: [{ regen: -0.015 }, '기도가 서로 엉킨다. 1초마다 최대 체력의 1.5%를 잃는다'], 5: [{ regen: -0.03 }, '기도가 서로 엉킨다. 1초마다 최대 체력의 3%를 잃는다'] } },
+  sin: { name: '암살자', choke: 'seen', fx: { 2: [{ low: 1.2 }, '체력이 절반 이하인 적에게 주는 피해 +20%'], 3: [{ low: 1.45 }, '체력이 절반 이하인 적에게 주는 피해 +45%'], 4: [{ start: 0.6 }, '서로를 믿지 못한다. 체력 40%를 잃고 싸움을 시작한다'], 5: [{ start: 0.35 }, '서로를 믿지 못한다. 체력 65%를 잃고 싸움을 시작한다'] } },
+  sup: { name: '서포터', choke: 'drain', fx: { 2: [{ air: 1.3 }, '숨 회복 +30%'], 3: [{ air: 1.7 }, '숨 회복 +70%'], 4: [{ air: 0.3 }, '저마다 다른 박자로 숨을 쉰다. 숨 회복 -70%'], 5: [{ air: 0 }, '저마다 다른 박자로 숨을 쉰다. 숨이 회복되지 않는다'] } },
+  arch: { name: '궁수', choke: 'astray', fx: { 2: [{ rate: 1.12 }, '공격 속도 +12%'], 3: [{ rate: 1.25 }, '공격 속도 +25%'], 4: [{ rate: 0.6 }, '사선이 겹친다. 공격 속도 -40%'], 5: [{ rate: 0.4 }, '사선이 겹친다. 공격 속도 -60%'] } },
 };
-const kinOf = job => ({ war: 'war', rog: 'rog' })[HEROES[job].w] || 'mag';
-const kins = jobs => Object.keys(KIN).filter(k => jobs.filter(j => kinOf(j) === k).length >= 2);
+const OLDCL = { war: 'war', rog: 'sin', mag: 'mage', cle: 'heal' };   // 클래스를 정하기 전에 저장한 캐릭터는 무기로 짐작한다
+const classOf = job => CLASS[HEROES[job].cl];
+// 판에 선 직업들의 클래스별 인원과 걸린 효과. on이 없으면 아직 효과가 없다. [{ k, n, name, on, good, next }]
+const bonds = jobs => Object.entries(CLASS).map(([k, C]) => { const n = jobs.filter(j => HEROES[j].cl === k).length, lv = Math.min(n, 5); return { k, n, name: C.name, on: C.fx[lv]?.[1], good: lv < 4, mod: C.fx[lv]?.[0], next: C.fx[lv + 1]?.[1] }; }).filter(x => x.n);
+// 걸린 효과를 하나로 합친다
+const mods = jobs => { const m = { atk: 1, rate: 1, air: 1, pw: 1, leak: 1, taken: 1, start: 1, low: 1, def: 0, regen: 0 }; for (const b of bonds(jobs)) for (const k in b.mod || {}) if (k === 'def' || k === 'regen') m[k] += b.mod[k]; else m[k] *= b.mod[k]; return m; };
 // ---- 운명의 주사위 ---- 전투 시작 10초에 굴린다. 시작 전에는 긍정이 나올 눈만 알 수 있다. 결과는 시작을 누를 때 정해 저장하므로 새로고침해도 바뀌지 않는다
 const EVENTS = {
   air: { good: true, name: '맑은 공기', desc: '모든 용병의 숨 40% 회복' },
@@ -592,5 +611,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);
