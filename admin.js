@@ -52,18 +52,18 @@ async function connect() {
   }, () => { clearTimeout(t); msg = '저장소 연결이 끊겼습니다. 페이지를 다시 열어 주세요.'; status(); });
 }
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
-const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="" ${Art.wide(img.slice(7)) ? 'class="wd"' : ''}>` : '<small>그림 없음</small>';
+const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="" ${Art.wideImg(img) ? 'class="wd"' : ''}>` : '<small>그림 없음</small>';
 const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 등급
 const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i> <small>질식: ${E.CHOKE[h.choke].name}</small>`;
 const chokes = () => sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).map(([k, c]) => [k, `${c.name}${k === E.CLASS[d.cl].choke ? ` (${E.CLASS[d.cl].name} 기본)` : ''}: ${c.desc}`])), d.choke);
 const clfx = () => Object.entries(E.CLASS[d.cl].fx).map(([n, [, t]]) => `<span class="${n < 4 ? 'good' : 'bad'}"><b>${n}명</b> ${t}</span>`).join('');
 const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}${klass(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
-const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt="" ${Art.wide(k) ? 'class="wd"' : ''}></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt="" ${Art.wide(k) ? 'class="wd"' : ''}></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${klass(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}${Art.lent(k) ? ' <small class="gold">임시 그림</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
 const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
-const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="" ${Art.wide(isOwn()) ? 'class="wd"' : ''}>` : face('');
+const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="" ${Art.wideImg('sprite:' + isOwn()) ? 'class="wd"' : ''}>` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
 // ---- 우편 보내기 ---- bag: 담은 선물, sure: 보내기 전에 한 번 더 확인하는 중, gkey: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
@@ -94,7 +94,7 @@ const html = () => `${post()}<div class="two"><section class="box"><h2>${isFoe()
 ${isFoe() ? '<p><small>이름, 그림, 모션을 바꿀 수 있습니다. 능력치는 난이도가 흔들리지 않게 그대로 둡니다.</small></p>' : ''}${isOwn() ? '<p><small>저장하면 모든 유저의 게임에 반영됩니다. 이미 시작한 전투는 다음 전투부터 바뀝니다.</small></p>' : ''}
 <label for="aname">이름</label><input id="aname" maxlength="10" value="${esc(d.name)}" placeholder="예: 궁수">
 ${isFoe() ? '' : `<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries(Object.entries(E.HRANK).map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}`}
-<h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${mine()}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>16×16~64×64 권장. 오른쪽을 보는 그림, 투명 배경이면 가장 좋아요.</small></div></div>
+<h3>그림</h3><div class="pick1"><span class="cface big1" id="aface">${mine()}</span><div><label for="afile">내 도트 그림 올리기 (PNG, GIF, WebP)</label><input id="afile" type="file" accept="image/png,image/gif,image/webp"><small>오른쪽을 보는 그림. 영웅은 분홍 배경의 4:3 그림을 그대로 올리면 배경과 구석 표시를 지우고 크기를 맞춥니다. 작은 도트는 16×16~64×64.</small></div></div>
 ${isOwn() ? '<button data-ad="orig">원래 그림으로</button>' : ''}<div id="atool" ${src ? '' : 'hidden'}>${tool()}</div>
 <details><summary>내장 그림에서 고르기</summary><div class="gal">${Art.builtin.map(i => `<button data-ad="spr" data-id="${i}" aria-label="내장 그림 ${i}">${face('sprite:' + i)}</button>`).join('')}</div></details>
 <h3>${isFoe() ? '모션' : '모션과 스킬 효과'} (없어도 됩니다)</h3><div id="amo">${moves()}</div>
@@ -163,7 +163,7 @@ async function motion(k, f) {
 }
 
 // ---- 그림 처리 ----
-const tool = () => src ? `<div class="pre"><label for="acell">시트에서 한 칸 고르기</label><select id="acell">${[0, 8, 16, 24, 32, 48, 64].map(n => `<option value="${n}" ${n === opt.cell ? 'selected' : ''}>${n ? `${n}×${n} 칸` : '그림 전체 사용'}</option>`).join('')}</select>
+const tool = () => src && opt.wide ? `<p class="gold" role="status">${dot}</p><label><input type="checkbox" id="aflip" ${opt.flip ? 'checked' : ''}> 좌우 뒤집기</label>` : src ? `<div class="pre"><label for="acell">시트에서 한 칸 고르기</label><select id="acell">${[0, 8, 16, 24, 32, 48, 64].map(n => `<option value="${n}" ${n === opt.cell ? 'selected' : ''}>${n ? `${n}×${n} 칸` : '그림 전체 사용'}</option>`).join('')}</select>
 <label><input type="checkbox" id="abg" ${opt.bg ? 'checked' : ''}> 단색 배경 지우기</label><label><input type="checkbox" id="aflip" ${opt.flip ? 'checked' : ''}> 좌우 뒤집기</label>${bits ? `<label><input type="checkbox" id="alone" ${opt.lone ? 'checked' : ''}> 몸에서 떨어진 작은 조각 ${bits}개 빼기</label>` : ''}</div>${dot ? `<p class="gold" role="status">${dot}</p>` : ''}${opt.cell ? '<small>아래 그림에서 쓸 칸을 누르세요.</small>' : ''}<div class="scroll"><canvas id="asheet"></canvas></div>` : '';
 const cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 function drawSheet() {
@@ -190,7 +190,31 @@ function tidy(im) {
     L.push(all); }
   const top = Math.max(...L.map(x => x.length)), small = L.filter(x => x.length < top * .04); small.flat().forEach(a => { p[a * 4 + 3] = 0; }); return small.length;
 }
+// 영웅 그림: 가로 128칸, 세로 96칸으로 그린 4:3 그림(분홍이나 단색, 투명 배경)을 114x80으로 만든다. 칸이 고르지 않으면 이 규격이 아니다
+function heroic(c) {
+  const w = c.width, h = c.height, W = 128, H = 96, O = cv(114, 80), y = O.getContext('2d');
+  if (w === 114 && h === 80) { y.drawImage(c, 0, 0); return O; }
+  if (w < W || Math.abs(w / h - 4 / 3) > .01) return null;
+  const p = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, s = w / W, t = h / H, g = new Uint8ClampedArray(W * H * 4); let even = 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const P = []; for (const b of [.3, .4, .5, .6, .7]) for (const a of [.3, .4, .5, .6, .7]) P.push((Math.floor((j + b) * t) * w + Math.floor((i + a) * s)) * 4);
+    const m = [0, 1, 2, 3].map(k => P.map(n => p[n + k]).sort((a, b) => a - b)[12]); g.set([m[0], m[1], m[2], m[3] < 40 ? 0 : m[3]], (j * W + i) * 4);
+    if (P.every(n => Math.abs(p[n] - m[0]) + Math.abs(p[n + 1] - m[1]) + Math.abs(p[n + 2] - m[2]) < 90)) even++;
+  }
+  if (even < W * H * .9) return null;
+  const at = (x, v) => (v * W + x) * 4, k = [g[0], g[1], g[2]], isPink = n => g[n] > 150 && g[n + 2] > 150 && g[n + 1] < 90 && Math.abs(g[n] - g[n + 2]) < 70 && Math.min(g[n], g[n + 2]) - g[n + 1] > 130;
+  const pink = isPink(0);
+  if (pink) for (let n = 0; n < g.length; n += 4) { if (isPink(n)) g[n + 3] = 0; else if (g[n + 3] && g[n] > 190 && g[n + 2] > 110 && g[n + 1] < 160 && g[n + 2] - g[n + 1] > 30) g.set([255, 214, 120, Math.max(.4, Math.min(1, g[n + 1] / 210)) * 255], n); }   // 빛이 배경과 섞인 점은 금빛으로
+  const flood = (x, v, ok, got = []) => { const q = [[x, v]], seen = new Set(); while (q.length) { const [a, b] = q.pop(), n = b * W + a; if (a < 0 || b < 0 || a >= W || b >= H || seen.has(n) || !ok(n * 4)) continue; seen.add(n); got.push([a, b]); for (let d = -1; d < 2; d++) for (let e = -1; e < 2; e++) q.push([a + d, b + e]); } return got; };
+  if (!pink && g[3]) for (const [a, b] of [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1]]) flood(a, b, n => g[n + 3] && Math.abs(g[n] - k[0]) + Math.abs(g[n + 1] - k[1]) + Math.abs(g[n + 2] - k[2]) < 40).forEach(([x, v]) => { g[at(x, v) + 3] = 0; });
+  for (let v = 71; v < H; v++) for (let x = 96; x < W; x++) if (g[at(x, v) + 3]) { const L = flood(x, v, n => g[n + 3]); if (L.length < 150 && L.every(([a, b]) => a > 95 && b > 70)) L.forEach(([a, b]) => { g[at(a, b) + 3] = 0; }); }   // 그림 도구가 남긴 오른쪽 아래 별
+  let l = W, r = -1, top = H, b = -1; for (let v = 0; v < H; v++) for (let x = 0; x < W; x++) if (g[at(x, v) + 3]) { l = Math.min(l, x); r = Math.max(r, x); top = Math.min(top, v); b = Math.max(b, v); } else g.set([0, 0, 0], at(x, v));
+  if (r < 0 || r - l > 113 || b - top > 79) return null;
+  const dx = Math.max(-l, Math.min(113 - r, 2)), dy = 79 - b;   // 몸 중심이 가운데, 발이 맨 아래
+  y.putImageData(new ImageData(g, W, H), dx, dy); return O;
+}
 function make() {               // 자르기 → 배경 제거 → 여백 정리 → 정사각형, 최대 64px
+  if (opt.wide) { const o = cv(114, 80), y = o.getContext('2d', { willReadFrequently: true }); if (opt.flip) { y.translate(114, 0); y.scale(-1, 1); } y.drawImage(src, 0, 0); return pack(o, 30000); }
   const s = opt.cell, w = s || src.width, h = s || src.height, c = cv(w, h), x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(src, -opt.x * s, -opt.y * s);
   const im = x.getImageData(0, 0, w, h), p = im.data;
@@ -217,6 +241,7 @@ async function load(f) {
     const u = URL.createObjectURL(f), i = new Image(); i.src = u; await i.decode();
     if (i.width > 4096 || i.height > 4096) { err('그림이 너무 큽니다. 가로세로 4096px 이하로 올려 주세요.'); return; }
     src = cv(i.width, i.height); src.getContext('2d').drawImage(i, 0, 0); URL.revokeObjectURL(u); dot = '';
+    const big = isFoe() ? null : heroic(src); if (big) { src = big; dot = '영웅 규격 그림이라 배경을 지우고 크기를 맞췄습니다.'; opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: false, wide: true }; return refresh(); }
     const D = dots(src); if (D) { const W = Math.floor((src.width - D.x) / D.s), H = Math.floor((src.height - D.y) / D.s), c = cv(W * D.s, H * D.s); c.getContext('2d').drawImage(src, -D.x, -D.y); dot = `도트 한 칸이 ${D.s}픽셀인 그림이라 원래 크기 ${W}×${H}로 되돌렸습니다.`; src = fit(c, W, H); }
     opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }; refresh();
   } catch { err('그림을 읽지 못했습니다. PNG 파일인지 확인해 주세요.'); }
