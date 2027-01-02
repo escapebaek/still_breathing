@@ -11,7 +11,7 @@ const HEROES = {      // w: 낄 수 있는 무기(WEAPONS). range: 사거리. �
   lan: { name: '창병', rare: 2, w: 'pol', cl: 'tank', choke: 'open', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
   hex: { name: '주술사', rare: 2, w: 'mag', cl: 'sup', choke: 'drain', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, range: 3, A: 'plague' },
   ber: { name: '광전사', rare: 2, men: true, w: 'pol', cl: 'war', choke: 'swing', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, range: 1, A: 'gale', An: '광란' },
-  // 이름이 정해진 영웅. title: 별명, line: 대사, inn: 뽑자마자 갖고 있는 고유 능력(INNATE). 같은 영웅을 또 뽑으면 이름이 같다
+  // 이름이 정해진 영웅. sp: 특수 클래스(SPECIAL, SSR부터), title: 별명, line: 대사, inn: 뽑자마자 갖고 있는 고유 능력(INNATE). 같은 영웅을 또 뽑으면 이름이 같다
   // R
   bar: { name: '바르토', title: '문짝 방패', rare: 2, w: 'etc', cl: 'tank', choke: 'open', hp: 150, mp: 40, atk: 18, def: 22, spd: 0.42, range: 1, A: 'hold', line: '방패 살 돈이 어딨어. 이거라도 안 들었으면 벌써 시체였지.' },
   cam: { name: '카밀라', title: '녹슨 식칼', rare: 2, w: 'rog', cl: 'war', choke: 'swing', hp: 108, mp: 42, atk: 27, def: 9, spd: 0.58, range: 1, A: 'gash', line: '사람이나 짐승이나 급소는 비슷해. 힘만 덜 들이면 그만이지.' },
@@ -30,21 +30,27 @@ const HEROES = {      // w: 낄 수 있는 무기(WEAPONS). range: 사거리. �
   iso: { name: '이솔데', title: '추방된 마도사', rare: 3, w: 'mag', cl: 'mage', choke: 'chill', hp: 80, mp: 66, atk: 32, def: 6, spd: 0.48, range: 3, A: 'rimefield', inn: 'rime', line: '숨이 얼어붙을 때까지, 얌전히 서 있어.' },
   cla: { name: '클라라', title: '종군 사제', rare: 3, w: 'cle', cl: 'heal', choke: 'pray', hp: 118, mp: 58, atk: 21, def: 18, spd: 0.5, range: 2, A: 'aegis', inn: 'hymn', line: '기도는 전투가 끝난 뒤에 해. 지금은 방패막이가 더 필요하니까.' },
   // SSR
-  val: { name: '발레리우스', title: '마지막 근위 사령관', rare: 4, w: 'war', cl: 'tank', choke: 'fall', hp: 185, mp: 46, atk: 23, def: 30, spd: 0.45, range: 1, A: 'sunwall', inn: 'martyr', line: '내가 무릎 꿇는 순간이, 이 전열이 무너지는 순간이다.' },
-  dam: { name: '다미안', title: '저주받은 대검', rare: 4, w: 'war', cl: 'war', choke: 'fury', hp: 140, mp: 46, atk: 33, def: 14, spd: 0.56, range: 1, A: 'reave', inn: 'boil', line: '피가 끓어오를수록, 숨은 더 또렷해지지.' },
-  sel: { name: '셀레네', title: '폭풍의 궁수', rare: 4, w: 'bow', cl: 'arch', choke: 'surge', hp: 92, mp: 52, atk: 31, def: 8, spd: 0.6, range: 4, A: 'storm', inn: 'chain', line: '도망쳐 봤자야. 번개는 언제나 가장 먼저 닿으니까.' },
-  mal: { name: '말라카이', title: '영혼 사신', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', hp: 92, mp: 72, atk: 34, def: 8, spd: 0.48, range: 3, A: 'erode', inn: 'harvest', line: '죽은 자들도 아직 써먹을 데는 많아.' },
-  oph: { name: '오필리아', title: '숨결의 성녀', rare: 4, w: 'cle', cl: 'heal', choke: 'hush', luck: 1, hp: 106, mp: 72, atk: 22, def: 12, spd: 0.5, range: 3, A: 'grace', inn: 'revive', line: '아직 끝이 아니야. 눈을 떠, 아직 숨 쉬고 있잖아.' },
-  rox: { name: '록산나', title: '불도끼', rare: 4, w: 'pol', cl: 'war', choke: 'burst', hp: 148, mp: 46, atk: 30, def: 12, spd: 0.6, range: 1, A: 'inferno', inn: 'heat', line: '갑옷 따윈 무거워서 벗어 던졌어. 맞기 전에 찍어 누르면 그만이야.' },
-  fre: { name: '프레야', title: '서리 창', rare: 4, w: 'pol', cl: 'tank', choke: 'chill', hp: 160, mp: 48, atk: 27, def: 22, spd: 0.52, range: 1, A: 'frostwall', inn: 'charge', line: '차가운 바람을 견딜 수 있는 자만 내 뒤에 서라.' },
-  nis: { name: '니샤', title: '맹독 처형인', rare: 4, w: 'rog', cl: 'sin', choke: 'venom', hp: 104, mp: 50, atk: 30, def: 9, spd: 0.75, range: 1, A: 'fang', inn: 'toxin', line: '독이 퍼지는 건 순식간이야. 비명 지를 틈도 없을걸?' },
-  ves: { name: '베스페라', title: '심연의 마녀', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', luck: -1, hp: 96, mp: 70, atk: 33, def: 8, spd: 0.5, range: 3, A: 'siphon', inn: 'brand', line: '생명력이 넘치는 걸 보니 반갑네. 조금 나눠 받도록 하지.' },
-  kal: { name: '칼리아', title: '황금 무희', rare: 4, w: 'etc', cl: 'sup', choke: 'spell', hp: 106, mp: 64, atk: 26, def: 11, spd: 0.6, range: 2, A: 'dance', inn: 'rhythm', line: '내 춤이 끝날 때까지, 넌 손끝 하나 못 움직일 거야.' },
-  aur: { name: '아우렐리아', title: '이단 성기사', rare: 4, w: 'pol', cl: 'tank', choke: 'quake', hp: 165, mp: 46, atk: 28, def: 24, spd: 0.45, range: 1, A: 'smash', inn: 'anvil', line: '방패는 필요 없어. 이 갑주와 망치만으로도 충분하니까.' },
-  say: { name: '사야', title: '멸문한 검희', rare: 4, w: 'war', cl: 'sin', choke: 'swing', hp: 115, mp: 48, atk: 33, def: 11, spd: 0.6, range: 1, A: 'iai', inn: 'keen', line: '베기 거추장스러운 옷은 다 벗어 던졌어. 한 합에 끝내지.' },
-  rav: { name: '레이븐', title: '뇌전 격투가', rare: 4, w: 'etc', cl: 'war', choke: 'surge', hp: 122, mp: 46, atk: 23, def: 12, spd: 0.95, range: 1, A: 'rip', inn: 'static', line: '갑옷 틈새를 노릴 필요도 없어. 그냥 통째로 찢어버리면 되니까.' },
-  zar: { name: '자라', title: '밀림의 전사장', rare: 4, w: 'pol', cl: 'arch', choke: 'astray', hp: 108, mp: 48, atk: 32, def: 10, spd: 0.56, range: 3, A: 'javelin', inn: 'hunt', line: '문명인들은 쓸데없이 껴입는 걸 좋아하더군. 사냥감보다 느려터질 텐데.' },
-  lil: { name: '릴리아나', title: '홍염의 철선', rare: 4, w: 'etc', cl: 'mage', choke: 'beguile', hp: 95, mp: 68, atk: 32, def: 7, spd: 0.5, range: 3, A: 'fandance', inn: 'lure', line: '눈을 떼지 못하는 걸 보니, 이미 내 손아귀 안이네.' },
+  val: { name: '발레리우스', title: '마지막 근위 사령관', rare: 4, w: 'war', cl: 'tank', sp: 'light', choke: 'fall', hp: 185, mp: 46, atk: 23, def: 30, spd: 0.45, range: 1, A: 'sunwall', inn: 'martyr', line: '내가 무릎 꿇는 순간이, 이 전열이 무너지는 순간이다.' },
+  dam: { name: '다미안', title: '저주받은 대검', rare: 4, w: 'war', cl: 'war', sp: 'abyss', choke: 'fury', hp: 140, mp: 46, atk: 33, def: 14, spd: 0.56, range: 1, A: 'reave', inn: 'boil', line: '피가 끓어오를수록, 숨은 더 또렷해지지.' },
+  sel: { name: '셀레네', title: '폭풍의 궁수', rare: 4, w: 'bow', cl: 'arch', sp: 'volt', choke: 'surge', hp: 92, mp: 52, atk: 31, def: 8, spd: 0.6, range: 4, A: 'storm', inn: 'chain', line: '도망쳐 봤자야. 번개는 언제나 가장 먼저 닿으니까.' },
+  mal: { name: '말라카이', title: '영혼 사신', rare: 4, w: 'mag', cl: 'mage', sp: 'abyss', choke: 'reap', hp: 92, mp: 72, atk: 34, def: 8, spd: 0.48, range: 3, A: 'erode', inn: 'harvest', line: '죽은 자들도 아직 써먹을 데는 많아.' },
+  oph: { name: '오필리아', title: '숨결의 성녀', rare: 4, w: 'cle', cl: 'heal', sp: 'light', choke: 'hush', luck: 1, hp: 106, mp: 72, atk: 22, def: 12, spd: 0.5, range: 3, A: 'grace', inn: 'revive', line: '아직 끝이 아니야. 눈을 떠, 아직 숨 쉬고 있잖아.' },
+  rox: { name: '록산나', title: '불도끼', rare: 4, w: 'pol', cl: 'war', sp: 'flame', choke: 'burst', hp: 148, mp: 46, atk: 30, def: 12, spd: 0.6, range: 1, A: 'inferno', inn: 'heat', line: '갑옷 따윈 무거워서 벗어 던졌어. 맞기 전에 찍어 누르면 그만이야.' },
+  fre: { name: '프레야', title: '서리 창', rare: 4, w: 'pol', cl: 'tank', sp: 'wild', choke: 'chill', hp: 160, mp: 48, atk: 27, def: 22, spd: 0.52, range: 1, A: 'frostwall', inn: 'charge', line: '차가운 바람을 견딜 수 있는 자만 내 뒤에 서라.' },
+  nis: { name: '니샤', title: '맹독 처형인', rare: 4, w: 'rog', cl: 'sin', sp: 'wild', choke: 'venom', hp: 104, mp: 50, atk: 30, def: 9, spd: 0.75, range: 1, A: 'fang', inn: 'toxin', line: '독이 퍼지는 건 순식간이야. 비명 지를 틈도 없을걸?' },
+  ves: { name: '베스페라', title: '심연의 마녀', rare: 4, w: 'mag', cl: 'mage', sp: 'abyss', choke: 'reap', luck: -1, hp: 96, mp: 70, atk: 33, def: 8, spd: 0.5, range: 3, A: 'siphon', inn: 'brand', line: '생명력이 넘치는 걸 보니 반갑네. 조금 나눠 받도록 하지.' },
+  kal: { name: '칼리아', title: '황금 무희', rare: 4, w: 'etc', cl: 'sup', sp: 'blink', choke: 'spell', hp: 106, mp: 64, atk: 26, def: 11, spd: 0.6, range: 2, A: 'dance', inn: 'rhythm', line: '내 춤이 끝날 때까지, 넌 손끝 하나 못 움직일 거야.' },
+  aur: { name: '아우렐리아', title: '이단 성기사', rare: 4, w: 'pol', cl: 'tank', sp: 'volt', choke: 'quake', hp: 165, mp: 46, atk: 28, def: 24, spd: 0.45, range: 1, A: 'smash', inn: 'anvil', line: '방패는 필요 없어. 이 갑주와 망치만으로도 충분하니까.' },
+  say: { name: '사야', title: '멸문한 검희', rare: 4, w: 'war', cl: 'sin', sp: 'blink', choke: 'swing', hp: 115, mp: 48, atk: 33, def: 11, spd: 0.6, range: 1, A: 'iai', inn: 'keen', line: '베기 거추장스러운 옷은 다 벗어 던졌어. 한 합에 끝내지.' },
+  rav: { name: '레이븐', title: '뇌전 격투가', rare: 4, w: 'etc', cl: 'war', sp: 'volt', choke: 'surge', hp: 122, mp: 46, atk: 23, def: 12, spd: 0.95, range: 1, A: 'rip', inn: 'static', line: '갑옷 틈새를 노릴 필요도 없어. 그냥 통째로 찢어버리면 되니까.' },
+  zar: { name: '자라', title: '밀림의 전사장', rare: 4, w: 'pol', cl: 'arch', sp: 'wild', choke: 'astray', hp: 108, mp: 48, atk: 32, def: 10, spd: 0.56, range: 3, A: 'javelin', inn: 'hunt', line: '문명인들은 쓸데없이 껴입는 걸 좋아하더군. 사냥감보다 느려터질 텐데.' },
+  lil: { name: '릴리아나', title: '홍염의 철선', rare: 4, w: 'etc', cl: 'mage', sp: 'flame', choke: 'beguile', hp: 95, mp: 68, atk: 32, def: 7, spd: 0.5, range: 3, A: 'fandance', inn: 'lure', line: '눈을 떼지 못하는 걸 보니, 이미 내 손아귀 안이네.' },
+  // EX. 그림은 137x96 (날개와 광배까지)
+  cas: { name: '카시우스', title: '태양을 삼킨 황제', rare: 5, w: 'war', cl: 'tank', sp: 'light', choke: 'eclipse', hp: 215, mp: 50, atk: 28, def: 36, spd: 0.46, range: 1, A: 'solaris', inn: 'sun', line: '태양이 꺼지지 않는 한, 내 뒤의 병사들은 누구도 쓰러지지 않는다.' },
+  vor: { name: '보르티건', title: '종말의 흑룡 패왕', rare: 5, w: 'war', cl: 'war', sp: 'flame', choke: 'rampage', hp: 168, mp: 50, atk: 37, def: 18, spd: 0.56, range: 1, A: 'ragnarok', inn: 'doom', line: '숨이 붙어 있는 놈은 전부 내 검의 제물일 뿐이다.' },
+  ala: { name: '알레스터', title: '성좌의 대현자', rare: 5, w: 'mag', cl: 'mage', sp: 'blink', choke: 'rewind', hp: 112, mp: 80, atk: 38, def: 10, spd: 0.5, range: 4, A: 'meteor', inn: 'orbit', line: '네가 칼을 뽑기도 전에, 이미 결말은 기록되어 있었다.' },
+  ely: { name: '엘리시아', title: '천공의 여황제', rare: 5, w: 'pol', cl: 'arch', sp: 'volt', choke: 'blind', hp: 132, mp: 54, atk: 36, def: 14, spd: 0.62, range: 2, A: 'judgment', inn: 'heaven', line: '눈부시다고 고개를 숙여도 소용없어. 심판은 하늘에서 떨어지니까.' },
+  mor: { name: '모리건', title: '심연의 윤회 여제', rare: 5, w: 'mag', cl: 'sup', sp: 'abyss', choke: 'toll', hp: 120, mp: 80, atk: 32, def: 12, spd: 0.5, range: 4, A: 'soulreap', inn: 'samsara', line: '죽음조차 내 허락 없이는 너희를 데려가지 못해.' },
 };
 // 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
 const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
@@ -97,6 +103,11 @@ const SKILLS = {
   rip: { name: '뇌전 난타', cost: 13, mult: 2.4, desc: '대상을 60%씩 네 번 때린다' },
   javelin: { name: '질풍 투창', cost: 14, mult: 2.3, desc: '곧은 줄에 있는 모든 적에게 230% 피해' },
   fandance: { name: '홍염의 부채', cost: 21, mult: 0.9, desc: '대상과 그 옆 칸의 적에게 90% 피해와 4초 화상(1초마다 공격의 25%). 모든 적의 방어를 5초 동안 35% 깎고, 대상은 2.5초 동안 홀려서 자기편을 공격한다 (보스는 절반)' },
+  solaris: { name: '불멸의 태양', cost: 17, shield: [30, 1.6], mult: 1.2, desc: '아군 모두에게 방어막을 준다. 2칸 안의 적에게 120% 피해를 주고 3초 동안 나만 노리게 한다' },
+  ragnarok: { name: '흑룡의 종말', cost: 18, mult: 1.5, desc: '모든 적에게 150% 피해와 4초 화상(1초마다 공격의 25%)' },
+  meteor: { name: '성좌 유성우', cost: 22, mult: 1.6, desc: '모든 적에게 160% 피해를 주고, 다른 아군 모두가 스킬을 곧바로 다시 쓸 수 있게 한다' },
+  judgment: { name: '천공의 심판', cost: 16, mult: 2.4, pierce: true, desc: '체력이 가장 많은 적에게 방어와 방어막을 모두 무시하고 240% 피해, 가까운 적 셋에게 120% 피해' },
+  soulreap: { name: '영혼 수확', cost: 22, mult: 0.9, desc: '모든 적에게 90% 피해와 최대 체력 5% 피해를 준다 (보스는 2.5%). 빼앗은 생명력의 40%를 아군 모두가 나눠 회복한다' },
 };
 // 고유 능력. SR과 SSR 영웅은 스킬을 얻기 전부터 하나씩 갖고 있다. 효과는 arena.js의 INNATE에 있다
 const INNATE = {
@@ -125,6 +136,11 @@ const INNATE = {
   static: { name: '쌓이는 전류', desc: '같은 적을 잇달아 때릴 때마다 일반 공격 피해 +5% (최대 +60%)' },
   hunt: { name: '야수의 표식', desc: '체력이 40% 이하인 적에게 표식을 찍는다. 표식이 찍힌 적은 모든 아군에게서 피해를 20% 더 받는다' },
   lure: { name: '홀리는 불꽃', desc: '화상을 입은 적이 아군에게 주는 피해 -20%' },
+  sun: { name: '꺼지지 않는 성화', desc: '서 있는 동안 모든 아군의 방어 +12, 1초마다 최대 체력 0.6% 회복. 전투마다 한 번, 쓰러질 피해를 받으면 불꽃 날개를 펼쳐 체력 40%로 일어서고 모든 아군이 2초 동안 피해를 받지 않는다' },
+  doom: { name: '흑검의 비', desc: '일반 공격마다 흑검이 쏟아져 다른 모든 적에게 25% 피해. 적과 아군이 잃은 체력만큼 피해(최대 +80%)와 공격 속도(최대 +50%)가 오른다' },
+  orbit: { name: '천체 의궤', desc: '6초마다 모든 적의 시간을 1초 멈추고 (보스는 절반), 모든 아군의 숨을 5 채운다' },
+  heaven: { name: '천공의 축복', desc: '서 있는 동안 모든 아군의 공격 속도 +15%, 네 번째 일반 공격마다 치명타로 180% 피해. 내 일반 공격에는 빛의 창이 함께 떨어져 방어와 방어막을 무시하는 35% 피해를 더 준다' },
+  samsara: { name: '윤회의 계약', desc: '아군마다 전투에 한 번, 쓰러질 피해를 받아도 체력 1로 버틴다. 1.5초 동안 피해를 받지 않고, 4초 동안 공격 속도 +60%에 준 피해의 30%를 회복한다' },
 };
 const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id, name: HEROES[h][s + 'n'] || SKILLS[id].name }; };
 // 운영자가 추가한 캐릭터 데이터 검사. 형식이 틀리면 null
@@ -141,6 +157,7 @@ function cleanHero(r) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(SKILLS, r.A) || !own(WEAPONS, r.w)) return null;
   const h = { name: text(r.name, 10), rare: HRANK[+r.rare] ? +r.rare : 2, w: r.w, cl: own(CLASS, r.cl) ? r.cl : OLDCL[r.w], A: r.A, An: text(r.An, 12), img: r.img };
+  h.sp = h.rare >= 4 && own(SPECIAL, r.sp) ? r.sp : '';   // 특수 클래스는 SSR부터
   h.choke = own(CLASS, cl) && own(CHOKE, r.choke) ? r.choke : CLASS[h.cl].choke;   // 클래스 없이 저장된 질식 효과는 예전 것이라 쓰지 않는다
   // 모션 시트와 스킬 효과 (없어도 된다). rows: 대기, 공격, 스킬, 맞음, 쓰러짐 줄에 그림이 있는지
   if (png(r.sheet, 200000) && /^1[01]{4}$/.test(r.rows)) { h.sheet = r.sheet; h.rows = r.rows; }
@@ -550,6 +567,11 @@ const CHOKE = {
   spell: { name: '뒤집힌 춤', desc: '4초 동안 모든 적의 공격 +30%. 3초 동안 움직이지 못한다' },
   quake: { name: '놓친 망치', desc: '2칸 안의 아군이 1.5초 동안 기절한다. 3초 동안 움직이지 못한다' },
   beguile: { name: '홀린 동료', desc: '공격이 가장 높은 아군이 3초 동안 홀려서 가장 가까운 아군을 공격한다. 그동안 움직이지 못한다' },
+  eclipse: { name: '꺼진 태양', desc: '성화가 꺼진다. 모든 아군의 방어막이 사라지고 최대 체력의 10%만큼 불탄다 (쓰러지지는 않음). 3초 동안 움직이지 못한다' },
+  rampage: { name: '폭주하는 용심장', desc: '흑검이 적과 아군을 가리지 않고 쏟아져 모두에게 120% 피해. 3초 동안 움직이지 못한다' },
+  rewind: { name: '되감긴 시간', desc: '모든 아군이 5초 동안 스킬을 쓰지 못하고, 모든 적의 공격 속도가 4초 동안 +60%. 3초 동안 움직이지 못한다' },
+  blind: { name: '눈먼 섬광', desc: '빛에 눈이 멀어 모든 아군의 공격이 5초 동안 40% 약해진다. 3초 동안 움직이지 못한다' },
+  toll: { name: '윤회의 대가', desc: '모든 아군이 최대 체력의 12%를 빼앗기고 (쓰러지지는 않음), 그만큼 가장 다친 적이 회복한다. 3초 동안 움직이지 못한다' },
 };
 // 클래스. 판에 같은 클래스가 2명, 3명이면 아군 모두에게 좋은 효과, 4명, 5명이면 심각한 나쁜 효과가 붙는다(좋은 효과는 사라진다)
 // 효과: atk 공격, rate 공격 속도, air 숨 회복, pw 스킬 위력, leak 맞을 때 새는 숨, taken 받는 피해, start 시작 체력에 곱한다. def는 방어에 더한다
@@ -565,10 +587,23 @@ const CLASS = {
 };
 const OLDCL = { war: 'war', rog: 'sin', mag: 'mage', cle: 'heal', pol: 'war', bow: 'arch', etc: 'sup' };   // 클래스를 정하기 전에 저장한 캐릭터는 무기로 짐작한다
 const classOf = job => CLASS[HEROES[job].cl];
-// 판에 선 직업들의 클래스별 인원과 걸린 효과. on이 없으면 아직 효과가 없다. [{ k, n, name, on, good, next }]
-const bonds = jobs => Object.entries(CLASS).map(([k, C]) => { const n = jobs.filter(j => HEROES[j].cl === k).length, lv = Math.min(n, 5); return { k, n, name: C.name, on: C.fx[lv]?.[1], good: lv < 4, mod: C.fx[lv]?.[0], next: C.fx[lv + 1]?.[1] }; }).filter(x => x.n);
-// 걸린 효과를 하나로 합친다
-const mods = jobs => { const m = { atk: 1, rate: 1, air: 1, pw: 1, leak: 1, taken: 1, start: 1, low: 1, def: 0, regen: 0 }; for (const b of bonds(jobs)) for (const k in b.mod || {}) if (k === 'def' || k === 'regen') m[k] += b.mod[k]; else m[k] *= b.mod[k]; return m; };
+// 특수 클래스. SSR부터 하나씩 더 갖는다. 2명부터 효과가 있고, 일반 클래스와 달리 4명, 5명에도 좋은 효과가 더 커진다. 효과는 arena.js가 건다
+// bolt: 벼락의 단계, ember: 불씨 피해, barrier: 방어막, leech: 흡혈, rage: 적이 쓰러질 때마다 오르는 공격, cost: 스킬에 드는 숨의 배수, halt: 적이 멈추는 시간
+const BOLT = [0, 0, { n: 1, mult: 1.2 }, { n: 2, mult: 1.3 }, { n: 3, mult: 1.4, stun: 0.5 }, { n: 9, mult: 1.5, stun: 1 }];
+const SPECIAL = {
+  volt: { name: '번개', fx: { 2: [{ bolt: 2 }, '4초마다 벼락이 적 1명에게 떨어져 120% 피해'], 3: [{ bolt: 3 }, '4초마다 벼락이 적 2명에게 떨어져 130% 피해'], 4: [{ bolt: 4 }, '4초마다 벼락이 적 3명에게 떨어져 140% 피해와 0.5초 기절'], 5: [{ bolt: 5 }, '4초마다 벼락이 모든 적에게 떨어져 150% 피해와 1초 기절'] } },
+  flame: { name: '불꽃', fx: { 2: [{ ember: 0.06 }, '모두의 일반 공격이 3초 동안 불씨를 남긴다. 1초마다 공격의 6% 피해'], 3: [{ ember: 0.1 }, '불씨 피해가 1초마다 공격의 10%'], 4: [{ ember: 0.15 }, '불씨 피해가 1초마다 공격의 15%'], 5: [{ ember: 0.22 }, '불씨 피해가 1초마다 공격의 22%'] } },
+  light: { name: '성광', fx: { 2: [{ barrier: 0.06 }, '싸움 시작과 10초마다 모두에게 최대 체력 6%의 방어막'], 3: [{ barrier: 0.1 }, '싸움 시작과 10초마다 모두에게 최대 체력 10%의 방어막'], 4: [{ barrier: 0.15 }, '싸움 시작과 10초마다 모두에게 최대 체력 15%의 방어막'], 5: [{ barrier: 0.22 }, '싸움 시작과 10초마다 모두에게 최대 체력 22%의 방어막'] } },
+  abyss: { name: '심연', fx: { 2: [{ leech: 0.05 }, '모두가 준 피해의 5%를 회복한다'], 3: [{ leech: 0.08 }, '모두가 준 피해의 8%를 회복한다'], 4: [{ leech: 0.12 }, '모두가 준 피해의 12%를 회복한다'], 5: [{ leech: 0.18 }, '모두가 준 피해의 18%를 회복한다'] } },
+  wild: { name: '야성', fx: { 2: [{ rage: 0.04 }, '적이 쓰러질 때마다 모두의 공격 +4% (다섯 번까지)'], 3: [{ rage: 0.07 }, '적이 쓰러질 때마다 모두의 공격 +7% (다섯 번까지)'], 4: [{ rage: 0.1 }, '적이 쓰러질 때마다 모두의 공격 +10% (다섯 번까지)'], 5: [{ rage: 0.15 }, '적이 쓰러질 때마다 모두의 공격 +15% (다섯 번까지)'] } },
+  blink: { name: '찰나', fx: { 2: [{ cost: 0.9 }, '스킬에 드는 숨 -10%'], 3: [{ cost: 0.8 }, '스킬에 드는 숨 -20%'], 4: [{ cost: 0.75, halt: 1 }, '스킬에 드는 숨 -25%, 10초마다 모든 적이 1초 멈춘다 (보스는 절반)'], 5: [{ cost: 0.65, halt: 1.5 }, '스킬에 드는 숨 -35%, 10초마다 모든 적이 1.5초 멈춘다 (보스는 절반)'] } },
+};
+const specialOf = job => HEROES[job].rare >= 4 && SPECIAL[HEROES[job].sp] || null;
+// 판에 선 직업들의 클래스별 인원과 걸린 효과. on이 없으면 아직 효과가 없다. sp: 특수 클래스. [{ k, n, name, on, good, next, sp }]
+const bonds = jobs => [...Object.entries(CLASS), ...Object.entries(SPECIAL)].map(([k, C]) => { const sp = C === SPECIAL[k], n = jobs.filter(j => sp ? specialOf(j) === C : HEROES[j].cl === k).length, lv = Math.min(n, 5); return { k, n, sp, name: C.name, on: C.fx[lv]?.[1], good: sp || lv < 4, mod: C.fx[lv]?.[0], next: C.fx[lv + 1]?.[1] }; }).filter(x => x.n);
+// 걸린 효과를 하나로 합친다. ADD는 더하고 나머지는 곱한다
+const ADD = new Set(['def', 'regen', 'bolt', 'ember', 'barrier', 'leech', 'rage', 'halt']);
+const mods = jobs => { const m = { atk: 1, rate: 1, air: 1, pw: 1, leak: 1, taken: 1, start: 1, low: 1, cost: 1, def: 0, regen: 0, bolt: 0, ember: 0, barrier: 0, leech: 0, rage: 0, halt: 0 }; for (const b of bonds(jobs)) for (const k in b.mod || {}) if (ADD.has(k)) m[k] += b.mod[k]; else m[k] *= b.mod[k]; return m; };
 // ---- 운명의 주사위 ---- 전투 시작 10초에 굴린다. 시작 전에는 긍정이 나올 눈만 알 수 있다. 결과는 시작을 누를 때 정해 저장하므로 새로고침해도 바뀌지 않는다
 const EVENTS = {
   air: { good: true, name: '맑은 공기', desc: '모든 용병의 숨 40% 회복' },
@@ -816,5 +851,5 @@ function endRun(g, how) {
   if (how === 'won') { reveal(g, long ? 'out' : ROAD.length); if (long) { (g.goods ||= {}).skin = (g.goods.skin || 0) + 1; r.end.skin = 1; } }
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n, long); }
 }
-root.Engine = { IRANK, WEAPONS, WHAT, gearPool, SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, FOEBASE, FOELIMIT, sights, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { SPECIAL, specialOf, BOLT, IRANK, WEAPONS, WHAT, gearPool, SEASON, LONG, CURSES, isLong, lenOf, cellOf, mass, story, reveal, floorGold, floorXp, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, FOEBASE, FOELIMIT, sights, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);

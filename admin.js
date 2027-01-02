@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F = { hp: ['체력', 130], mp: ['숨', 60], atk: ['공격', 30], def: ['방어', 20], spd: ['공격 속도', 0.55] };
 const FAM = Object.fromEntries(Object.entries(E.WEAPONS).map(([k, n]) => [k, E.WHAT[k] ? `${n} (${E.WHAT[k]})` : n]));
 let db = null, owner = false, ready = false, onChange = () => {}, src = null, opt = { cell: 0, x: 0, y: 0, bg: false, flip: false, lone: true }, bits = 0, del = null, msg = '';
-const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 1, w: 'war', cl: 'war', choke: 'swing', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
+const blank = () => ({ id: null, name: '', ...Object.fromEntries(Object.keys(F).map(k => [k, E.HEROES.war[k]])), rare: 2, range: 1, w: 'war', cl: 'war', sp: '', choke: 'swing', A: 'stab', An: '', img: '', sheet: '', rows: '', fxA: '' });
 let d = blank(), edits = [], looks = {};     // edits: 고친 기본 캐릭터와 몬스터 [{id: 'cbasewar', 바꾼 값만}], looks: 몬스터의 모션 시트
 const isBase = () => E.baseOf(d.id), isFoe = () => E.foeOf(d.id), isOwn = () => isBase() || isFoe(), show = (k, v) => k === 'spd' ? +(v * E.PACE).toFixed(2) : v;   // 공격 속도는 실제로 때리는 횟수로 보여준다
 
@@ -54,8 +54,9 @@ async function connect() {
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
 const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="" ${Art.wideImg(img) ? 'class="wd"' : ''}>` : '<small>그림 없음</small>';
 const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 등급
-const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i> <small>질식: ${E.CHOKE[h.choke].name}</small>`;
+const klass = h => ` <i class="cl c-${h.cl}">${E.CLASS[h.cl].name}</i>${h.rare >= 4 && E.SPECIAL[h.sp] ? ` <i class="cl sp c-${h.sp}">${E.SPECIAL[h.sp].name}</i>` : ''} <small>질식: ${E.CHOKE[h.choke].name}</small>`;
 const chokes = () => sel('achoke', Object.fromEntries(Object.entries(E.CHOKE).map(([k, c]) => [k, `${c.name}${k === E.CLASS[d.cl].choke ? ` (${E.CLASS[d.cl].name} 기본)` : ''}: ${c.desc}`])), d.choke);
+const spfx = () => E.SPECIAL[d.sp] ? (d.rare >= 4 ? '' : '<span class="bad">지금 등급에서는 쓰이지 않습니다. SSR부터 걸립니다.</span>') + Object.entries(E.SPECIAL[d.sp].fx).map(([n, [, t]]) => `<span class="good"><b>${n}명</b> ${t}</span>`).join('') : '';
 const clfx = () => Object.entries(E.CLASS[d.cl].fx).map(([n, [, t]]) => `<span class="${n < 4 ? 'good' : 'bad'}"><b>${n}명</b> ${t}</span>`).join('');
 const stats = h => Object.keys(F).filter(k => h[k] !== undefined).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
 // ---- 목록 ---- 한 명씩 늘어놓고 찾기, 거르기, 정렬. 고르면 수정 화면으로 바뀌고, 거기서 이전과 다음으로 걸러진 목록을 차례로 넘긴다
@@ -67,7 +68,7 @@ const foes = () => Object.keys(E.FOES).map((k, i) => { const id = 'cfoe' + k, S 
 const IS = { on: ['수정함', x => x.on], lent: ['임시 그림', x => x.lent], add: ['직접 추가', x => !x.own] };
 function picked(skip = '') {     // 걸러서 정렬한 목록. skip: 이 조건은 빼고 센다
   const f = { ...Q[tab], ...(skip ? { [skip]: '' } : {}) }, q = f.q.trim().toLowerCase(), skill = h => h.An || E.SKILLS[h.A]?.name || '';
-  const L = tab === 'hero' ? heroes().filter(x => (!q || [x.h.name, x.h.title || '', skill(x.h)].some(t => t.toLowerCase().includes(q))) && (!f.rare || x.h.rare === +f.rare) && (!f.cl || x.h.cl === f.cl) && (!f.is || IS[f.is][1](x)))
+  const L = tab === 'hero' ? heroes().filter(x => (!q || [x.h.name, x.h.title || '', skill(x.h)].some(t => t.toLowerCase().includes(q))) && (!f.rare || x.h.rare === +f.rare) && (!f.cl || x.h.cl === f.cl || x.h.rare >= 4 && x.h.sp === f.cl) && (!f.is || IS[f.is][1](x)))
     : foes().filter(x => (!q || x.h.name.toLowerCase().includes(q) || E.FOENAME[x.k].includes(q)) && (!f.at || (f.at === 'none' ? !x.S.length : x.at.has(f.at))) && (!f.boss || !!x.h.boss === (f.boss === 'boss')) && (!f.is || x.on));
   const by = f.by, name = (a, b) => a.h.name.localeCompare(b.h.name, 'ko');
   return L.sort(by === 'name' ? name : by === 'rare' ? (a, b) => b.h.rare - a.h.rare || name(a, b) : by ? (a, b) => b.h[by] - a.h[by] || name(a, b) : (a, b) => b.S.length - a.S.length || a.i - b.i);
@@ -76,7 +77,7 @@ const pick = (k, o) => `<select data-q="${k}">${Object.entries(o).map(([v, n]) =
 const seg = (k, o) => { const L = picked(k), hit = { rare: (x, v) => x.h.rare === +v, at: (x, v) => v === 'none' ? !x.S.length : x.at.has(v) }[k]; return [['', '전체'], ...Object.entries(o)].map(([v, n]) => `<button data-seg="${k}" data-v="${v}" aria-pressed="${Q[tab][k] === v}"><span class="${k === 'rare' && v ? 'g' + v : ''}">${n}</span> <small>${v ? L.filter(x => hit(x, v)).length : L.length}</small></button>`).join(''); };
 const segs = () => tab === 'hero' ? seg('rare', E.HRANK) : seg('at', { ...PLACE, none: '안 나옴' });
 const tools = () => `<div class="tools"><label>이름${tab === 'hero' ? '이나 스킬' : ''} 찾기<input data-q="q" type="search" maxlength="20" autocomplete="off" value="${esc(Q[tab].q)}"></label>${tab === 'hero'
-  ? `<label>클래스${pick('cl', { '': '전체', ...Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])) })}</label><label>상태${pick('is', { '': '전체', ...Object.fromEntries(Object.entries(IS).map(([k, [n]]) => [k, n])) })}</label><label>정렬${pick('by', { rare: '등급 높은 순', name: '이름 순', ...Object.fromEntries(Object.entries(F).map(([k, [n]]) => [k, `${n} 높은 순`])) })}</label>`
+  ? `<label>클래스${pick('cl', { '': '전체', ...Object.fromEntries([...Object.entries(E.CLASS), ...Object.entries(E.SPECIAL).map(([k, c]) => [k, { name: `특수: ${c.name}` }])].map(([k, c]) => [k, c.name])) })}</label><label>상태${pick('is', { '': '전체', ...Object.fromEntries(Object.entries(IS).map(([k, [n]]) => [k, n])) })}</label><label>정렬${pick('by', { rare: '등급 높은 순', name: '이름 순', ...Object.fromEntries(Object.entries(F).map(([k, [n]]) => [k, `${n} 높은 순`])) })}</label>`
   : `<label>종류${pick('boss', { '': '전체', mob: '일반', boss: '보스' })}</label><label>상태${pick('is', { '': '전체', on: '수정함' })}</label><label>정렬${pick('by', { '': '나오는 곳 많은 순', name: '이름 순', ...Object.fromEntries(Object.keys(E.FOELIMIT).map(k => [k, `${F[k][0]} 높은 순`])) })}</label>`}</div>`;
 const undo = x => x.own === false ? `<button data-ad="del" data-id="${x.id}">${del === x.id ? '정말 삭제' : '삭제'}</button>` : x.on ? `<button data-ad="del" data-id="${x.id}">${del === x.id ? '정말 되돌리기' : '원래대로'}</button>` : '';
 const tag = t => ` <small class="gold">${t}</small>`;
@@ -131,6 +132,7 @@ ${sliders(E.LIMIT, E.ORIGIN[isBase()])}`}
 ${['A'].map(s => `<h3>스킬</h3><label for="a${s}">효과</label>${sel('a' + s, effects, d[s])}<label for="a${s}n">스킬 이름 (비우면 기본 이름)</label><input id="a${s}n" maxlength="12" value="${esc(d[s + 'n'])}">`).join('')}
 ${E.INNATE[E.ORIGIN[isBase()]?.inn] ? `<p><small>고유 능력 ${E.INNATE[E.ORIGIN[isBase()].inn].name}: ${E.INNATE[E.ORIGIN[isBase()].inn].desc}. 스킬을 바꿔도 그대로입니다.</small></p>` : ''}
 <h3>클래스</h3><label for="acl">같은 클래스를 몇 명 세우느냐에 따라 효과가 걸립니다</label>${sel('acl', Object.fromEntries(Object.entries(E.CLASS).map(([k, c]) => [k, c.name])), d.cl)}<div class="clr" id="aclfx">${clfx()}</div>
+<h3>특수 클래스</h3><label for="asp">SSR과 EX만 갖습니다. 2명부터 좋은 효과가 걸리고, 4명과 5명에서 더 강해집니다</label>${sel('asp', { '': '없음', ...Object.fromEntries(Object.entries(E.SPECIAL).map(([k, c]) => [k, c.name])) }, d.sp || '')}<div class="clr" id="aspfx">${spfx()}</div>
 <h3>질식 효과</h3><label for="achoke">숨이 0이 되면 나오는 효과. 클래스를 바꾸면 그 클래스의 기본 효과로 바뀝니다</label><span id="achk">${chokes()}</span><p><small id="ackd">${E.CHOKE[d.choke].desc}</small></p>
 <h3>사거리</h3><label for="arange">몇 칸 떨어진 적까지 공격할지. 무기 종류를 바꿔도 달라지지 않고, 사거리가 붙은 특수 장비를 끼면 늘어납니다</label>${sel('arange', { 1: '1칸 (검, 단검)', 2: '2칸 (창)', 3: '3칸 (마법)', 4: '4칸 (활)' }, String(d.range))}
 <h3>무기 종류</h3><label for="aw">가챠에서 나오고 장착할 수 있는 무기</label>${sel('aw', FAM, d.w)}<p><small>종류를 바꾸면 안 맞게 된 무기는 벗겨져 가방에 남습니다. 어디에도 들지 않는 무기는 기타로 두세요.</small></p>`}
@@ -286,7 +288,7 @@ async function save() {
   const b = $('#asave'); b.disabled = true; err('저장하는 중...');
   let data = h;
   if (base) {   // 원래와 다른 값만 저장한다. 나중에 게임의 기본값이 바뀌어도 고치지 않은 값은 따라간다
-    const o = { img: '', An: '', ...E.ORIGIN[base] }; data = Object.fromEntries(Object.entries(h).filter(([k, v]) => v !== o[k]));
+    const o = { img: '', An: '', sp: '', ...E.ORIGIN[base] }; data = Object.fromEntries(Object.entries(h).filter(([k, v]) => v !== o[k]));
     if (data.choke) data.cl = h.cl;   // 클래스 없이 온 질식 효과는 예전 것으로 보고 버리므로 함께 적는다
     if (!Object.keys(data).length && !edits.some(r => r.id === id)) { b.disabled = false; return err('바뀐 것이 없습니다.'); }
   }
@@ -300,8 +302,9 @@ const stay = to => { if (!changed() || leave === to) return false; leave = to; e
 document.addEventListener('input', e => {
   const q = e.target.dataset.q; if (q) { Q[tab][q] = e.target.value; lists(); return; }
   const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (f === 'to') { sure = false; return gdraw(''); } if (sure) { sure = false; $('[data-ad=gsend]').textContent = '우편 보내기'; $('#agmsg').textContent = gmsg = ''; } return; }
-  const m = /^a(name|hp|mp|atk|def|spd|w|cl|choke|A|An|rare|range|trait)$/.exec(e.target.id); if (!m) return;
+  const m = /^a(name|hp|mp|atk|def|spd|w|cl|sp|choke|A|An|rare|range|trait)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]); if ($('#apow')) $('#apow').innerHTML = power();
+  if (k === 'sp' || k === 'rare') $('#aspfx') && ($('#aspfx').innerHTML = spfx());
   if (k === 'cl') { d.choke = E.CLASS[d.cl].choke; $('#achk').innerHTML = chokes(); $('#aclfx').innerHTML = clfx(); } if (k === 'cl' || k === 'choke') $('#ackd').textContent = E.CHOKE[d.choke].desc;
 });
 document.addEventListener('change', e => {
