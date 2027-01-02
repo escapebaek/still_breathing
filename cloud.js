@@ -10,7 +10,7 @@ const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const slot = id => id ? `${GUEST}:${id}` : GUEST, metaKey = id => `merc-meta:${id}`;
 const me = Math.random().toString(36).slice(2, 12);                 // 이 탭의 이름표
 let mail = '', sb = null, uid = on ? ls.get(UID) : null, text = null, rev = 0, dirty = !!(uid && parse(ls.get(metaKey(uid)))?.dirty), live = false, google = false, status = 'wait', timer = 0, chain = Promise.resolve();
-let hook = { load() {}, note() {}, draw() {}, auth() {}, gift() {}, made() {} };
+let hook = { load() {}, note() {}, draw() {}, auth() {}, mail() {}, made() {} };
 
 const remember = () => ls.set(metaKey(uid), JSON.stringify({ rev, dirty, w: me }));
 const say = s => { if (status !== s) { status = s; hook.draw(); } };
@@ -61,19 +61,19 @@ async function enter() {
     rev = row.rev; dirty = false; live = true; remember();
     ls.set(slot(id), JSON.stringify(row.data)); hook.load(read()); hook.note('계정에 저장된 진행을 불러왔습니다.');
   }
-  status = dirty ? 'wait' : 'ok'; hook.auth(); hook.draw(); run(gifts);
+  status = dirty ? 'wait' : 'ok'; hook.auth(); hook.draw(); run(mails);
 }
-// 운영자가 보낸 골드. 마지막으로 받은 번호(gift)가 저장에 함께 들어가므로 저장이 실패해도 잃거나 두 번 받지 않는다
-async function gifts() {
+// 운영자가 보낸 우편. 받은 번호(g.mail)가 저장에 함께 들어가므로 저장이 실패해도 잃거나 두 번 받지 않는다
+async function mails() {
   if (!live || !uid) return;
-  const id = uid, { data, error } = await sb.from('gifts').select('id,gold').eq('user_id', id).gt('id', parse(text)?.gift || 0).order('id');
-  if (error) throw error;
-  if (live && uid === id && data.length) hook.gift(data);
+  const id = uid, { data, error } = await sb.from('mails').select('id,gift,note,created_at').eq('user_id', id).gt('id', parse(text)?.mail?.upto || 0).order('id').limit(100);
+  if (error) { if (error.code === 'PGRST205') return; throw error; }   // 우편 표가 아직 없는 서버
+  if (live && uid === id) hook.mail(data);
 }
 function leave() {
   const id = uid; if (!id) return;
   if (!dirty) { ls.del(slot(id)); ls.del(metaKey(id)); }   // 공용 컴퓨터에 남기지 않는다. 못 올린 기록만 남겨 둔다
-  clearTimeout(timer); timer = 0; uid = null; mail = ''; live = dirty = false; ls.del(UID); status = 'wait';
+  clearTimeout(timer); timer = 0; uid = null; mail = ''; live = dirty = false; ls.del(UID); status = 'wait'; hook.mail([]);
   hook.load(read()); hook.auth(); hook.draw();
 }
 let lib = null, opening = null;
@@ -111,8 +111,8 @@ function boot(h) {
   }
   run(start);
   addEventListener('online', () => run(live ? push : enter));
-  document.addEventListener('visibilitychange', () => { run(document.hidden ? push : check); if (!document.hidden) run(gifts); });
-  setInterval(() => { if (live && !document.hidden) run(gifts); }, 60000);
+  document.addEventListener('visibilitychange', () => { run(document.hidden ? push : check); if (!document.hidden) run(mails); });
+  setInterval(() => { if (live && !document.hidden) run(mails); }, 60000);
 }
 const back = () => location.origin + location.pathname;
 async function signIn() {
@@ -171,7 +171,7 @@ const chars = {
   async del(id) { const { data, error } = await sb.rpc('del_char', { c: id }); if (error || !data) throw error || new Error('denied'); },
 };
 // who가 없으면 자기 계정에 넣는다. key가 같으면 다시 보내도 한 번만 들어간다
-async function send(gold, key, who) { const { data, error } = await sb.rpc('send_gift', { amount: gold, k: key, ...(who ? { who } : {}) }); if (error) throw error; run(gifts); return data; }
+async function send(items, memo, key, who) { const { data, error } = await sb.rpc('send_mail', { items, memo, k: key, ...(who ? { who } : {}) }); if (error) throw error; run(mails); return data; }
 const isAdmin = async () => { if (!uid || !sb) return false; const { data } = await sb.from('admins').select('user_id').maybeSingle(); return !!data; };
 return { on, boot, read, write, html, ask, chars, send, isAdmin, get failing() { return !!uid && status === 'fail'; }, get user() { return uid; }, get email() { return mail; } };
 })();
