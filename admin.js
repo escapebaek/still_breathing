@@ -344,5 +344,5 @@ document.addEventListener('click', e => {
     del = null; db.del(id).then(() => { if (d.id === id) { d = blank(); onChange('saved'); } }, () => { msg = '삭제하지 못했습니다.'; status(); });
   }
 });
-return { boot, loaded, recheck, html, mounted: drawSheet, state: () => ({ roster: [...raw(), ...edits], draft: d }), get owner() { return owner; } };
+return { boot, loaded, recheck, html, mounted: drawSheet, state: () => ({ roster: [...raw(), ...edits], draft: d }), get owner() { return owner; }, get ready() { return ready; } };
 })();
