@@ -204,6 +204,12 @@ function squad(sk,gr,jobs){const g=E.newGame();if(jobs)g.party=jobs.map((j,i)=>E
   E.equip(g,'war','war1');E.equip(g,w2,'war3');E.equip(g,'war','war3');assert.deepEqual([eq('war'),eq(w2)],[{w:'war3'},{w:'war1'}]);E.equip(g,'war','war3');assert.deepEqual(eq('war'),{});E.equip(g,'rog','war1');assert.deepEqual(eq('rog'),{});   // 서로 바꾸고, 다시 누르면 빠지고, 맞지 않는 무기는 못 낀다
   E.equip(g,w2,'arm3');E.team(g,1);E.place(g,w2);E.team(g,0);assert(E.autoEquip(g,g.party)>0);assert.deepEqual(eq(w2),{w:'war1',a:'arm3'});assert.equal(g.heroes.war.eq.w,'war3');assert.equal(g.heroes.rog.eq.w,'rog1');                        // 다른 파티의 장비는 그대로
   const all=Object.values(g.heroes).flatMap(H=>Object.values(H.eq));assert.equal(new Set(all).size,all.length);assert.equal(E.autoEquip(g,g.party),0);E.strip(g,g.party);assert.deepEqual(eq('war'),{});console.log('장비 장착 통과'); }
+{ // 우편: 골드, 용병, 장비. 한 번만 받고, 자리가 없으면 아무것도 바뀌지 않는다
+  const g=E.newGame(),R=[{id:3,gift:[{t:'gold',n:70},{t:'hero',id:'arc',n:2,lv:10,sk:1}]},{id:5,gift:[{t:'gear',id:'war3',n:3}]},{id:9,gift:[{t:'gear',id:'war3',n:5},{t:'hero',id:'war',n:1,lv:30,sk:0}]}];
+  assert.equal(E.unread(g,R).length,3);assert(E.claim(g,R,5).ok);assert.deepEqual(clone(g.mail),{upto:2,got:[5]});assert.equal(g.inv.war3,3);assert.equal(E.claim(g,R,5).why,'none');assert.equal(g.inv.war3,3);
+  assert(E.claim(g,R,3).ok);assert.equal(g.gold,570);assert.deepEqual(clone(g.mail),{upto:8,got:[]});const a=E.mercs(g).filter(h=>g.heroes[h].job==='arc');assert.deepEqual(a.map(h=>[E.level(g.heroes[h]).L,g.heroes[h].sk.A]),[[10,1],[10,1]]);
+  while(E.recruit(g,'war'));const was=JSON.stringify(g);assert.deepEqual(E.claim(g,R,9),{why:'full',short:1});assert.equal(JSON.stringify(g),was);assert(E.retire(g,a[0],a[1]));const G=g.gold,q=E.claim(g,R,9);assert.equal(q.refund,3*E.GACHA.gear.refund);assert.equal(g.gold,G+q.refund);assert.equal(g.inv.war3,5);assert.equal(E.level(g.heroes[E.mercs(g).at(-1)]).L,30);assert.deepEqual(clone(g.mail),{upto:9,got:[]});
+  for(const id of ['toString','cgone9'])assert.equal(E.claim(g,[{id:20,gift:[{t:'hero',id,n:1,lv:1,sk:0}]}],20).why,'gone');const o=E.newGame();delete o.mail;E.sync(o);assert.deepEqual(clone(o.mail),{upto:0,got:[]});console.log('우편 통과'); }
 const arg=process.argv[2];
 // 원정 성공률. 기준은 강화하지 않은 1성 10명, 1등급 장비. 목표: 스킬 없음 20%, 있음 33%. 4명도 스킬이 있으면 33%
 const T10=['war','rog','mag','cle','war','rog','mag','cle','war','mag'];

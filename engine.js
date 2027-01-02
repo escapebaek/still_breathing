@@ -207,6 +207,25 @@ function recruit(g, job, rnd = Math.random) {
   const id = 'm' + (g.seq = (g.seq || 0) + 1), H = rookie(job); H.name = pickName(g, job, rnd); g.heroes[id] = H;
   return id;
 }
+// ---- 우편 ---- 운영자가 보낸 선물. rows: [{id, gift: [{t: 'gold'|'hero'|'gear', id, n, lv, sk}]}]. g.mail = {upto: 여기까지 모두 받음, got: 그 뒤로 받은 번호}
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const unread = (g, rows) => rows.filter(r => r.id > g.mail.upto && !g.mail.got.includes(r.id));
+const xpOf = L => { let x = 0; for (let i = 1; i < Math.min(L, TOP); i++) x += need(i); return x; };   // 레벨 L이 되는 데 드는 경험치
+// 우편 하나를 받는다. 못 받으면 아무것도 바뀌지 않고 why에 까닭이 담긴다 (full: 자리 부족, gone: 없어진 캐릭터)
+function claim(g, rows, id, rnd = Math.random) {
+  const m = unread(g, rows).find(r => r.id === id); if (!m) return { why: 'none' };
+  const L = m.gift, room = CAP - mercs(g).length, want = L.reduce((n, x) => n + (x.t === 'hero' ? x.n : 0), 0), refund = { gold: 0 };
+  if (L.some(x => x.t === 'hero' && !has(HEROES, x.id) || x.t === 'gear' && !has(ITEMS, x.id))) return { why: 'gone' };
+  if (want > room) return { why: 'full', short: want - room };
+  for (const x of L) {
+    if (x.t === 'gold') g.gold += x.n;
+    if (x.t === 'hero') for (let i = 0; i < x.n; i++) { const H = g.heroes[recruit(g, x.id, rnd)]; H.xp = xpOf(x.lv); H.sk.A = +x.sk ? 1 : 0; }
+    if (x.t === 'gear') for (let i = 0; i < x.n; i++) if ((g.inv[x.id] || 0) >= MAXLV) { g.gold += GACHA.gear.refund; refund.gold += GACHA.gear.refund; } else g.inv[x.id] = (g.inv[x.id] || 0) + 1;
+  }
+  g.mail.got.push(id); const left = unread(g, rows).map(r => r.id);
+  g.mail.upto = Math.max(g.mail.upto, left.length ? Math.min(...left) - 1 : Math.max(...rows.map(r => r.id))); g.mail.got = g.mail.got.filter(i => i > g.mail.upto);
+  return { ok: true, refund: refund.gold };
+}
 // 저장 데이터를 현재 캐릭터 목록에 맞춘다
 function sync(g) {
   // 직업마다 한 명이던 예전 저장: 보유한 직업을 한 사람으로 옮긴다. own도 없던 더 예전 저장은 쓰던 흔적으로 판단한다
@@ -214,6 +233,7 @@ function sync(g) {
     const lv = g.own ? g.own[h] : PARTY.includes(h) || g.party?.includes(h) || H.sk.A || H.sk.B || Object.keys(H.eq).length || H.cnt?.atk || H.cnt?.def ? 1 : 0;
     if (lv) Object.assign(H, { job: h, lv }); else delete g.heroes[h]; }
   delete g.own;
+  if (!(g.mail?.upto >= 0 && Array.isArray(g.mail.got))) g.mail = { upto: 0, got: [] };
   // 스킬이 둘이던 예전 저장: 레벨을 합쳐 하나로 만든다
   const one = (k, H) => { if (!k) return; if ('B' in k) { k.A = Math.min(MAXLV, k.A + k.B); delete k.B; } if (k.A > 1) { if (H) H.xp = (H.xp || 0) + SCROLL * (k.A - 1); k.A = 1; } };   // 스킬 레벨이 따로 있던 저장: 배운 것만 남기고 오른 레벨은 경험치로 돌려준다
   for (const h in g.heroes) one(g.heroes[h].sk, g.heroes[h]); for (const H of g.dead || []) one(H.sk, H); for (const h in g.run?.sk || {}) one(g.run.sk[h]);
@@ -259,7 +279,7 @@ function retire(g, id, to) {
   return { name: H.name, to, gold: to ? 0 : GACHA.hero.refund };
 }
 const newGame = () => sync({
-  v: 1, lvv: 2, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0,
+  v: 1, lvv: 2, gold: 500, cleared: 0, inv: {}, battle: null, seq: 0, mail: { upto: 0, got: [] },
   heroes: Object.fromEntries(PARTY.map(h => [h, rookie(h)])), party: null,
 });
 const itemStats = (id, lv) => Object.fromEntries(Object.entries(ITEMS[id].st).map(([k, v]) => [k, (k === 'spd' ? r3 : Math.round)(v * (k === 'hp' ? LIFE : 1) * (1 + 0.1 * (lv - 1)))]));
@@ -572,5 +592,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, KIN, kinOf, kins, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -54,31 +54,40 @@ async function connect() {
 const status = () => { if ($('#amsg')) $('#amsg').textContent = msg; };
 const face = img => img ? `<img src="${img.startsWith('sprite:') ? Art.sprite(img.slice(7), true) : esc(img)}" alt="">` : '<small>그림 없음</small>';
 const grade = h => ` <b class="g${h.rare}">${E.HRANK[h.rare]}</b>`;   // 용병 등급
-const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b>${esc(h.name)}</b>${grade(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
+const list = () => raw().map(h => `<div class="crow"><span class="cface">${face(h.img)}</span><span><b class="g${h.rare}">${esc(h.name)}</b>${grade(h)}<br><small>${stats(h)}</small></span><button data-ad="give" data-id="${h.id}">받기</button><button data-ad="edit" data-id="${h.id}">수정</button><button data-ad="del" data-id="${h.id}">${del === h.id ? '정말 삭제' : '삭제'}</button></div>`).join('') || '<p><small>아직 추가한 캐릭터가 없습니다.</small></p>';
 const stats = h => Object.keys(F).map(k => `${F[k][0]} ${show(k, h[k])}`).join(', ');
-const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
+const blist = () => BASE.map(k => { const id = 'cbase' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b class="g${E.HEROES[k].rare}">${esc(E.HEROES[k].name)}</b>${grade(E.HEROES[k])}${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${stats(E.HEROES[k])}</small></span><button data-ad="give" data-id="${k}">받기</button><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const flist = () => { const L = Object.keys(E.FOES), now = L.filter(k => !E.FOES[k].wait), wait = L.filter(k => E.FOES[k].wait), open = $('#fwait')?.open || wait.includes(isFoe()); return `${frows(now)}<details id="fwait" ${open ? 'open' : ''}><summary>아직 나오지 않는 몬스터 ${wait.length}종</summary>${frows(wait)}</details>`; };
 const frows = L => L.map(k => { const id = 'cfoe' + k, on = edits.some(r => r.id === id); return `<div class="crow"><span class="cface"><img src="${Art.sprite(k)}" alt=""></span><span><b>${esc(E.FOES[k].name)}</b>${on ? ' <small class="gold">수정함</small>' : ''}<br><small>${E.FOES[k].boss ? '보스' : '일반 몬스터'}</small></span><button data-ad="edit" data-id="${id}">수정</button><button data-ad="del" data-id="${id}" ${on ? '' : 'disabled'}>${del === id ? '정말 되돌리기' : '원래대로'}</button></div>`; }).join('');
 const lists = () => { if ($('#flist')) $('#flist').innerHTML = flist(); if ($('#clist')) $('#clist').innerHTML = list(); if ($('#blist')) $('#blist').innerHTML = blist(); };
 const mine = () => d.img ? face(d.img) : isOwn() ? `<img src="${Art.sprite(isOwn(), true)}" alt="">` : face('');
 const sel = (id, o, v) => `<select id="${id}">${Object.entries(o).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 const effects = Object.fromEntries(Object.entries(E.SKILLS).map(([k, s]) => [k, `${s.name}: ${s.desc}`]));
-// ---- 골드 ---- sure: 보내기 전에 한 번 더 확인하는 중, key: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
-let gf = { mine: '1000', gold: '1000', who: '' }, sure = false, gmsg = '', gkey = {};
-const golds = () => !Cloud.on ? '' : `<section class="box gifts"><h2>골드</h2><div class="pair"><label>내 계정에 넣을 골드<input data-gf="mine" inputmode="numeric" maxlength="7" value="${esc(gf.mine)}"></label><button class="go" data-ad="gmine">내 계정에 추가</button></div>
-<div class="pair"><label>받을 유저의 이메일<input data-gf="who" type="email" maxlength="200" autocomplete="off" value="${esc(gf.who)}"></label><label>선물할 골드<input data-gf="gold" inputmode="numeric" maxlength="7" value="${esc(gf.gold)}"></label><button data-ad="ggive" class="${sure ? 'go' : ''}">${sure ? '정말 보내기' : '선물하기'}</button></div><p id="agmsg" class="gold" role="status">${esc(gmsg)}</p></section>`;
-const gdraw = s => { gmsg = s; const b = $('.gifts'); if (b) b.outerHTML = golds(); };
-async function gift(who, v) {
-  const n = /^\d+$/.test(v.trim()) ? +v : 0, k = who || 'me';
-  if (n < 1 || n > 1000000) { sure = false; return gdraw('골드는 1에서 1000000 사이의 숫자로 적어 주세요.'); }
+// ---- 우편 보내기 ---- bag: 담은 선물, sure: 보내기 전에 한 번 더 확인하는 중, gkey: 응답을 못 받고 다시 눌러도 한 번만 들어가게 하는 표
+let gf = { to: 'me', who: '', note: '', gold: '1000', hero: 'war', hn: '1', lv: '1', sk: '0', gear: 'war1', gn: '1' }, bag = [], sure = false, gmsg = '', gkey = {};
+const nums = (a, b, f = n => n) => Object.fromEntries(Array.from({ length: b - a + 1 }, (_, i) => [a + i, f(a + i)]));
+const gsel = (k, o) => `<select data-gf="${k}">${Object.entries(o).map(([v, n]) => `<option value="${v}" ${v === gf[k] ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+const what = x => x.t === 'gold' ? `${x.n}골드` : x.t === 'hero' ? `<b class="g${E.HEROES[x.id]?.rare}">${esc(E.HEROES[x.id]?.name || x.id)}</b> Lv.${x.lv}${x.sk ? ', 스킬 해금' : ''}, ${x.n}명` : `<b class="r${E.ITEMS[x.id].rare}">${E.ITEMS[x.id].name}</b>${x.n > 1 ? ` +${x.n - 1}` : ''}`;
+const post = () => !Cloud.on ? '' : `<section class="box gifts"><h2>우편 보내기</h2><p><small>골드, 용병, 장비를 한 우편에 10개까지 담을 수 있습니다. 받는 유저는 우편함에서 직접 받습니다.</small></p>
+<div class="pair"><label>받는 사람${gsel('to', { me: '나', user: '다른 유저' })}</label>${gf.to === 'user' ? `<label>받을 유저의 이메일<input data-gf="who" type="email" maxlength="200" autocomplete="off" value="${esc(gf.who)}"></label>` : ''}<label>한마디 (비워도 됩니다)<input data-gf="note" maxlength="60" value="${esc(gf.note)}"></label></div>
+<div class="pair"><label>골드<input data-gf="gold" inputmode="numeric" maxlength="7" value="${esc(gf.gold)}"></label><button data-ad="bgold">골드 담기</button></div>
+<div class="pair"><label>용병${gsel('hero', Object.fromEntries(Object.entries(E.HEROES).sort((a, b) => b[1].rare - a[1].rare).map(([k, h]) => [k, `${E.HRANK[h.rare]} ${h.name}`])))}</label><label>레벨${gsel('lv', nums(1, E.TOP))}</label><label>스킬${gsel('sk', { 0: '봉인', 1: '해금' })}</label><label>인원${gsel('hn', nums(1, 5, n => `${n}명`))}</label><button data-ad="bhero">용병 담기</button></div>
+<div class="pair"><label>장비${gsel('gear', Object.fromEntries(Object.entries(E.ITEMS).sort((a, b) => b[1].rare - a[1].rare).map(([k, i]) => [k, `${{ 1: '일반', 2: '희귀', 3: '전설' }[i.rare]} ${i.name}`])))}</label><label>강화${gsel('gn', nums(1, 5, n => `+${n - 1}`))}</label><button data-ad="bgear">장비 담기</button></div>
+<h3>담은 선물 <small>${bag.length}/10</small></h3><div class="bagl">${bag.map((x, i) => `<span>${what(x)} <button data-ad="bdel" data-id="${i}" aria-label="빼기">빼기</button></span>`).join('') || '<small>아직 비어 있습니다.</small>'}</div>
+<button data-ad="gsend" class="wide ${bag.length ? 'go' : ''}" ${bag.length ? '' : 'disabled'}>${sure ? '정말 보내기' : '우편 보내기'}</button><p id="agmsg" class="gold" role="status">${esc(gmsg)}</p></section>`;
+const gdraw = s => { gmsg = s; const b = $('.gifts'); if (b) b.outerHTML = post(); };
+function put(x) { sure = false; if (bag.length >= 10) return gdraw('한 우편에 10개까지 담을 수 있습니다.'); bag.push(x); gdraw(''); }
+function packGold() { const n = /^\d+$/.test(gf.gold.trim()) ? +gf.gold : 0; if (n < 1 || n > 1000000) return gdraw('골드는 1에서 1000000 사이의 숫자로 적어 주세요.'); put({ t: 'gold', n }); }
+async function mail() {
+  const who = gf.to === 'me' ? null : gf.who.trim(), note = gf.note.trim(); if (!bag.length) return;
   if (who !== null && !/^\S+@\S+\.\S+$/.test(who)) { sure = false; return gdraw('받을 유저의 이메일을 확인해 주세요.'); }
-  if (who !== null && !sure) { sure = true; return gdraw(`${who}에게 ${n}골드를 보냅니다. 맞으면 한 번 더 눌러 주세요.`); }
-  const id = `${k}:${n}`; if (gkey.id !== id) gkey = { id, key: crypto.randomUUID() };
+  if (who !== null && !sure) { sure = true; return gdraw(`${who}에게 선물 ${bag.length}개를 보냅니다. 맞으면 한 번 더 눌러 주세요.`); }
+  const id = JSON.stringify([who, note, bag]); if (gkey.id !== id) gkey = { id, key: crypto.randomUUID() };
   sure = false; gdraw('보내는 중...'); document.querySelectorAll('.gifts button').forEach(b => b.disabled = true);
-  try { const r = await Cloud.send(n, gkey.key, who); if (r === 'ok') gkey = {}; gdraw(r === 'ok' ? who === null ? `내 계정에 ${n}골드를 넣었습니다.` : `${who}에게 ${n}골드를 보냈습니다. 접속하면 바로 받습니다.` : '그 이메일로 가입한 유저가 없습니다.'); }
+  try { const r = await Cloud.send(bag, note, gkey.key, who); if (r === 'ok') { gkey = {}; bag = []; gf.note = ''; } gdraw(r === 'ok' ? `${who === null ? '내' : `${who}의`} 우편함으로 보냈습니다.` : r === 'bad' ? '담은 선물을 확인해 주세요.' : '그 이메일로 가입한 유저가 없습니다.'); }
   catch (e) { gdraw(e.code === '42501' ? '운영자 계정만 보낼 수 있습니다.' : '보내지 못했습니다. 다시 눌러도 두 번 들어가지 않습니다.'); }
 }
-const html = () => `${golds()}<div class="two"><section class="box"><h2>${isFoe() ? `몬스터 수정: ${esc(E.FOENAME[isFoe()])}` : isBase() ? `기본 캐릭터 수정: ${esc(E.ORIGIN[isBase()].name)}` : d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
+const html = () => `${post()}<div class="two"><section class="box"><h2>${isFoe() ? `몬스터 수정: ${esc(E.FOENAME[isFoe()])}` : isBase() ? `기본 캐릭터 수정: ${esc(E.ORIGIN[isBase()].name)}` : d.id ? '캐릭터 수정' : '캐릭터 추가'}</h2>
 ${isFoe() ? '<p><small>이름, 그림, 모션을 바꿀 수 있습니다. 능력치는 난이도가 흔들리지 않게 그대로 둡니다.</small></p>' : ''}${isOwn() ? '<p><small>저장하면 모든 유저의 게임에 반영됩니다. 이미 시작한 전투는 다음 전투부터 바뀝니다.</small></p>' : ''}
 <label for="aname">이름</label><input id="aname" maxlength="10" value="${esc(d.name)}" placeholder="예: 궁수">
 ${isFoe() ? '' : `<h3>등급</h3><label for="arare">용병 구하기에서 나올 확률</label>${sel('arare', Object.fromEntries(Object.entries(E.HRANK).map(([k, n]) => [k, `${n} (등급 전체 ${E.GACHA.hero.rate[k]}%)`])), String(d.rare))}`}
@@ -225,7 +234,7 @@ async function save() {
   catch (e) { b.disabled = false; err(['invalid_argument', '42501'].includes(e.code) ? '저장이 거부됐습니다. 운영자 계정인지 확인해 주세요.' : '저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'); }
 }
 document.addEventListener('input', e => {
-  const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (sure) { sure = false; const b = $('[data-ad=ggive]'); b.textContent = '선물하기'; b.className = ''; $('#agmsg').textContent = gmsg = ''; } return; }
+  const f = e.target.dataset.gf; if (f) { gf[f] = e.target.value; if (f === 'to') { sure = false; return gdraw(''); } if (sure) { sure = false; $('[data-ad=gsend]').textContent = '우편 보내기'; $('#agmsg').textContent = gmsg = ''; } return; }
   const m = /^a(name|hp|mp|atk|def|spd|w|choke|A|An|rare|range)$/.exec(e.target.id); if (!m) return;
   const k = m[1]; d[k] = F[k] ? +e.target.value : e.target.value; if (k === 'spd') d.spd = +(d.spd / E.PACE).toFixed(3); if (F[k]) $('#o' + k).textContent = show(k, d[k]);
 });
@@ -245,8 +254,11 @@ document.addEventListener('click', e => {
   if (a === 'base') { for (const k in F) { d[k] = E.HEROES[id][k]; $('#a' + k).value = $('#o' + k).textContent = show(k, d[k]); } d.range = E.HEROES[id].range || 0; $('#arange').value = d.range; }
   if (a === 'orig') { d.img = d.sheet = d.rows = d.fxA = ''; src = null; note = ''; $('#atool').hidden = true; $('#aface').innerHTML = mine(); $('#amo').innerHTML = moves(); }
   if (a === 'nomo') { d.sheet = d.rows = d.fxA = ''; note = '모션과 효과를 뺐습니다. 저장해야 반영됩니다.'; $('#amo').innerHTML = moves(); }
-  if (a === 'gmine') gift(null, gf.mine);
-  if (a === 'ggive') gift(gf.who.trim(), gf.gold);
+  if (a === 'bgold') packGold();
+  if (a === 'bhero') put({ t: 'hero', id: gf.hero, n: +gf.hn, lv: +gf.lv, sk: +gf.sk });
+  if (a === 'bgear') put({ t: 'gear', id: gf.gear, n: +gf.gn });
+  if (a === 'bdel') { bag.splice(+id, 1); sure = false; gdraw(''); }
+  if (a === 'gsend') mail();
   if (a === 'save') save();
   if (a === 'new') { d = blank(); src = null; note = ''; onChange('saved'); }
   if (a === 'give') onChange('give', id);
