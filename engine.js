@@ -11,7 +11,43 @@ const HEROES = {      // spd: 1초에 공격력 100%만큼 때리는 횟수. 실
   lan: { name: '창병', rare: 2, w: 'war', cl: 'tank', choke: 'open', hp: 115, mp: 40, atk: 24, def: 15, spd: 0.5, range: 2, A: 'guard' },
   hex: { name: '주술사', rare: 2, w: 'mag', cl: 'sup', choke: 'drain', luck: -1, hp: 78, mp: 70, atk: 27, def: 6, spd: 0.55, A: 'plague' },
   ber: { name: '광전사', rare: 2, men: true, w: 'war', cl: 'war', choke: 'swing', hp: 120, mp: 45, atk: 34, def: 8, spd: 0.6, A: 'gale', An: '광란' },
+  // 이름이 정해진 영웅. title: 별명, line: 대사, inn: 뽑자마자 갖고 있는 고유 능력(INNATE). 같은 영웅을 또 뽑으면 이름이 같다
+  // R
+  bar: { name: '바르토', title: '문짝 방패', rare: 2, w: 'war', cl: 'tank', choke: 'open', hp: 150, mp: 40, atk: 18, def: 22, spd: 0.42, A: 'hold', line: '방패 살 돈이 어딨어. 이거라도 안 들었으면 벌써 시체였지.' },
+  cam: { name: '카밀라', title: '녹슨 식칼', rare: 2, w: 'rog', cl: 'war', choke: 'swing', hp: 108, mp: 42, atk: 27, def: 9, spd: 0.58, A: 'gash', line: '사람이나 짐승이나 급소는 비슷해. 힘만 덜 들이면 그만이지.' },
+  ric: { name: '리코', title: '불발탄', rare: 2, w: 'mag', cl: 'arch', choke: 'dud', hp: 78, mp: 50, atk: 27, def: 5, spd: 0.5, range: 3, A: 'fuse', line: '어, 심지가 생각보다 빨리 타네? 다들 머리 숙여!' },
+  mar: { name: '마르타', title: '야매 약사', rare: 2, w: 'cle', cl: 'heal', choke: 'dose', hp: 92, mp: 60, atk: 18, def: 9, spd: 0.5, A: 'tonic', line: '쓰라리다고? 다행이네. 아직 숨은 붙어 있다는 뜻이니까.' },
+  tin: { name: '틴', title: '시체 까마귀', rare: 2, w: 'rog', cl: 'sup', choke: 'hide', hp: 86, mp: 46, atk: 21, def: 8, spd: 0.62, range: 3, A: 'hook', line: '싸움은 형님들이 하셔. 난 뒤에서 발목만 잡을 테니까.' },
+  // SR
+  kae: { name: '카엘', title: '찢어진 깃발', rare: 3, w: 'war', cl: 'war', choke: 'fury', hp: 132, mp: 44, atk: 28, def: 16, spd: 0.5, range: 2, A: 'lance', inn: 'oath', line: '깃발은 찢어졌어도, 창끝은 아직 녹슬지 않았다.' },
+  rol: { name: '로란드', title: '붉은 사자', rare: 3, w: 'war', cl: 'tank', choke: 'open', hp: 160, mp: 42, atk: 20, def: 26, spd: 0.42, A: 'bulwark', inn: 'riposte', line: '문장이 벗겨질 때까지는 한 걸음도 물러서지 않는다.' },
+  rin: { name: '린', title: '침묵의 추적자', rare: 3, w: 'rog', cl: 'sup', choke: 'astray', hp: 82, mp: 50, atk: 28, def: 7, spd: 0.58, range: 4, A: 'curse', inn: 'muzzle', line: '가장 시끄러운 놈부터 입을 다물게 해야지.' },
+  eth: { name: '에단', title: '야전 연금술사', rare: 3, w: 'cle', cl: 'heal', choke: 'dose', hp: 96, mp: 62, atk: 20, def: 10, spd: 0.52, A: 'stim', inn: 'censer', line: '부작용은 살아서 돌아간 뒤에 따져.' },
+  jac: { name: '잭', title: '성벽 폭파공', rare: 3, w: 'mag', cl: 'mage', choke: 'dud', hp: 82, mp: 60, atk: 33, def: 6, spd: 0.45, A: 'bomb', inn: 'spare', line: '불꽃이 보이면 일단 숙여. 아군도 예외 없어.' },
+  bea: { name: '베아트리체', title: '몰락한 검술 교관', rare: 3, w: 'war', cl: 'tank', choke: 'seen', hp: 128, mp: 46, atk: 25, def: 12, spd: 0.62, A: 'lunge', inn: 'parry', line: '방패로 막는 건 둔한 놈들이나 하는 짓이야.' },
+  kir: { name: '키라', title: '항구의 해결사', rare: 3, w: 'rog', cl: 'sin', choke: 'fury', hp: 96, mp: 46, atk: 27, def: 8, spd: 0.74, A: 'leap', inn: 'scent', line: '피 냄새가 나기 시작하면, 내 차례지.' },
+  ast: { name: '아스트리드', title: '북부의 장궁', rare: 3, w: 'rog', cl: 'arch', choke: 'astray', hp: 88, mp: 46, atk: 31, def: 7, spd: 0.55, range: 4, A: 'piercer', inn: 'aim', line: '바람 계산은 끝났어. 다음 화살은 안 빗나가.' },
+  iso: { name: '이솔데', title: '추방된 마도사', rare: 3, w: 'mag', cl: 'mage', choke: 'chill', hp: 80, mp: 66, atk: 32, def: 6, spd: 0.48, A: 'rimefield', inn: 'rime', line: '숨이 얼어붙을 때까지, 얌전히 서 있어.' },
+  cla: { name: '클라라', title: '종군 사제', rare: 3, w: 'cle', cl: 'heal', choke: 'pray', hp: 118, mp: 58, atk: 21, def: 18, spd: 0.5, range: 2, A: 'aegis', inn: 'hymn', line: '기도는 전투가 끝난 뒤에 해. 지금은 방패막이가 더 필요하니까.' },
+  // SSR
+  val: { name: '발레리우스', title: '마지막 근위 사령관', rare: 4, w: 'war', cl: 'tank', choke: 'fall', hp: 185, mp: 46, atk: 23, def: 30, spd: 0.45, A: 'sunwall', inn: 'martyr', line: '내가 무릎 꿇는 순간이, 이 전열이 무너지는 순간이다.' },
+  dam: { name: '다미안', title: '저주받은 대검', rare: 4, w: 'war', cl: 'war', choke: 'fury', hp: 140, mp: 46, atk: 33, def: 14, spd: 0.56, A: 'reave', inn: 'boil', line: '피가 끓어오를수록, 숨은 더 또렷해지지.' },
+  sel: { name: '셀레네', title: '폭풍의 궁수', rare: 4, w: 'rog', cl: 'arch', choke: 'surge', hp: 92, mp: 52, atk: 31, def: 8, spd: 0.6, range: 4, A: 'storm', inn: 'chain', line: '도망쳐 봤자야. 번개는 언제나 가장 먼저 닿으니까.' },
+  mal: { name: '말라카이', title: '영혼 사신', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', hp: 92, mp: 72, atk: 34, def: 8, spd: 0.48, A: 'erode', inn: 'harvest', line: '죽은 자들도 아직 써먹을 데는 많아.' },
+  oph: { name: '오필리아', title: '숨결의 성녀', rare: 4, w: 'cle', cl: 'heal', choke: 'hush', luck: 1, hp: 106, mp: 72, atk: 22, def: 12, spd: 0.5, A: 'grace', inn: 'revive', line: '아직 끝이 아니야. 눈을 떠, 아직 숨 쉬고 있잖아.' },
+  rox: { name: '록산나', title: '불도끼', rare: 4, w: 'war', cl: 'war', choke: 'burst', hp: 148, mp: 46, atk: 30, def: 12, spd: 0.6, A: 'inferno', inn: 'heat', line: '갑옷 따윈 무거워서 벗어 던졌어. 맞기 전에 찍어 누르면 그만이야.' },
+  fre: { name: '프레야', title: '서리 창', rare: 4, w: 'war', cl: 'tank', choke: 'chill', hp: 160, mp: 48, atk: 27, def: 22, spd: 0.52, A: 'frostwall', inn: 'charge', line: '차가운 바람을 견딜 수 있는 자만 내 뒤에 서라.' },
+  nis: { name: '니샤', title: '맹독 처형인', rare: 4, w: 'rog', cl: 'sin', choke: 'venom', hp: 104, mp: 50, atk: 30, def: 9, spd: 0.75, A: 'fang', inn: 'toxin', line: '독이 퍼지는 건 순식간이야. 비명 지를 틈도 없을걸?' },
+  ves: { name: '베스페라', title: '심연의 마녀', rare: 4, w: 'mag', cl: 'mage', choke: 'reap', luck: -1, hp: 96, mp: 70, atk: 33, def: 8, spd: 0.5, A: 'siphon', inn: 'brand', line: '생명력이 넘치는 걸 보니 반갑네. 조금 나눠 받도록 하지.' },
+  kal: { name: '칼리아', title: '황금 무희', rare: 4, w: 'rog', cl: 'sup', choke: 'spell', hp: 106, mp: 64, atk: 26, def: 11, spd: 0.6, range: 2, A: 'dance', inn: 'rhythm', line: '내 춤이 끝날 때까지, 넌 손끝 하나 못 움직일 거야.' },
+  aur: { name: '아우렐리아', title: '이단 성기사', rare: 4, w: 'war', cl: 'tank', choke: 'quake', hp: 165, mp: 46, atk: 28, def: 24, spd: 0.45, A: 'smash', inn: 'anvil', line: '방패는 필요 없어. 이 갑주와 망치만으로도 충분하니까.' },
+  say: { name: '사야', title: '멸문한 검희', rare: 4, w: 'rog', cl: 'sin', choke: 'swing', hp: 115, mp: 48, atk: 33, def: 11, spd: 0.6, A: 'iai', inn: 'keen', line: '베기 거추장스러운 옷은 다 벗어 던졌어. 한 합에 끝내지.' },
+  rav: { name: '레이븐', title: '뇌전 격투가', rare: 4, w: 'rog', cl: 'war', choke: 'surge', hp: 122, mp: 46, atk: 23, def: 12, spd: 0.95, A: 'rip', inn: 'static', line: '갑옷 틈새를 노릴 필요도 없어. 그냥 통째로 찢어버리면 되니까.' },
+  zar: { name: '자라', title: '밀림의 전사장', rare: 4, w: 'rog', cl: 'arch', choke: 'astray', hp: 108, mp: 48, atk: 32, def: 10, spd: 0.56, range: 3, A: 'javelin', inn: 'hunt', line: '문명인들은 쓸데없이 껴입는 걸 좋아하더군. 사냥감보다 느려터질 텐데.' },
+  lil: { name: '릴리아나', title: '홍염의 철선', rare: 4, w: 'mag', cl: 'mage', choke: 'beguile', hp: 95, mp: 68, atk: 32, def: 7, spd: 0.5, A: 'fandance', inn: 'lure', line: '눈을 떼지 못하는 걸 보니, 이미 내 손아귀 안이네.' },
 };
+// 설정은 끝났지만 그림이 아직 없는 영웅. 게임에 나오지 않는다. art/hero/에 그림을 넣고 여기서 지우면 나온다
+const SOON = Object.fromEntries(['mar', 'kae', 'rol', 'rin', 'eth', 'jac', 'bea', 'kir', 'ast', 'iso'].map(k => { const h = HEROES[k]; delete HEROES[k]; return [k, h]; }));
 // 고치기 전의 기본 캐릭터. 운영 화면에서 고친 값은 이 위에 덮어쓴다. 서버에는 'cbase' + 직업 아이디로 바뀐 값만 저장한다
 const ORIGIN = JSON.parse(JSON.stringify(HEROES)), baseOf = id => { const k = /^cbase([a-z]{3})$/.exec(id)?.[1]; return Object.prototype.hasOwnProperty.call(ORIGIN, k || '') ? k : null; };
 // 일반 공격은 PACE배 자주 때리고 한 번의 피해는 PACE로 나눈다. 1초에 주는 피해는 같다. 화면에는 spd × PACE를 보여준다
@@ -32,6 +68,65 @@ const SKILLS = {
   ice: { name: '빙결', cost: 15, mult: 1.3, desc: '130% 피해를 주고 2초 동안 얼린다 (보스는 1초)' },
   heal: { name: '치유', cost: 17, mult: 3, desc: '가장 다친 아군의 체력을 공격력 300%만큼 회복하고 숨도 8 회복' },
   bless: { name: '축복', cost: 19, desc: '4초 동안 아군 모두의 공격 +30%' },
+  // 이름이 정해진 영웅들의 스킬. heal: 피해가 아니라 치유에 쓰는 mult
+  hold: { name: '악착같은 버팀', cost: 14, shield: [40, 2.5], desc: '방어막을 얻고, 4초 동안 2칸 안의 적이 나만 노리며 받는 피해가 35% 줄어든다. 체력이 30% 이하면 65% 줄어든다' },
+  gash: { name: '지저분한 상처', cost: 12, mult: 1.6, desc: '160% 피해를 주고 5초 동안 출혈(1초마다 공격의 35%). 이미 피를 흘리던 적이면 방어를 무시하는 100% 피해를 더 준다' },
+  fuse: { name: '싸구려 화염병', cost: 17, mult: 1.1, desc: '가장 뭉친 적들에게 던진다. 세 번을 주기로 결과가 다르다. 첫 번째는 110% 피해와 3초 화상, 두 번째는 불발이라 4초 동안 느려지게만 하고, 세 번째는 대폭발이라 220% 피해와 1초 기절' },
+  tonic: { name: '독한 소독약', cost: 16, mult: 4.2, heal: true, desc: '가장 다친 아군의 체력을 공격력 420%만큼 회복한다. 대신 그 아군은 3초 동안 공격 속도 -20%' },
+  hook: { name: '발목 걸기', cost: 13, mult: 1.2, desc: '가장 멀리 있는 적에게 120% 피해를 주고 앞으로 끌어와 1.5초 기절시킨다 (보스는 끌려오지 않고 기절도 절반)' },
+  lance: { name: '깃창 꿰뚫기', cost: 14, mult: 1.8, desc: '앞으로 3칸을 곧게 찔러 닿는 모든 적에게 180% 피해' },
+  bulwark: { name: '사자의 방패', cost: 15, shield: [30, 2], desc: '방어막을 얻고 2칸 안의 적이 3초 동안 나만 노린다. 나와 옆 칸 아군은 4초 동안 받는 피해 -25%' },
+  curse: { name: '저주 볼트', cost: 14, mult: 2, desc: '거리와 상관없이 공격이 가장 높은 적에게 200% 피해를 주고 5초 동안 공격을 40% 약하게 한다' },
+  stim: { name: '각성 처방', cost: 17, mult: 2.5, heal: true, desc: '가장 다친 아군의 체력을 공격력 250%만큼 회복하고 4초 동안 공격 속도 +60%' },
+  bomb: { name: '흑색화약 폭탄', cost: 20, mult: 1.4, desc: '가장 뭉친 적들에게 140% 피해와 4초 화상(1초마다 공격의 25%)' },
+  lunge: { name: '찌르기 연무', cost: 12, pierce: true, mult: 1.6, desc: '방어를 무시하고 160% 피해를 주고, 2초 동안 모든 일반 공격을 피한다' },
+  leap: { name: '피 냄새', cost: 13, mult: 2.1, desc: '체력 비율이 가장 낮은 적에게 뛰어들어 70%씩 세 번 베고, 벨 때마다 출혈을 한 겹 쌓는다(최대 5겹, 한 겹에 1초마다 공격의 12%)' },
+  piercer: { name: '관통 강사', cost: 14, pierce: true, mult: 2, desc: '곧은 줄에 있는 모든 적에게 방어를 무시하고 200% 피해' },
+  rimefield: { name: '서리 지대', cost: 19, mult: 1.2, desc: '대상과 그 옆 칸의 적에게 120% 피해를 주고 1.5초 동안 얼린다 (보스는 절반)' },
+  aegis: { name: '철퇴의 기도', cost: 16, shield: [40, 2.2], desc: '가장 앞에 선 아군 둘에게 방어막을 주고 5초 동안 방어 +15' },
+  sunwall: { name: '성화의 방벽', cost: 16, shield: [55, 3], mult: 0.9, desc: '방어막을 얻고, 2칸 안의 적에게 90% 피해를 주며 3초 동안 나만 노리게 한다' },
+  reave: { name: '피의 회전', cost: 15, mult: 1.5, desc: '2칸 안의 모든 적에게 150% 피해를 주고, 준 피해의 20%만큼 회복한다' },
+  storm: { name: '벼락 화살', cost: 17, mult: 2, desc: '대상에게 200% 피해를 주고, 가까운 적 둘에게 번개가 튀어 80% 피해. 맞은 적 모두에게 감전 표식을 남긴다' },
+  erode: { name: '영혼 침식', cost: 21, mult: 1.6, desc: '모든 적의 영혼을 6초 동안 갉아 방어를 무시하고 모두 160% 피해. 그동안 적의 공격도 15% 약해진다' },
+  grace: { name: '숨결의 축복', cost: 18, mult: 4, heal: true, desc: '5초에 걸쳐 모든 아군의 체력을 공격력 400%만큼 회복한다. 그동안 아군은 질식하지 않고, 걸려 있던 나쁜 효과도 사라진다' },
+  inferno: { name: '불도끼 내려찍기', cost: 15, mult: 1.4, desc: '대상과 그 옆 칸의 적에게 140% 피해와 4초 화상(1초마다 공격의 25%)' },
+  frostwall: { name: '서리 보호막', cost: 15, shield: [50, 2.5], desc: '방어막을 얻는다. 5초 동안 2칸 안의 적은 공격 속도 -35%, 나를 때린 적은 공격의 40% 피해를 되받는다' },
+  fang: { name: '그림자 독니', cost: 15, mult: 1.2, desc: '가장 뒤에 있는 적의 등 뒤로 순간이동해, 그 적과 옆 칸의 적에게 120% 피해를 주고 독을 두 겹 묻힌다' },
+  siphon: { name: '생명 흡수', cost: 20, mult: 1.2, desc: '가까운 적 네 명에게 120% 피해를 주고, 준 피해의 35%씩 나와 가장 다친 아군이 회복한다' },
+  dance: { name: '황금의 춤', cost: 20, desc: '5초 동안 아군 모두의 공격 +30%. 공격이 가장 높은 적은 2.5초 동안 매혹되어 꼼짝 못하고 방어가 절반이 된다 (보스는 절반)' },
+  smash: { name: '대지 파쇄', cost: 16, shield: [20, 2], mult: 1.4, desc: '방어막을 얻고, 2칸 안의 모든 적에게 140% 피해를 주며 1.5초 기절시킨다 (보스는 절반)' },
+  iai: { name: '발도', cost: 15, mult: 2.1, desc: '곧은 줄에 있는 모든 적에게 210% 피해. 반드시 치명타라 맞은 적의 방어도 영구히 깎는다' },
+  rip: { name: '뇌전 난타', cost: 13, mult: 2.4, desc: '대상을 60%씩 네 번 때린다' },
+  javelin: { name: '질풍 투창', cost: 14, mult: 2.3, desc: '곧은 줄에 있는 모든 적에게 230% 피해' },
+  fandance: { name: '홍염의 부채', cost: 21, mult: 0.9, desc: '대상과 그 옆 칸의 적에게 90% 피해와 4초 화상(1초마다 공격의 25%). 모든 적의 방어를 5초 동안 35% 깎고, 대상은 2.5초 동안 홀려서 자기편을 공격한다 (보스는 절반)' },
+};
+// 고유 능력. SR과 SSR 영웅은 스킬을 얻기 전부터 하나씩 갖고 있다. 효과는 arena.js의 INNATE에 있다
+const INNATE = {
+  oath: { name: '꺾이지 않는 창끝', desc: '체력이 절반 이하면 공격 속도 +35%, 적의 방어를 절반 무시한다' },
+  riposte: { name: '방패 반격', desc: '싸움이 시작되면 4초 동안 나와 옆 칸 아군이 받는 피해 -25%. 여덟 번 맞을 때마다 때린 적에게 140% 피해를 주고 한 칸 밀쳐낸다' },
+  muzzle: { name: '재갈', desc: '공격이 약해진 적에게 주는 피해 +30%' },
+  censer: { name: '놋쇠 향로', desc: '4초마다 모든 아군의 숨을 3 채우고 나쁜 효과를 지운다' },
+  spare: { name: '대형 폭탄', desc: '세 번째 스킬마다 위력이 두 배' },
+  parry: { name: '흘려내기', desc: '날아오는 일반 공격을 세 번에 한 번 피한다. 피할 때마다 80%로 되찌르고 1초 동안 공격 속도 +60%' },
+  scent: { name: '핏자국', desc: '피를 흘리던 적을 쓰러뜨리면 숨을 10 채우고 2초 동안 몸을 숨긴다' },
+  aim: { name: '조준', desc: '네 번째 일반 공격마다 250% 피해를 주고 방어를 절반 무시한다' },
+  rime: { name: '서릿발', desc: '일반 공격에 맞은 적은 2초 동안 공격과 이동 속도 -25%' },
+  hymn: { name: '철퇴의 찬송', desc: '방어막을 두른 아군이 있으면, 일반 공격을 할 때마다 모든 아군의 체력을 공격력 12%만큼 회복한다' },
+  martyr: { name: '전열의 맹세', desc: '2칸 안의 아군이 받는 피해의 25%를 대신 받는다. 대신 받은 피해가 최대 체력의 20%만큼 쌓일 때마다 성화가 터져, 2칸 안의 적에게 100% 피해를 주고 나만 노리게 하며 체력 8%를 회복한다' },
+  boil: { name: '끓는 피', desc: '잃은 체력만큼 공격이 오르고(최대 +70%) 일반 공격 피해의 12%를 회복한다. 적을 쓰러뜨리면 숨을 10 채우고 스킬을 곧바로 다시 쓸 수 있다' },
+  chain: { name: '연쇄 번개', desc: '일반 공격이 가까운 적 둘에게 30%로 튄다. 맞을 때마다 감전 표식이 쌓여 하나에 방어가 8%씩 깎이고, 세 겹이 되면 벼락이 떨어져 100% 피해를 준다' },
+  harvest: { name: '영혼 폭발', desc: '침식된 적이 쓰러지면 영혼이 터져 2칸 안의 적에게 100% 피해' },
+  revive: { name: '아직 숨 쉬고 있잖아', desc: '전투마다 한 번, 쓰러지는 아군을 체력 40%로 다시 일으키고 1.5초 동안 피해를 받지 않게 한다' },
+  heat: { name: '열광', desc: '때리거나 맞을 때마다 공격 속도 +2% (최대 +50%). 25번 쌓일 때마다 불길이 일어 2칸 안의 적에게 90% 피해' },
+  charge: { name: '서리 돌격', desc: '싸움이 시작되면 가장 가까운 적에게 돌진해 120% 피해를 주고 밀쳐내며, 최대 체력 12%의 방어막을 얻는다' },
+  toxin: { name: '맹독', desc: '일반 공격마다 독을 한 겹 묻힌다(최대 8겹, 4초, 한 겹에 1초마다 공격의 6%). 독 한 겹마다 주는 피해 +5%' },
+  brand: { name: '심연의 낙인', desc: '세 번째 스킬마다 모든 적의 방어를 6초 동안 40% 깎는다' },
+  rhythm: { name: '박자', desc: '이 용병이 서 있는 동안 모든 아군의 숨 회복 +25%' },
+  anvil: { name: '모루', desc: '여덟 번 맞을 때마다 망치를 내려찍어 옆 칸의 적에게 80% 피해와 1초 기절을 주고, 방어의 두 배만큼 방어막을 얻는다' },
+  keen: { name: '한 합', desc: '세 번째 일반 공격마다 치명타로 220% 피해. 치명타에 맞은 적은 방어가 영구히 3씩 깎인다' },
+  static: { name: '쌓이는 전류', desc: '같은 적을 잇달아 때릴 때마다 일반 공격 피해 +5% (최대 +60%)' },
+  hunt: { name: '야수의 표식', desc: '체력이 40% 이하인 적에게 표식을 찍는다. 표식이 찍힌 적은 모든 아군에게서 피해를 20% 더 받는다' },
+  lure: { name: '홀리는 불꽃', desc: '화상을 입은 적이 아군에게 주는 피해 -20%' },
 };
 const skillOf = (h, s) => { const id = HEROES[h][s]; return { ...SKILLS[id], id, name: HEROES[h][s + 'n'] || SKILLS[id].name }; };
 // 운영자가 추가한 캐릭터 데이터 검사. 형식이 틀리면 null
@@ -202,7 +297,7 @@ function seated(g) {
 function sit(g, i, id) { if (!(i >= 0 && i < 4) || id && !mercs(g).includes(id)) return false; const S = Array.from({ length: 4 }, (_, k) => g.seat[k] || null), old = id ? S.indexOf(id) : -1; if (old >= 0) S[old] = S[i]; S[i] = id || null; g.seat = S; return true; }
 const mercs = g => Object.keys(g.heroes).filter(h => HEROES[g.heroes[h].job]);   // 직업이 삭제된 용병은 기록만 남기고 뺀다
 // 안 쓰는 이름부터 고른다. 다 쓰면 겹칠 수 있다
-function pickName(g, job, rnd) { const all = HEROES[job].men ? MEN : NAMES, used = Object.values(g.heroes).map(H => H.name), free = all.filter(n => !used.includes(n)); return any(free.length ? free : all, rnd); }
+function pickName(g, job, rnd) { if (HEROES[job].title) return HEROES[job].name; const all = HEROES[job].men ? MEN : NAMES, used = Object.values(g.heroes).map(H => H.name), free = all.filter(n => !used.includes(n)); return any(free.length ? free : all, rnd); }
 function recruit(g, job, rnd = Math.random) {
   if (!HEROES[job] || mercs(g).length >= CAP) return null;
   const id = 'm' + (g.seq = (g.seq || 0) + 1), H = rookie(job); H.name = pickName(g, job, rnd); g.heroes[id] = H;
@@ -376,6 +471,18 @@ const CHOKE = {
   fury: { name: '격분', act: true, mult: 1.8, desc: '3초 동안 적과 아군을 가리지 않고 가장 가까운 상대를 180%로 공격한다' },
   hide: { name: '숨기', desc: '3초 동안 공격을 멈추고 숨는다. 적은 다른 아군을 노린다' },
   pray: { name: '희생', desc: '자기 체력 20%를 바쳐 숨이 가장 적은 동료의 숨을 30% 회복한다. 3초 동안 움직이지 못한다' },
+  // 이름이 정해진 영웅들의 질식 효과
+  dud: { name: '손에서 터진 폭탄', desc: '체력 15%를 잃고, 옆 칸의 적과 아군 모두에게 160% 피해. 3초 동안 움직이지 못한다' },
+  dose: { name: '잘못 섞은 약', desc: '4초 동안 다른 아군 모두의 공격 속도 -40%. 3초 동안 움직이지 못한다' },
+  chill: { name: '얼어붙은 숨', desc: '옆 칸의 아군까지 2초 동안 얼어붙는다. 3초 동안 움직이지 못한다' },
+  fall: { name: '무릎 꿇은 전열', desc: '3초 동안 다른 아군 모두의 방어가 절반이 된다. 그동안 움직이지 못한다' },
+  surge: { name: '역류한 번개', desc: '가장 가까운 아군 둘에게 번개가 튀어 150% 피해. 3초 동안 움직이지 못한다' },
+  reap: { name: '거둬 간 생명', desc: '다른 아군 모두에게서 최대 체력의 8%씩 빼앗고(쓰러뜨리지는 않는다) 그 절반을 회복한다. 3초 동안 움직이지 못한다' },
+  hush: { name: '끊긴 기도', desc: '4초 동안 아군 누구도 체력을 회복하지 못한다. 3초 동안 움직이지 못한다' },
+  venom: { name: '새어 나온 독', desc: '2칸 안의 아군이 4초 동안 중독되어 1초마다 공격의 35% 피해(쓰러뜨리지는 않는다). 3초 동안 움직이지 못한다' },
+  spell: { name: '뒤집힌 춤', desc: '4초 동안 모든 적의 공격 +30%. 3초 동안 움직이지 못한다' },
+  quake: { name: '놓친 망치', desc: '2칸 안의 아군이 1.5초 동안 기절한다. 3초 동안 움직이지 못한다' },
+  beguile: { name: '홀린 동료', desc: '공격이 가장 높은 아군이 3초 동안 홀려서 가장 가까운 아군을 공격한다. 그동안 움직이지 못한다' },
 };
 // 클래스. 판에 같은 클래스가 2명, 3명이면 아군 모두에게 좋은 효과, 4명, 5명이면 심각한 나쁜 효과가 붙는다(좋은 효과는 사라진다)
 // 효과: atk 공격, rate 공격 속도, air 숨 회복, pw 스킬 위력, leak 맞을 때 새는 숨, taken 받는 피해, start 시작 체력에 곱한다. def는 방어에 더한다
@@ -611,5 +718,5 @@ function endRun(g, how) {
   r.phase = 'end'; r.end = { how, gold, lost: r.gold - gold, at: r.n };
   if (how === 'lost') { const L = g.battle.heroes.map(u => u.id); r.end.dead = L.map(h => ({ name: g.heroes[h].name, job: g.heroes[h].job })); bury(g, L, r.n); }
 }
-root.Engine = { unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
+root.Engine = { SOON, INNATE, unread, claim, AIR, fits, worth, autoEquip, strip, DESKS, SCHOOL, JOBS, HOUR, away, ready, idle, leftOf, enroll, graduate, wage, dispatch, recall, finished, seated, sit, AXES, PERKS, TIERS, GAP, GOODS, buy, forget, perksOf, perkDue, setPerk, fighting, xpRate, stageRec, HRANK, heroOdds, ORIGIN, baseOf, FOENAME, foeOf, cleanFoe, PACE, LIFE, COLS, ROWS, MINE, CLASS, classOf, bonds, mods, rangeOf, EVENT_AT, odds, begin, stand, settle, again, layout, ROAD, RUN, BOONS, FINDS, learned, runStats, startRun, enter, takeLoot, camp, search, endRun, runGold, crowd, HEROES, SKILLS, TOP, GROW, CALM, level, stageXp, roadXp, SLOTS, ITEMS, FOES, STAGES, TRAITS, GACHA, MAXLV, newGame, itemStats, stats, wearer, equip, pullHero, pullSkill, pullGear, skillPool, PARTY, LIMIT, skillOf, cleanHero, sync, place, leave, team, teamsOf, swap, unit, lineup, relay, slots, WIDE, SCROLL, FIELD, SIZE, TEAMS, mercs, recruit, retire, heirs, busyMerc, CAP, CHOKE, EVENTS, luck, rollEvent, reward, startBattle };
 })(typeof window === 'undefined' ? globalThis : window);

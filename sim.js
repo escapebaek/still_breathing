@@ -7,7 +7,7 @@ require('./engine.js'); require('./arena.js'); const A = globalThis.Arena, E = g
   assert.equal(new Set(r.map(x=>x.id)).size,10);assert(r.every(x=>x.job==='war'&&g.heroes[x.id].name===x.name));                                   // 같은 직업도 저마다 다른 사람
   assert.equal(new Set(E.mercs(g).map(h=>g.heroes[h].name)).size,14);
   { // 등급 확률: 비어 있으면 빠지고, 채우면 정한 확률대로. 새 직업 확정은 없다
-    assert.deepEqual(Object.keys(E.heroOdds()),['1','2']);assert(Object.values(E.HEROES).every(H=>H.rare<3));const add=[3,4,5].map(r=>{const k='ctest0'+r;E.HEROES[k]={...E.HEROES.war,rare:r};return k});
+    assert.deepEqual(Object.keys(E.heroOdds()),['1','2','3','4']);for(const k in E.SOON)assert(!E.HEROES[k]&&!E.baseOf('cbase'+k));const add=[5].map(r=>{const k='ctest0'+r;E.HEROES[k]={...E.HEROES.war,rare:r};return k});
     assert.deepEqual(E.heroOdds(),E.GACHA.hero.rate);assert.equal(Object.values(E.GACHA.hero.rate).reduce((a,b)=>a+b),100);const n={1:0,2:0,3:0,4:0,5:0},x=E.newGame();const keep=JSON.stringify(x.heroes);x.gold=1e9;
     for(let i=0;i<60000;i++){x.heroes=JSON.parse(keep);n[E.pullHero(x).rare]++}for(const k in n)assert(Math.abs(n[k]/600-E.GACHA.hero.rate[k])<(k==='5'?.25:1),k+' '+n[k]/600);for(const k of add)delete E.HEROES[k]; }
   g.gold=1e5;while(E.pullHero(g));assert.equal(E.mercs(g).length,E.CAP);assert(g.gold>0);assert.equal(E.recruit(g,'war'),null);
@@ -65,7 +65,7 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   s=scene({war:[3,4],mag:[4,4]},{war:{A:1}},[['goblin',3,3]]);until(s,()=>U(s,'e0').tauntBy==='war');const n=U(s,'mag').struck,t=s.t;until(s,()=>s.t>t+2.8);assert.equal(U(s,'mag').struck,n);assert(U(s,'war').struck>0||U(s,'war').sh<100);
   console.log('적 성향 통과'); }
 { // 스킬은 모두 쓰이고, 배우지 않은 스킬은 쓰지 않는다
-  const seen=new Set();const own=E.HEROES.war.A;for(let i=0;i<66;i++){const g=E.newGame();E.HEROES.war.A=Object.keys(E.SKILLS)[i%11];for(const m of g.party)g.heroes[m].sk={A:1};E.startBattle(g,i%6);const s=A.start(g.battle);while(!s.over){A.tick(s);s.ev.forEach(e=>{if(e.k==='cast'){if(e.slot)seen.add(e.fx);assert(e.hit.length)}})}}
+  const seen=new Set();const own=E.HEROES.war.A;const ALL=Object.keys(E.SKILLS);for(let i=0;i<ALL.length*6;i++){const g=E.newGame();E.HEROES.war.A=ALL[i%ALL.length];for(const m of g.party)g.heroes[m].sk={A:1};E.startBattle(g,i%6);const s=A.start(g.battle);while(!s.over){A.tick(s);s.ev.forEach(e=>{if(e.k==='cast'){if(e.slot)seen.add(e.fx);assert(e.hit.length)}})}}
   E.HEROES.war.A=own;assert.deepEqual([...seen].sort(),Object.keys(E.SKILLS).sort());assert.deepEqual(Object.keys(A.CAST).sort(),Object.keys(E.SKILLS).sort());
   const s=scene({mag:[3,6]},{},[['slime',3,3]]);until(s,()=>{assert(!s.ev.some(e=>e.k==='cast'));return false},100);
   const dmg=lv=>{const s=scene({rog:[3,4]},{rog:{A:1}},[['slime',3,3]]);U(s,'rog').skills[0].pw=lv;until(s,x=>x.ev.some(e=>e.k==='cast'));return s.ev.find(e=>e.k==='dmg'&&e.by==='rog').n};assert(Math.abs(dmg(1.2)/dmg(1)-1.2)<.03);   // 스킬 효과 배수
@@ -89,8 +89,81 @@ const until=(s,f,n=600)=>{while(n--&&!s.over){A.tick(s);if(f(s))return true}retu
   x=chk({cle:[3,4],war:[0,7],rog:[6,7]},'cle','drain',s=>{U(s,'war').br=20;U(s,'rog').br=3});assert(Math.abs(U(x.s,'war').br-12)<1e-9);assert.equal(U(x.s,'rog').br,1);assert.equal(U(x.s,'rog').chokes,0);                                        // 숨 도둑
   x=chk({rog:[3,4],war:[5,6]},'rog','hide');assert(x.u.hidden);until(x.s,()=>!x.u.hidden);assert(x.u.br>=x.u.maxbr*.59);x=chk({cle:[3,4],war:[0,7]},'cle','pray',s=>{U(s,'war').br=10});assert(Math.abs(U(x.s,'war').br-22)<1e-9);                // 숨기, 희생. 깨어나면 숨 60%
   x=chk({war:[3,4],rog:[4,4]},'war','fury');U(x.s,'e0').c=0;U(x.s,'e0').r=0;x.u.cd=0;until(x.s,()=>x.u.oops>0);assert(x.u.oops>0);                                                                                                                         // 격분은 아군도 때린다
-  for(const h in E.HEROES)assert.equal(E.HEROES[h].choke,E.classOf(h).choke);
+  for(const h in E.HEROES)if(!E.HEROES[h].title)assert.equal(E.HEROES[h].choke,E.classOf(h).choke);
   for(const h in E.HEROES)assert(E.CHOKE[E.HEROES[h].choke]);console.log('숨과 질식 통과'); }
+{ // 이름이 정해진 영웅 30명. 그림이 없어 빠져 있는 영웅도 잠시 넣고 본다
+  Object.assign(E.HEROES,E.SOON);const named=Object.keys(E.HEROES).filter(h=>E.HEROES[h].title),near=(a,b,m='')=>assert(Math.abs(a-b)<=Math.max(1.5,Math.abs(b)*.03),m+' '+a+' '+b);
+  assert.equal(named.length,30);assert.deepEqual([2,3,4].map(r=>named.filter(h=>E.HEROES[h].rare===r).length),[5,10,15]);
+  for(const k of ['A','inn'])assert.equal(new Set(named.map(h=>E.HEROES[h][k]).filter(Boolean)).size,k==='A'?30:25);
+  for(const h of named){const H=E.HEROES[h];assert(H.line&&E.SKILLS[H.A]&&E.CHOKE[H.choke]&&E.CLASS[H.cl]&&!!H.inn===H.rare>2&&(!H.inn||E.INNATE[H.inn]&&A.INNATE[H.inn]),h);for(const k in E.LIMIT)assert(H[k]>=E.LIMIT[k][0]&&H[k]<=E.LIMIT[k][1],h+k)}
+  assert.deepEqual(Object.keys(E.INNATE).sort(),Object.keys(A.INNATE).sort());{const g=E.newGame();assert.equal(g.heroes[E.recruit(g,'bar')].name,'바르토')}
+  // at: {영웅: [가로, 세로]}. 맞아도 멀쩡한 적을 세워 둔다. on이면 스킬을 배운 상태. 숨은 줄지 않는다
+  const S=(at,foes,on=[],prep)=>{const g=E.newGame();g.party=Object.keys(at).map(j=>E.recruit(g,j));for(const h of g.party)if(on.includes(g.heroes[h].job))g.heroes[h].sk.A=1;E.startBattle(g,0);const b=g.battle;b.event={k:null};b.heroes.forEach(h=>{[h.c,h.r]=at[h.job]});
+    b.foes=foes.map(([k,c,r],i)=>({...b.foes[0],id:'e'+i,kind:k,boss:E.FOES[k].boss,def:0,atk:10,c,r,hp:1e5,max:1e5}));const s=A.start(b);s.units.forEach(u=>{if(u.side==='hero'){u.h=u.kind;u.id=u.kind;u.sk=on.includes(u.kind)?0:99}else u.sk=99});prep?.(s,k=>s.units.find(u=>u.id===k));return s};
+  const freeze=s=>s.units.forEach(u=>{if(u.side==='foe')u.cd=1e9}),hush=(s,...L)=>L.forEach(k=>U(s,k).cd=1e9),cast=(s,k,name)=>until(s,x=>x.ev.some(e=>e.k==='cast'&&e.id===k&&(!name||e.s===name))),lost=(s,k)=>U(s,k).max-U(s,k).hp;
+  // 한 번 쓴 스킬의 피해. 일반 공격은 막아 둔다
+  const one=(k,foes,at={[k]:[3,4]},prep)=>{const s=S(at,foes,[k],(s,u)=>{freeze(s);s.units.forEach(x=>{if(x.side==='hero'){x.cd=1e9;x.inn0=x.inn}});prep?.(s,u)});assert(cast(s,k),k);return s},atk=k=>E.HEROES[k].atk*(1+E.CALM.hit);
+  let s=one('bar',[['slime',3,3]]),u=U(s,'bar');assert(u.sh>0&&U(s,'e0').tauntBy==='bar');near(u.buffs.wardPw,.35);s=one('bar',[['slime',3,3]],undefined,(s,f)=>f('bar').hp=f('bar').max*.2);assert.equal(U(s,'bar').buffs.wardPw,.65);
+  s=one('cam',[['slime',3,3]]);near(lost(s,'e0'),atk('cam')*1.6);{const h=lost(s,'e0');U(s,'cam').sk=99;until(s,()=>false,60);near(lost(s,'e0')-h,5*Math.round(27*.35))}s=one('cam',[['slime',3,3]],undefined,(s,f)=>f('e0').dots=[{kind:'bleed',by:'cam',st:1,n:0,until:99}]);near(lost(s,'e0'),atk('cam')*2.6);
+  s=one('ric',[['slime',3,3],['slime',4,3],['slime',0,0]]);assert(lost(s,'e1')&&!lost(s,'e2'));{const r=[];for(const n of [0,1,2]){s=one('ric',[['slime',3,3]],undefined,(s,f)=>f('ric').casts=n);r.push([Math.round(lost(s,'e0')/atk('ric')*10)/10,!!U(s,'e0').buffs.stun,!!U(s,'e0').buffs.slow,s.ev.find(e=>e.k==='cast').s])}assert.deepEqual(r,[[1.1,false,false,'싸구려 화염병'],[0,false,true,'불발'],[2.2,true,false,'대폭발']])}
+  for(const [k,m] of [['mar',4.2],['eth',2.5]]){s=one(k,[['slime',3,1]],{[k]:[3,4],war:[0,7]},(s,f)=>f('war').hp=100);near(U(s,'war').hp,100+E.HEROES[k].atk*m);assert.equal(A.haste(s,U(s,'war')),k==='mar'?.8:1.6)}
+  s=one('tin',[['slime',3,2],['slime',0,0]],{tin:[3,5]});assert(lost(s,'e1')&&!lost(s,'e0')&&A.dist(U(s,'tin'),U(s,'e1'))===1&&U(s,'e1').buffs.stun>s.t);s=one('tin',[['golem',3,0]],{tin:[3,5]});assert.equal(U(s,'e0').r,0);near(U(s,'e0').buffs.stun-s.t,.75);
+  for(const [k,m,n] of [['kae',1.8,1],['ast',2,3],['say',2.1,3],['zar',2.3,3]]){s=one(k,[['slime',3,4],['slime',3,2],['slime',3,0],['slime',0,3]],{[k]:[3,6]},(s,f)=>{f(k).inn=null;f(k).range=4});assert.deepEqual(['e0','e1','e2'].map(x=>lost(s,x)>0),[true,n>1,n>2],k);near(lost(s,'e0'),atk(k)*m);assert(!lost(s,'e3'))}
+  s=one('kae',[['slime',3,3],['slime',4,2],['slime',5,0]]);assert(lost(s,'e0')&&lost(s,'e1')&&!lost(s,'e2'));
+  assert.equal(U(one('say',[['slime',3,3]],undefined,(s,f)=>f('e0').def=20),'e0').torn,3);
+  s=one('rol',[['slime',3,3]],{rol:[3,4],mag:[4,4],cle:[0,7]});assert(U(s,'rol').sh&&U(s,'mag').buffs.ward>s.t&&!U(s,'cle').buffs.ward&&U(s,'e0').tauntBy==='rol');
+  s=one('rin',[['slime',3,3],['slime',0,0]],undefined,(s,f)=>f('e1').atk=50);near(lost(s,'e1'),atk('rin')*2);assert(U(s,'e1').buffs.weak>s.t+4.5);
+  s=one('jac',[['slime',3,3],['slime',0,2],['slime',1,2]]);assert(!lost(s,'e0')&&lost(s,'e1')&&lost(s,'e2'));s=one('jac',[['slime',3,3]],undefined,(s,f)=>f('jac').casts=2);near(lost(s,'e0'),atk('jac')*2.8);
+  s=one('bea',[['slime',3,3]]);near(lost(s,'e0'),atk('bea')*1.6);U(s,'e0').cd=0;U(s,'e0').rate=5;until(s,()=>false,15);assert(!lost(s,'bea')&&U(s,'e0').hits>5);
+  s=one('kir',[['slime',3,3],['slime',0,0]],undefined,(s,f)=>f('e1').hp=5e4);assert(A.dist(U(s,'kir'),U(s,'e1'))===1&&U(s,'e1').dots[0].st===3);
+  s=one('iso',[['slime',3,3],['golem',4,3]]);near(U(s,'e0').buffs.frozen-s.t,1.5);near(U(s,'e1').buffs.frozen-s.t,.75);
+  s=one('cla',[['slime',3,3]],{cla:[3,6],war:[3,4],mag:[0,7],lan:[4,4]});assert(U(s,'war').sh&&U(s,'lan').sh&&!U(s,'mag').sh&&!U(s,'cla').sh);assert.equal(A.armor(s,U(s,'war')),20+15);
+  s=one('val',[['slime',3,3]]);assert(U(s,'val').sh&&U(s,'e0').tauntBy==='val');near(lost(s,'e0'),atk('val')*.9);
+  s=one('dam',[['slime',3,3],['slime',3,2]],undefined,(s,f)=>{f('dam').hp=300;f('dam').inn=null});near(U(s,'dam').hp-300,(lost(s,'e0')+lost(s,'e1'))*.2);
+  s=one('sel',[['slime',3,3],['slime',4,3],['slime',2,3],['slime',0,0]]);assert.deepEqual([0,1,2,3].map(i=>U(s,'e'+i).zap||0),[1,1,1,0]);near(lost(s,'e0'),atk('sel')*2);
+  s=one('mal',[['slime',3,3],['slime',0,0]]);U(s,'mal').sk=99;until(s,()=>false,70);near(lost(s,'e1'),34*1.6);near(lost(s,'e0'),34*1.6);
+  s=one('oph',[['slime',3,3]],{oph:[3,6],war:[0,7]},(s,f)=>{f('war').hp=100;f('war').buffs.slow=99;f('war').buffs.slowPw=.4});assert(!U(s,'war').buffs.slow);u=U(s,'war');u.br=.5;u.air=0;until(s,()=>false,52);near(u.hp-100,22*4);assert.equal(u.chokes,0);
+  s=one('rox',[['slime',3,3],['slime',4,3]]);assert.deepEqual([0,1].map(i=>U(s,'e'+i).dots[0].kind),['burn','burn']);
+  s=one('fre',[['slime',3,3]],undefined,(s,f)=>f('fre').inn=null);{const e=U(s,'e0');near(A.haste(s,e),.65);e.cd=0;const h=lost(s,'e0');until(s,()=>e.hits>0);near(lost(s,'e0')-h,27*.4)}
+  s=one('nis',[['slime',3,3],['slime',3,0]]);assert(A.dist(U(s,'nis'),U(s,'e1'))===1&&!lost(s,'e0')&&U(s,'e1').dots[0].st===2);
+  s=one('ves',[['slime',3,3],['slime',0,0]],{ves:[3,4],war:[0,7]},(s,f)=>{f('war').hp=50;f('ves').hp=100});near(U(s,'war').hp-50,(lost(s,'e0')+lost(s,'e1'))*.35);near(U(s,'ves').hp-100,U(s,'war').hp-50);
+  s=one('kal',[['slime',3,3],['slime',0,0]],{kal:[3,4],war:[0,7]},(s,f)=>{f('e1').atk=50;f('e1').def=40});assert(U(s,'war').buffs.bless>s.t&&U(s,'e1').buffs.charm>s.t);assert.equal(A.armor(s,U(s,'e1')),20);
+  s=one('aur',[['slime',3,3],['slime',3,2]]);assert(U(s,'e1').buffs.stun>s.t);s=one('rav',[['slime',3,3]]);assert.equal(s.ev.filter(e=>e.k==='dmg'&&e.id==='e0').length,4);
+  s=one('lil',[['slime',3,3],['slime',4,3]],undefined,(s,f)=>f('e0').def=f('e1').def=40);near(A.armor(s,U(s,'e1')),26);U(s,'e0').cd=0;until(s,()=>U(s,'e0').hits>0);assert(U(s,'e0').oops>0&&!lost(s,'lil'));
+  // 고유 능력. 스킬 없이 일반 공격만
+  const duel=(k,prep,foes=[['slime',3,3]],at={[k]:[3,4]})=>S(at,foes,[],(s,u)=>{freeze(s);u(k).air=0;prep?.(s,u)}),blow=(s,k)=>{const n=U(s,k).hits;until(s,()=>U(s,k).hits>n);return s.ev.filter(e=>e.k==='dmg'&&e.by===k).map(e=>e.n)},base=k=>E.HEROES[k].atk*1.5/2;
+  { const a=duel('kae'),b=duel('kae',(s,f)=>f('kae').hp*=.4);near(A.haste(b,U(b,'kae'))/A.haste(a,U(a,'kae')),1.35);U(b,'e0').def=60;near(blow(b,'kae')[0],base('kae')*60/90); }
+  s=duel('rol',(s,f)=>{f('e0').cd=0;f('e0').rate=5;f('rol').cd=1e9});assert(cast(s,'rol','방패 반격'));assert(U(s,'rol').struck===8&&A.dist(U(s,'rol'),U(s,'e0'))===2);
+  s=duel('rin',(s,f)=>f('e0').buffs.weak=99);near(blow(s,'rin')[0],base('rin')*1.3);s=duel('iso');blow(s,'iso');near(A.haste(s,U(s,'e0')),.75);
+  s=duel('eth',(s,f)=>{f('war').br=5;f('war').air=0;f('war').buffs.slow=99},[['slime',3,0]],{eth:[3,7],war:[0,7]});until(s,()=>s.t>=3.9);near(U(s,'war').br,8);assert(!U(s,'war').buffs.slow);
+  s=duel('bea',(s,f)=>{f('bea').cd=1e9;f('e0').cd=0;f('e0').rate=3});until(s,()=>U(s,'e0').hits===3);assert(s.ev.some(e=>e.k==='miss')&&lost(s,'e0')&&U(s,'bea').buffs.fast>s.t&&U(s,'bea').struck===2);
+  s=duel('kir',(s,f)=>{f('e0').hp=1;f('e0').dots=[{kind:'bleed',by:'kir',st:1,n:0,until:99}];f('kir').br=5},[['slime',3,3],['slime',0,0]]);until(s,()=>U(s,'e0').hp<=0);assert(U(s,'kir').buffs.veil>s.t);near(U(s,'kir').br,15);
+  s=duel('ast');{const d=[1,2,3,4].map(()=>blow(s,'ast')[0]);near(d[3]/d[0],2.5)}s=duel('say',(s,f)=>f('e0').def=20);[1,2,3].map(()=>blow(s,'say'));assert.equal(U(s,'e0').torn,3);
+  s=duel('cla',(s,f)=>{f('war').hp=100;f('war').sh=5;f('war').cd=1e9},[['slime',3,3]],{cla:[3,4],war:[0,7]});blow(s,'cla');near(U(s,'war').hp,100+21*.12);
+  s=duel('val',(s,f)=>{f('val').cd=f('mag').cd=1e9;f('e0').atk=400;f('e0').cd=0;f('e0').tauntBy='mag';f('e0').buffs.taunted=99;f('mag').hp=f('mag').max=1e5},[['slime',3,3]],{val:[3,5],mag:[3,4]});until(s,()=>U(s,'e0').hits>0);near(lost(s,'val')*3,lost(s,'mag'));assert(cast(s,'val','성화 폭발'));assert.equal(U(s,'e0').tauntBy,'val');
+  s=duel('dam',(s,f)=>f('dam').hp*=.5);near(blow(s,'dam')[0],base('dam')*1.35);{const h=U(s,'dam').hp;const d=blow(s,'dam')[0];near(U(s,'dam').hp-h,d*.12);U(s,'e0').hp=1;U(s,'dam').br=5;blow(s,'dam');near(U(s,'dam').br,15);assert(U(s,'dam').sk<=0)}
+  s=duel('sel',null,[['slime',3,2],['slime',4,2]]);blow(s,'sel');assert(lost(s,'e1')&&U(s,'e0').zap===1);blow(s,'sel');assert.equal(U(s,'e0').zap,2);blow(s,'sel');assert(s.ev.some(e=>e.s==='벼락')&&!U(s,'e0').zap);
+  s=duel('mal',(s,f)=>{f('mal').cd=1e9;f('e0').hp=1;f('e0').dots=[{kind:'soul',by:'mal',st:1,n:9,until:99}]},[['slime',3,2],['slime',4,2]]);until(s,()=>U(s,'e0').hp<=0);near(lost(s,'e1'),atk('mal'));
+  s=duel('oph',(s,f)=>{f('war').hp=f('rog').hp=1;hush(s,'oph','war','rog');f('e0').cd=f('e1').cd=0;f('e0').atk=999;f('e1').atk=999},[['slime',0,3],['slime',6,3]],{oph:[3,7],war:[0,4],rog:[6,4]});until(s,()=>U(s,'e1').hits>0);{const w=U(s,'war'),r=U(s,'rog');assert.equal([w,r].filter(x=>x.hp>0).length,1);near(Math.max(w.hp,r.hp),(w.hp>0?w:r).max*.4)}
+  s=duel('rox',(s,f)=>f('rox').heat=24);blow(s,'rox');assert(s.ev.some(e=>e.s==='열광'));near(A.haste(s,U(s,'rox')),1.5);
+  s=duel('fre',(s,f)=>f('fre').cd=1e9,[['slime',3,0]],{fre:[3,7]});A.tick(s);assert(U(s,'fre').sh>0&&A.dist(U(s,'fre'),U(s,'e0'))<=2&&lost(s,'e0'));
+  s=duel('nis');{const d=blow(s,'nis')[0];for(let i=0;i<9;i++)blow(s,'nis');assert.equal(U(s,'e0').dots[0].st,8);near(blow(s,'nis')[0],d*1.4)}s=duel('rav');{const d=blow(s,'rav')[0];for(let i=0;i<14;i++)blow(s,'rav');near(blow(s,'rav')[0],d*1.6)}
+  s=one('ves',[['slime',3,3]],undefined,(s,f)=>{f('ves').casts=2;f('e0').def=50});near(A.armor(s,U(s,'e0')),30);
+  { const br=at=>{const s=S(at,[['slime',3,0]],[],s=>{freeze(s);U(s,'war').br=0.1});until(s,()=>s.t>=3);return U(s,'war').br};near(br({war:[0,7],kal:[6,7]})/br({war:[0,7],rog:[6,7]}),1.25); }
+  s=duel('aur',(s,f)=>{f('aur').cd=1e9;f('e0').cd=0;f('e0').rate=5});assert(cast(s,'aur','모루'));assert(U(s,'aur').struck===8&&U(s,'e0').buffs.stun>s.t&&U(s,'aur').sh);
+  s=duel('war',(s,f)=>{f('zar').cd=1e9;f('e0').hp=3e4},[['slime',3,3]],{war:[3,4],zar:[0,7]});near(blow(s,'war')[0],22*1.5/2*1.2);
+  s=duel('lil',(s,f)=>{hush(s,'lil','war');f('e0').cd=0;f('e0').atk=100;f('e0').dots=[{kind:'burn',by:'lil',st:1,n:0,until:99}];f('war').def=0},[['slime',3,3]],{war:[3,4],lil:[0,7]});until(s,()=>U(s,'e0').hits>0);near(lost(s,'war'),100/2*.5*.8);
+  // 질식 효과
+  const gag=(k,at,prep)=>{const s=S({[k]:[3,4],...at},[['golem',3,3]],[],(s,u)=>{freeze(s);s.units.forEach(x=>{if(x.side==='hero'){x.cd=1e9;x.air=0;if(x.id!==k)x.inn=null}});prep?.(s,u);u(k).br=.05;u('e0').atk=.01;u('e0').cd=0;u('e0').tauntBy=k;u('e0').buffs.taunted=99});assert(until(s,()=>U(s,k).chokes===1),k);return s};
+  s=gag('ric',{war:[4,4],mag:[0,7]});assert(lost(s,'war')&&!lost(s,'mag')&&lost(s,'e0'));near(lost(s,'ric'),U(s,'ric').max*.15);s=gag('mar',{war:[0,7]});near(A.haste(s,U(s,'war')),.6);
+  s=gag('iso',{war:[4,4],mag:[0,7]});assert(U(s,'war').buffs.frozen>s.t&&!U(s,'mag').buffs.frozen);s=gag('val',{war:[0,7]});near(A.armor(s,U(s,'war')),10);s=gag('sel',{war:[4,4],rog:[3,6],mag:[0,7]});assert(lost(s,'war')&&lost(s,'rog')&&!lost(s,'mag'));
+  s=gag('mal',{war:[0,7]},(s,f)=>f('mal').hp=100);near(lost(s,'war'),520*.08);near(U(s,'mal').hp,100+520*.04);s=gag('mal',{war:[0,7]},(s,f)=>f('war').hp=3);assert.equal(U(s,'war').hp,1);
+  s=gag('oph',{war:[0,7]},(s,f)=>f('war').hp=50);s.regen=.1;until(s,()=>false,30);assert.equal(U(s,'war').hp,50);until(s,()=>false,30);assert(U(s,'war').hp>50);
+  s=gag('nis',{war:[4,4],mag:[0,7]},(s,f)=>f('war').hp=5);until(s,()=>false,20);assert.equal(U(s,'war').hp,1);assert(!lost(s,'mag'));s=gag('kal',{war:[0,7]});assert(U(s,'e0').buffs.bless>s.t+3.5);s=gag('aur',{war:[3,5],mag:[0,7]});assert(U(s,'war').buffs.stun>s.t&&!U(s,'mag').buffs.stun);
+  s=gag('lil',{war:[3,5],mag:[4,5]});U(s,'mag').cd=0;until(s,()=>U(s,'mag').oops>0,20);assert(lost(s,'war')&&U(s,'mag').oops>0);
+  // 30명 모두 스킬을 쓰며 끝까지 싸운다. 같은 배치는 같은 결과, 한 칸에 한 명
+  for(let i=0;i<30;i++)for(const st of [1,3,5]){const g=E.newGame();g.party=[0,1,2,3].map(j=>E.recruit(g,named[(i+j*7)%30]));for(const h of g.party){g.heroes[h].sk.A=1;g.heroes[h].xp=3000}E.startBattle(g,st);const s=A.start(clone(g.battle)),seen=new Set();while(!s.over){A.tick(s);s.ev.forEach(e=>e.k==='cast'&&e.slot==='A'&&(seen.add(e.id),assert(e.hit.length)));const L=A.alive(s);assert.equal(new Set(L.map(u=>u.c+','+u.r)).size,L.length);assert(s.units.every(u=>u.hp>=0&&u.hp<=u.max&&Number.isFinite(u.hp)&&Number.isFinite(u.dealt)&&(u.side==='foe'||u.br>=0&&u.br<=u.maxbr)),i+' '+st)}assert.deepEqual(A.run(clone(g.battle)).units,s.units)}
+  for(const k in E.SOON)delete E.HEROES[k];console.log('영웅 30명 통과'); }
 { // 클래스 효과: 2~3명은 좋고 4~5명은 나쁘다
   const of=(c,n)=>{const j=Object.keys(E.HEROES).find(h=>E.HEROES[h].cl===c);return Array(n).fill(j)},one=E.mods([]);
   for(const c in E.CLASS){assert(E.CHOKE[E.CLASS[c].choke]);assert.deepEqual(E.mods(of(c,1)),one);for(const n of [2,3,4,5]){const B=E.bonds(of(c,n));assert.equal(B.length,1);assert.equal(B[0].good,n<4);assert(B[0].on);assert.notDeepEqual(E.mods(of(c,n)),one)}}
