@@ -18,6 +18,11 @@ Object.assign(DRAWN, Free.mon);
 const WIDE = 'bar cam ric tin cla val dam sel mal oph rox fre nis ves kal aur say rav zar lil'.split(' ');
 for (const k of WIDE) DRAWN[k] = `art/hero/${k}.png`;
 const custom = {}, builtin = [...new Set([...Object.keys(S), ...Object.keys(Free.mon), ...WIDE])], cache = {}, cv = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+// 그림을 아직 못 받은 영웅은 비슷한 직업의 그림을 빌려 쓴다. 운영 화면에서 그림을 올리면 바뀐다
+const LEND = { mar: 'cle', kae: 'lan', rol: 'war', rin: 'hex', eth: 'cle', jac: 'mag', bea: 'lan', kir: 'rog', ast: 'arc', iso: 'mag' };
+for (const k in LEND) if (DRAWN[LEND[k]]) DRAWN[k] = DRAWN[LEND[k]]; else S[k] = S[LEND[k]];
+// 영웅 크기(114x80)로 올린 그림인지 PNG 머리말에서 읽는다
+const wideImg = v => v.startsWith('sprite:') ? WIDE.includes(v.slice(7)) : v.startsWith('data:image/png;base64,') && (b => b.charCodeAt(18) * 256 + b.charCodeAt(19) === 114 && b.charCodeAt(22) * 256 + b.charCodeAt(23) === 80)(atob(v.slice(22, 54)));
 function sprite(id, plain) {   // plain: 운영자가 바꾸기 전의 내장 그림
   if (custom[id] && !plain) return custom[id].startsWith('sprite:') ? sprite(custom[id].slice(7), true) : custom[id];
   if (DRAWN[id]) return DRAWN[id];
@@ -194,5 +199,5 @@ function skin(own) {
   for (const id in heroes) { const h = heroes[id]; if (!h.sheet && !h.fxA && !h.fxB) continue; skins[id] = h; if (h.sheet) t += `.s-${id}{background-image:url(${h.sheet})}`; for (const k of ['A', 'B']) if (h['fx' + k]) t += `.f${k}-${id}{background-image:url(${h['fx' + k]})}`; }
   css ||= document.head.appendChild(document.createElement('style')); if (css.textContent !== t) css.textContent = t;
 }
-return { moving, MOVES, skins, skin, sprite, scene, ground, icon, item, prop, custom, builtin, wide: id => WIDE.includes(custom[id] ? custom[id].replace('sprite:', '') : id), big: id => WIDE.includes(id) && !custom[id] || sprite(id).startsWith('data:') && (custom[id] ? custom[id].startsWith('data:') || !!DRAWN[custom[id].slice(7)] : !!DRAWN[id]) };
+return { moving, MOVES, skins, skin, sprite, scene, ground, icon, item, prop, custom, builtin, wideImg, lent: id => id in LEND && !custom[id], wide: id => custom[id] ? wideImg(custom[id]) : WIDE.includes(id), big: id => WIDE.includes(id) && !custom[id] || sprite(id).startsWith('data:') && (custom[id] ? custom[id].startsWith('data:') || !!DRAWN[custom[id].slice(7)] : !!DRAWN[id]) };
 })();
